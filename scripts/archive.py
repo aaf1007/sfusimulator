@@ -21,7 +21,7 @@ source = [root / s for s in [
     '.gitignore', 'package.json', 'package-lock.json', 'index.html',
     'vite.config.js', 'README.md', 'DATA.md', 'FRIENDS.md', 'Room-footprints.csv'
 ]]
-for directory in ['src', 'public', 'scripts']:
+for directory in ['src', 'public', 'scripts', 'docs']:
     source += sorted(f for f in (root / directory).rglob('*') if f.is_file()
                      and '__pycache__' not in f.parts and not f.name.startswith('.'))
 package('Source', source)
