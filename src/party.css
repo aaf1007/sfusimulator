@@ -1,0 +1,218 @@
+.walk-party,
+.companion {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 14px;
+  border-radius: 24px;
+  background: #15242dd6;
+  color: #fff;
+  box-shadow: var(--shadow);
+  backdrop-filter: var(--blur);
+  font-size: 14px;
+  font-weight: 720;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+}
+.walk-party {
+  right: var(--edge);
+  top: calc(var(--top) + var(--icon) + 13px);
+  pointer-events: auto;
+}
+.playing .walk-party {
+  right: clamp(20px, 2.34vw, 48px);
+  top: calc(clamp(20px, 3.64vh, 48px) + 53px);
+}
+.walk-party:hover {
+  background: #142028;
+}
+.walk-party svg {
+  width: 19px;
+  height: 19px;
+}
+.walk-party.joined::after,
+.companion::before,
+.walk-roster span {
+  content: '';
+  border-radius: 50%;
+  width: 9px;
+  height: 9px;
+  background: var(--outfit, #61dbb1);
+  box-shadow: 0 0 0 1.5px #fffc;
+}
+.photos .walk-party,
+.touring .walk-party {
+  display: none;
+}
+.companion {
+  pointer-events: none;
+  transform: translate(-50%, -100%);
+  font-size: 12px;
+  padding: 6px 11px;
+  gap: 7px;
+  white-space: nowrap;
+}
+.companion.waved {
+  background: #a5122b;
+}
+.companion.waved::after {
+  content: 'waved';
+  font-weight: 550;
+}
+.walk-roster {
+  display: grid;
+  margin: 0 0 15px;
+}
+.walk-roster:empty {
+  display: none;
+}
+.walk-roster > div {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  padding: 12px 0;
+  border-top: 1px solid var(--line);
+}
+.walk-roster span {
+  width: 17px;
+  height: 17px;
+  box-shadow:
+    0 0 0 2px white,
+    0 0 0 3px #cbd2cf;
+  margin-left: 3px;
+}
+.walk-roster b {
+  font-size: 15px;
+}
+.walk-roster small {
+  flex: 1;
+  color: #49575f;
+  font-size: 13px;
+  font-weight: 580;
+}
+.walk-invite,
+.walk-actions {
+  display: flex;
+  gap: 9px;
+}
+.walk-invite {
+  margin-bottom: 13px;
+}
+.walk-invite input {
+  font:
+    500 12px/1.1 'IBM Plex Mono',
+    monospace;
+  min-width: 0;
+  width: 100%;
+  flex: 1;
+  user-select: text;
+  white-space: nowrap;
+  overflow: hidden;
+  border-radius: 10px;
+  border: 1px solid #c3ccc8;
+  background: #f7f8f5;
+  color: #526169;
+  padding: 10px;
+}
+.walk-roster button,
+.walk-invite button,
+.walk-actions button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 10px 15px;
+  font-size: 14px;
+  font-weight: 740;
+  line-height: 1.25;
+  border-radius: 10px;
+  background: #e7ece9;
+  color: #263e44;
+}
+.walk-roster button:hover,
+.walk-actions button:hover {
+  background: #d5e1de;
+}
+.walk-actions {
+  justify-content: space-between;
+  margin-top: 18px;
+}
+.walk-actions button {
+  flex: 1;
+  min-height: 43px;
+}
+#panel .walk-note {
+  font-size: 13px;
+}
+.walk-invite button svg,
+.walk-actions button svg {
+  width: 16px;
+  height: 16px;
+}
+.walk-actions .wave-button {
+  background: #bf1331;
+  color: white;
+}
+.walk-actions .wave-button:hover {
+  background: #ab102a;
+}
+.walk-invite .copy-link {
+  color: white;
+  background: #1b303c;
+}
+.walk-invite .copy-link:hover {
+  background: #14252d;
+}
+@media (max-width: 720px), (pointer: coarse) {
+  .walk-party,
+  .playing .walk-party {
+    top: calc(max(env(safe-area-inset-top), 18px) + 50px);
+    right: 16px;
+    font-size: 12px;
+    padding: 8px 11px;
+    gap: 6px;
+  }
+  .playing .walk-party {
+    right: auto;
+    left: 16px;
+    top: calc(max(env(safe-area-inset-top), 18px) + 114px);
+  }
+  .walk-party svg {
+    width: 16px;
+    height: 16px;
+  }
+}
+@media (max-width: 475px) {
+  .playing .walk-party {
+    font-size: 11px;
+    padding: 8px;
+    top: calc(max(env(safe-area-inset-top), 18px) + 100px);
+  }
+  .playing .walk-party.joined::after {
+    display: none;
+  }
+  .walk-invite button {
+    padding: 10px;
+  }
+  .walk-roster > div {
+    gap: 8px;
+  }
+  .walk-roster b,
+  .walk-roster button {
+    font-size: 13px;
+  }
+  .walk-roster small {
+    font-size: 11px;
+  }
+}
+@media (max-width: 343px) {
+  .playing .walk-party {
+    top: calc(max(env(safe-area-inset-top), 18px) + 125px);
+  }
+}
+@media (max-height: 560px) and (orientation: landscape) and (pointer: coarse) {
+  .playing .walk-party {
+    top: calc(max(env(safe-area-inset-top), 18px) + 98px);
+  }
+}

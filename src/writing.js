@@ -1,0 +1,184 @@
+import { paperSize, trace, setBoard, boardIn } from './boards.js'
+import { roomName } from './inside.js'
+import { icon } from './icons.js'
+import { clamp } from './space.js'
+import './writing.css'
+
+// Draw on a temporary canvas. Only Done changes the room.
+export function boardEditor(panel, room, close, audio) {
+  const target = boardIn(room)
+  const { white, width, height, display } = target.surface
+  const { canRaise, notes } = target
+  const colours = white
+    ? ['#20282b', '#c62436', '#3262b0', '#267256', '#784d99']
+    : ['#fcf9ef', '#f6d96f', '#8bd3f9', '#9ee8ae', '#ffa099']
+  const names = white
+    ? ['Black', 'Red', 'Blue', 'Green', 'Purple']
+    : ['White', 'Yellow', 'Blue', 'Green', 'Pink']
+  let ink = colours[0],
+    tool = 'pen',
+    raised = notes.raised,
+    drag = null
+  const strokes = notes.strokes.slice()
+  const label = display ? 'Projection' : white ? 'Whiteboard' : 'Chalkboard'
+  panel.className = 'board-editor'
+  panel.innerHTML = `<button class="dismiss" data-act="close" aria-label="Cancel">${icon('x')}</button>
+    <header><small>${icon('notes')} ${roomName(room)}</small><h2>${label}</h2></header>
+    <section class="board-tools">
+      <div class="pens">${colours.map((c, i) => `<button data-pen="${i}" aria-label="${names[i]}" title="${names[i]}" style="--paint:${c}"></button>`).join('')}</div>
+      <div class="chalk-modes">
+        <button data-tool="pen" title="Draw" aria-label="Draw">${icon('pen')}</button>
+        <button data-tool="type" title="Text" aria-label="Text">${icon('type')}</button>
+        <button data-tool="erase" title="Eraser" aria-label="Eraser">${icon('eraser')}</button>
+      </div>
+      <button class="undo-stroke" title="Undo" aria-label="Undo">${icon('undo')}</button>
+      <button class="clear-text">Clear</button>
+    </section>
+    <div class="type-box" hidden><input type="text" autocomplete="off" spellcheck="false" aria-label="Board text" placeholder="Type here, then tap the board" maxlength="90"><button>Add text ${icon('enter')}</button></div>
+    <div class="paper"><canvas aria-label="${label} for ${roomName(room)}" class="${white ? 'white' : display ? 'slide' : 'chalk'}"></canvas></div>
+    <footer>
+      ${canRaise ? `<button class="lift" aria-label="Raise projection screen"></button>` : `<p>Visible in this visit only</p>`}
+      <button class="accent apply-marks">${icon('check')} Done</button>
+    </footer>`
+  const find = (s) => panel.querySelector(s),
+    canvas = find('canvas')
+  const lift = find('.lift'),
+    undo = find('.undo-stroke'),
+    clear = find('.clear-text'),
+    apply = find('.apply-marks')
+  const textBox = find('.type-box'),
+    input = find('input'),
+    typeIn = find('.type-box button')
+  const ctx = canvas.getContext('2d')
+  const [w, h] = paperSize(width, height)
+  canvas.width = w
+  canvas.height = h
+  canvas.style.setProperty('--ratio', w / h)
+  function controls() {
+    for (const button of panel.querySelectorAll('[data-pen]'))
+      button.ariaPressed = String(ink === colours[button.dataset.pen] && tool !== 'erase')
+    for (const button of panel.querySelectorAll('[data-tool]'))
+      button.ariaPressed = String(button.dataset.tool === tool)
+    canvas.dataset.mode = tool
+    textBox.hidden = tool !== 'type'
+    typeIn.disabled = !input.value.trim()
+    if (lift) {
+      lift.ariaPressed = String(raised)
+      lift.ariaLabel = raised ? 'Lower projection screen' : 'Raise projection screen'
+      lift.innerHTML = `${icon(raised ? 'up' : 'down')} Screen ${raised ? 'up' : 'down'}`
+    }
+    undo.disabled = !strokes.length
+    clear.disabled = undo.disabled || !!strokes.at(-1)?.clear
+  }
+  let repaint = 0
+  function draw() {
+    if (!repaint)
+      repaint = requestAnimationFrame(() => {
+        trace(ctx, strokes)
+        repaint = 0
+      })
+  }
+  function add(entry) {
+    strokes.push(entry)
+    if (canRaise && !entry.clear) raised = true
+    controls()
+    draw()
+  }
+  function letter(x = 0.05, y) {
+    const text = input.value.trim()
+    if (!text) return
+    const count = strokes.slice(strokes.findLastIndex((s) => s.clear) + 1).filter((s) => s.text).length
+    add({ colour: ink, size: 0.126, text, points: [x, y ?? 0.137 + (count % 5) * 0.179] })
+    input.value = ''
+    controls()
+  }
+  input.oninput = controls
+  input.onkeydown = (e) => {
+    if (e.key === 'Enter' && !e.isComposing) {
+      e.preventDefault()
+      letter()
+    }
+  }
+  typeIn.onclick = () => letter()
+  for (const pen of panel.querySelectorAll('[data-pen]'))
+    pen.onclick = () => {
+      ink = colours[pen.dataset.pen]
+      if (tool === 'erase') tool = 'pen'
+      controls()
+    }
+  for (const b of panel.querySelectorAll('[data-tool]'))
+    b.onclick = () => {
+      tool = b.dataset.tool
+      controls()
+      if (tool === 'type') input.focus()
+    }
+  if (lift)
+    lift.onclick = () => {
+      raised = !raised
+      controls()
+    }
+  undo.onclick = () => {
+    strokes.pop()
+    controls()
+    draw()
+  }
+  clear.onclick = () => add({ clear: true })
+  function coords(e) {
+    const box = canvas.getBoundingClientRect()
+    return [clamp((e.clientX - box.left) / box.width), clamp((e.clientY - box.top) / box.height)]
+  }
+  canvas.onpointerdown = (e) => {
+    if (e.button !== 0 || drag !== null) return
+    e.preventDefault()
+    const points = coords(e)
+    if (tool === 'type') {
+      if (input.value.trim()) letter(...points)
+      else input.focus()
+      return
+    }
+    drag = e.pointerId
+    canvas.setPointerCapture(drag)
+    const erasing = tool === 'erase'
+    add({ points, colour: erasing ? null : ink, size: erasing ? 0.126 : 0.013 })
+  }
+  canvas.onpointermove = (e) => {
+    if (e.pointerId !== drag) return
+    const points = strokes.at(-1).points
+    const events = e.getCoalescedEvents?.()
+    for (const event of events?.length ? events : [e]) {
+      const [x, y] = coords(event)
+      if (Math.abs(x - points.at(-2)) * w + Math.abs(y - points.at(-1)) * h > 1.1) points.push(x, y)
+    }
+    draw()
+  }
+  canvas.onlostpointercapture =
+    canvas.onpointerup =
+    canvas.onpointercancel =
+      (e) => {
+        if (e.pointerId === drag) drag = null
+      }
+  function done() {
+    if (!textBox.hidden) letter()
+    const start = strokes.findLastIndex((s) => s.clear) + 1
+    setBoard(target, strokes.slice(start), raised)
+    audio.tap(true)
+    close()
+  }
+  apply.onclick = done
+  function shortcut(e) {
+    if ((e.ctrlKey || e.metaKey) && e.code === 'KeyZ' && e.target !== input) {
+      e.preventDefault()
+      if (!undo.disabled) undo.click()
+    }
+  }
+  controls()
+  draw()
+  window.addEventListener('keydown', shortcut)
+  return {
+    enter: done,
+    dispose() {
+      cancelAnimationFrame(repaint)
+      window.removeEventListener('keydown', shortcut)
+    },
+  }
+}

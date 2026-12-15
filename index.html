@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#18242d">
+<meta name="description" content="Walk the Burnaby Mountain campus, visit lecture halls, and see Simon Fraser University from the air in an independent 3D simulation.">
+<link rel="icon" type="image/svg+xml" href="/peak.svg">
+<title>SFU Simulator · Burnaby Mountain</title>
+<style>
+body{margin:0;background:#18242d;font-family:system-ui,sans-serif;color:#fff}
+#world{display:block;width:100%;height:100%}
+[hidden]{display:none!important}
+#loading{position:fixed;inset:0;background:radial-gradient(ellipse at 50% 85%,#344955,#18242d 62%);z-index:99;display:grid;align-content:center;justify-items:center;gap:15px;transition:opacity .44s}
+#loading svg{width:80px;height:48px}#loading h2{font-weight:650;font-size:23px;margin:0;letter-spacing:-1px}
+#loading p{margin:0;color:#e4e8e9b3;font-size:13px;text-align:center;max-width:85vw}
+#progress{height:3px;width:220px;background:#ffffff1f;border-radius:3px;overflow:hidden}
+#progress i{display:block;height:100%;width:9%;background:#f14557;border-radius:3px;transition:width .21s}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="display:none" aria-hidden="true"><defs>
+<symbol id="mount" viewBox="0 0 60 34"><circle cx="45" cy="7" r="5.2" fill="currentColor"/>
+<path d="M2 31 22 3l19 28M29 31 42 14l16 17M14 15l8 6 7-6" stroke="currentColor" stroke-width="3.3" fill="none" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+<symbol id="leaf" viewBox="0 0 64 64"><path fill="currentColor" d="M32 1l6.1 12.4c.6 1.3 1.4 1.7 2.9.9l6.4-3.2-3.5 18c-.8 3.7.5 4.1 2.6 1.9l7-7.7 1.7 4.5c.4 1 1.2 1.4 2.7 1.1l5.7-1.2-2.9 9.7c-.3 1.1 0 2.1 1 2.5L64 41 47 53.7l1.8 5.2L34 56.7l.3 6.4h-4.6l.3-6.4-14.8 2.2 1.8-5.2L0 41l2.3-1.1c1-.4 1.3-1.4 1-2.5L.4 27.7l5.7 1.2c1.5.3 2.3-.1 2.7-1.1l1.7-4.5 7 7.7c2.1 2.2 3.4 1.8 2.6-1.9l-3.5-18 6.4 3.2c1.5.8 2.3.4 2.9-.9Z"/></symbol>
+</defs></svg>
+<canvas id="world" aria-label="Interactive 3D campus" tabindex="0"></canvas>
+<div id="loading" role="status"><svg><use href="#mount"/></svg><h2>SFU Simulator</h2><p id="load-text">Loading Burnaby Mountain…</p><div id="progress"><i></i></div></div>
+<main id="ui" hidden>
+  <div id="home">
+    <div id="shade"></div>
+    <div class="headline">
+      <div class="masthead">
+        <div class="location"><svg aria-hidden="true"><use href="#mount"/></svg>Burnaby Mountain</div>
+        <h1 aria-label="SFU Simulator"><span class="uni">SFU<svg aria-hidden="true"><use href="#leaf"/></svg></span>Simulator</h1>
+      </div>
+      <div class="start-buttons">
+        <button class="play" data-act="start"><i data-i="play"></i><b>Play</b></button>
+        <button class="custom" data-act="closet"><i data-i="shirt"></i>Customize</button>
+      </div>
+    </div>
+    <div class="credit-line"><button data-act="about">Credits</button><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a></div>
+    <button class="watch" data-act="tour"><i data-i="tour"></i>Campus tour</button>
+  </div>
+  <section id="tour" hidden aria-label="Campus tour">
+    <button class="icon tour-close" data-act="tour-stop" aria-label="Leave tour"><i data-i="x"></i></button>
+    <div class="tour-caption" aria-live="polite"><div><span class="tour-number"></span><span class="tour-place"></span></div><h2></h2></div>
+    <div class="tour-control">
+      <button class="icon" data-act="tour-prev" aria-label="Previous stop"><i data-i="prev"></i></button>
+      <button class="icon" data-act="tour-pause" aria-label="Pause tour"><i data-i="pause"></i></button>
+      <button class="icon" data-act="tour-next" aria-label="Next stop"><i data-i="next"></i></button>
+      <button class="tour-walk" data-act="tour-go"><i data-i="walk"></i>Walk here</button>
+    </div>
+    <div class="tour-line"><i></i></div>
+  </section>
+  <div id="hud" hidden>
+    <button class="locator" data-act="map" title="Campus map and search (M)" aria-label="Campus map and search">
+      <span class="compass"><canvas id="radar" width="338" height="338"></canvas><span class="north">N</span><i data-i="search"></i></span>
+      <span class="position"><span id="spot"></span><small id="level"></small></span>
+    </button>
+    <div id="stick"><i></i></div>
+    <button class="interact" data-act="interact" hidden><kbd>E</kbd><span></span><i data-i="next"></i></button>
+    <div class="movement"><button data-vertical="1" aria-label="Jump or ascend"><i data-i="up"></i></button><button data-vertical="-1" hidden aria-label="Descend"><i data-i="down"></i></button></div>
+    <div class="instructions" hidden><span><kbd>WASD</kbd> Move</span><span><i data-i="mouse"></i> Drag to look</span><span><kbd>M</kbd> Map</span><span><kbd>Esc</kbd> Menu</span></div>
+    <button id="pointer" hidden><b></b><span></span></button>
+  </div>
+  <nav class="tools" aria-label="Game controls">
+    <button class="open-menu" data-act="back" aria-label="Game menu" aria-haspopup="dialog" title="Game menu (Esc)"><i data-i="menu"></i></button>
+    <button data-act="sound" title="Turn on sound" aria-label="Turn on sound"><i data-i="mute"></i></button>
+    <button data-act="settings" title="Settings" aria-label="Settings"><i data-i="settings"></i></button>
+  </nav>
+  <div id="photo" hidden><button data-act="closePhoto" class="icon"><i data-i="x"></i> Done</button><button class="shutter" data-act="snap" aria-label="Save photo"></button><div><button class="icon" data-act="time" title="Change time"><i data-i="sun"></i></button><button class="icon" data-act="view" title="Show or hide player"><i data-i="eye"></i></button></div></div>
+  <div id="message" role="status"></div>
+  <div id="curtain"></div>
+  <div class="scrim" hidden><section id="panel" role="dialog" aria-modal="true" aria-labelledby="panel-title"></section></div>
+</main>
+<noscript>Enable JavaScript to explore the campus.</noscript>
+<script type="module" src="/src/boot.js"></script>
+</body>
+</html>

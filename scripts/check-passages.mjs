@@ -1,0 +1,125 @@
+import assert from 'node:assert/strict'
+import { launch, site } from './browser.mjs'
+const browser = await launch()
+try {
+  const page = await browser.newPage({ viewport: { width: 1210, height: 732 } })
+  const errors = []
+  page.on('pageerror', (err) => errors.push(err.message))
+  page.on('console', (m) => {
+    if (m.type() === 'error') errors.push(m.text().slice(0, 354))
+  })
+  await page.goto(site)
+  await page.waitForFunction(() => window.ready)
+  await page.locator('[data-act=start]').click()
+  const { count, issues } = await page.evaluate(async () => {
+    const { passages } = await import('/src/passages.js')
+    const { validSpot } = await import('/src/inside.js')
+    const { game, space, atlas, update, scene } = window.qa
+    const issues = [],
+      { p } = game
+    for (const [query, id] of [
+      ['CW', '4110'],
+      ['ACW', '4135'],
+      ['AW', '4145'],
+      ['MATH151', '4110'],
+      ['Math 154', '4135'],
+      ['macm201', '4145'],
+    ]) {
+      const item = atlas.search(query)[0]
+      if (item?.room?.id !== id) issues.push([query, 'expected workshop', id, item?.title])
+    }
+    for (const [query, level] of [
+      ['AQ 3000', 'AQ-03'],
+      ['Library floor 5', 'LIB-05'],
+      ['RCB blue', 'RCB-08'],
+      ['RCB red', 'RCB-07'],
+      ['AQ 2000 level', 'AQ-02'],
+    ]) {
+      const best = atlas.search(query)[0]
+      if (best?.kind !== 'floor' || best.level !== level) issues.push('Wrong floor for ' + query)
+    }
+    const idle = { x: 0, z: 0, fast: false, rise: 0 }
+    for (const g of passages) {
+      const check = (good, label) => {
+        if (!good) issues.push(g.level + ' to ' + g.peer.level + ' ' + label)
+      }
+      check(g.peer.peer === g && g.peer.level !== g.level, 'endpoints')
+      game.go(atlas.index.get('floor/' + g.level))
+      Object.assign(p, {
+        x: g.x + g.s * 1.57,
+        z: g.z + g.c * 1.57,
+        yaw: g.yaw,
+        pitch: 0,
+        mode: 'first',
+        arrival: 0,
+      })
+      game.update(0.018, 0, idle)
+      check(!p.room && validSpot(p.x, p.z, 0.277), 'unsafe approach')
+      check(p.hint?.type === 'passage' && p.hint.target === g, 'missing prompt')
+      let glass
+      scene.traverse((o) => {
+        if (
+          o.material?.uniforms?.atlas &&
+          o.material.uniforms.tile?.value.x === g.id % 8 &&
+          Math.hypot(o.position.x - g.x, o.position.z - g.z) < 0.35
+        )
+          glass = o
+      })
+      const img = glass?.material.uniforms.atlas.value.image
+      check(
+        img?.width === 2048 && img?.height === 256 * Math.ceil(passages.length / 8),
+        'missing corridor view',
+      )
+      if (g.id < 2) update(1 / 60)
+      game.act()
+      game.update(0.018, 0.018, idle)
+      check(p.level === g.peer.level, 'wrong floor')
+      check(!p.room && validSpot(p.x, p.z, 0.283) && !space.solid(p.x, p.y, p.z, 0.254), 'bad landing')
+      check(Math.cos(p.yaw - g.peer.yaw) < -0.97, 'wrong orientation')
+      check(p.hint?.type !== 'passage', 'immediate reverse prompt')
+      const { x, z } = p
+      for (let j = 0; j < 20; j++) game.update(1 / 60, 0.1 + j / 60, { ...idle, z: 1 })
+      check(Math.hypot(p.x - x, p.z - z) > 0.43, 'blocked after crossing')
+    }
+    game.go(atlas.index.get('floor/AQ-02'))
+    return { count: passages.length, issues }
+  })
+  assert(count >= 46)
+  assert.deepEqual(issues, [])
+  // Click the arrow as painted. Check that changing the map has not
+  // moved the player, then enter the building through its physical door.
+  await page.keyboard.press('m')
+  await page.locator('#map-view').waitFor()
+  await page.waitForTimeout(390)
+  const marker = await page.locator('#map-view').evaluate((canvas) => {
+    const { width: w, height: h } = canvas
+    const data = canvas.getContext('2d').getImageData(0, 0, w, h).data
+    const rect = canvas.getBoundingClientRect()
+    for (let y = 16; y < h - 20; y++)
+      for (let x = 5; x < w - 5; x++) {
+        const j = 4 * (y * w + x)
+        if (data[j] === 23 && data[j + 1] === 94 && data[j + 2] === 99)
+          return [rect.left + ((x + 1) * rect.width) / w, rect.top + ((y + 3) * rect.height) / h]
+      }
+  })
+  assert(marker, 'No passage drawn')
+  await page.mouse.click(...marker)
+  await page.waitForFunction(() => document.querySelector('.map-name')?.textContent === 'RCB', null, {
+    timeout: 4200,
+  })
+  assert.equal(await page.evaluate(() => window.qa.game.p.level), 'AQ-02')
+  await page.keyboard.press('Escape')
+  await page.evaluate(async () => {
+    const { passages } = await import('/src/passages.js')
+    const { p } = window.qa.game
+    const g = passages[0]
+    Object.assign(p, { x: g.x + g.s * 1.32, z: g.z + g.c * 1.32, yaw: g.yaw, arrival: 0 })
+  })
+  await page.waitForFunction(() => window.qa.game.p.hint?.type === 'passage')
+  await page.keyboard.press('e')
+  await page.waitForFunction(() => window.qa.game.p.level === 'RCB-07')
+  assert.deepEqual(errors, [])
+  console.log(count, 'passage directions, entry glazing, map navigation and interaction passed')
+} finally {
+  await browser.close()
+}

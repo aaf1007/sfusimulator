@@ -1,0 +1,516 @@
+{
+ "aq.2104": {
+  "a": "https://www.sfu.ca/its-dav/surrey-web/b/aq/aq.2104.a.jpg",
+  "f": "https://www.sfu.ca/its-dav/surrey-web/b/aq/aq.2104.f.jpg"
+ },
+ "aq.2120": {
+  "f": "https://www.sfu.ca/its-dav/surrey-web/b/aq/aq.2120.f.jpg",
+  "r": "https://www.sfu.ca/its-dav/surrey-web/b/aq/aq.2120.r.jpg"
+ },
+ "aq.2122": {
+  "a": "https://www.sfu.ca/its-dav/surrey-web/b/aq/aq.2122.a.jpg",
+  "f": "https://www.sfu.ca/its-dav/surrey-web/b/aq/aq.2122.f.jpg"
+ },
+ "aq.3003": {
+  "f": "https://www.sfu.ca/its-dav/surrey-web/b/aq/aq.3003.f.jpg",
+  "r": "https://www.sfu.ca/its-dav/surrey-web/b/aq/aq.3003.r.jpg"
+ },
+ "aq.3005": {
+  "f": "https://www.sfu.ca/its-dav/surrey-web/b/aq/aq.3005.f.jpg",
+  "r": "https://www.sfu.ca/its-dav/surrey-web/b/aq/aq.3005.r.jpg"
+ },
+ "aq.3144": {
+  "f": "https://www.sfu.ca/its-dav/surrey-web/b/aq/aq.3144.f.jpg",
+  "r": "https://www.sfu.ca/its-dav/surrey-web/b/aq/aq.3144.r.jpg"
+ },
+ "aq.3149": {
+  "f": "https://www.sfu.ca/its-dav/surrey-web/b/aq/aq.3149.f.jpg",
+  "r": "https://www.sfu.ca/its-dav/surrey-web/b/aq/aq.3149.r.jpg"
+ },
+ "aq.3150": {
+  "f": "https://www.sfu.ca/its-dav/surrey-web/b/aq/aq.3150.f.jpg",
+  "r": "https://www.sfu.ca/its-dav/surrey-web/b/aq/aq.3150.r.jpg"
+ },
+ "aq.3153": {
+  "f": "https://www.sfu.ca/its-dav/surrey-web/b/aq/aq.3153.f.jpg",
+  "r": "https://www.sfu.ca/its-dav/surrey-web/b/aq/aq.3153.r.jpg"
+ },
+ "aq.3154": {
+  "f": "https://www.sfu.ca/its-dav/surrey-web/b/aq/aq.3154.f.jpg",
+  "r": "https://www.sfu.ca/its-dav/surrey-web/b/aq/aq.3154.r.jpg"
+ },
+ "aq.3159": {
+  "f": "https://www.sfu.ca/its-dav/surrey-web/b/aq/aq.3159.f.jpg",
+  "r": "https://www.sfu.ca/its-dav/surrey-web/b/aq/aq.3159.r.jpg"
+ },
+ "aq.3181": {
+  "f": "https://www.sfu.ca/its-dav/surrey-web/b/aq/aq.3181.f.jpg",
+  "r": "https://www.sfu.ca/its-dav/surrey-web/b/aq/aq.3181.r.jpg"
+ },
+ "aq.3182": {
+  "f": "https://www.sfu.ca/its-dav/surrey-web/b/aq/aq.3182.f.jpg",
+  "r": "https://www.sfu.ca/its-dav/surrey-web/b/aq/aq.3182.r.jpg"
+ },
+ "aq.4115": {
+  "f": "https://www.sfu.ca/its-dav/surrey-web/b/aq/aq.4115.f.jpg",
+  "r": "https://www.sfu.ca/its-dav/surrey-web/b/aq/aq.4115.r.jpg"
+ },
+ "aq.4120": {
+  "f": "https://www.sfu.ca/its-dav/surrey-web/b/aq/aq.4120.f.jpg",
+  "r": "https://www.sfu.ca/its-dav/surrey-web/b/aq/aq.4120.r.jpg"
+ },
+ "aq.4125": {
+  "a": "https://www.sfu.ca/its-dav/surrey-web/b/aq/aq.4125.a.jpg",
+  "f": "https://www.sfu.ca/its-dav/surrey-web/b/aq/aq.4125.f.jpg"
+ },
+ "aq.4130": {
+  "f": "https://www.sfu.ca/its-dav/surrey-web/b/aq/aq.4130.f.jpg",
+  "r": "https://www.sfu.ca/its-dav/surrey-web/b/aq/aq.4130.r.jpg"
+ },
+ "aq.4140": {
+  "f": "https://www.sfu.ca/its-dav/surrey-web/b/aq/aq.4140.f.jpg",
+  "r": "https://www.sfu.ca/its-dav/surrey-web/b/aq/aq.4140.r.jpg"
+ },
+ "aq.4150": {
+  "f": "https://www.sfu.ca/its-dav/surrey-web/b/aq/aq.4150.f.jpg",
+  "r": "https://www.sfu.ca/its-dav/surrey-web/b/aq/aq.4150.r.jpg"
+ },
+ "aq.5004": {
+  "a": "https://www.sfu.ca/its-dav/surrey-web/b/aq/aq.5004.a.jpg",
+  "f": "https://www.sfu.ca/its-dav/surrey-web/b/aq/aq.5004.f.jpg"
+ },
+ "aq.5005": {
+  "f": "https://www.sfu.ca/its-dav/surrey-web/b/aq/aq.5005.f.jpg",
+  "r": "https://www.sfu.ca/its-dav/surrey-web/b/aq/aq.5005.r.jpg"
+ },
+ "aq.5006": {
+  "f": "https://www.sfu.ca/its-dav/surrey-web/b/aq/aq.5006.f.jpg",
+  "r": "https://www.sfu.ca/its-dav/surrey-web/b/aq/aq.5006.r.jpg"
+ },
+ "aq.5007": {
+  "f": "https://www.sfu.ca/its-dav/surrey-web/b/aq/aq.5007.f.jpg",
+  "r": "https://www.sfu.ca/its-dav/surrey-web/b/aq/aq.5007.r.jpg"
+ },
+ "aq.5008": {
+  "f": "https://www.sfu.ca/its-dav/surrey-web/b/aq/aq.5008.f.jpg",
+  "r": "https://www.sfu.ca/its-dav/surrey-web/b/aq/aq.5008.r.jpg"
+ },
+ "aq.5009": {
+  "a": "https://www.sfu.ca/its-dav/surrey-web/b/aq/aq.5009.a.jpg",
+  "f": "https://www.sfu.ca/its-dav/surrey-web/b/aq/aq.5009.f.jpg"
+ },
+ "aq.5014": {
+  "a": "https://www.sfu.ca/its-dav/surrey-web/b/aq/aq.5014.a.jpg",
+  "f": "https://www.sfu.ca/its-dav/surrey-web/b/aq/aq.5014.f.jpg"
+ },
+ "aq.5015": {
+  "a": "https://www.sfu.ca/its-dav/surrey-web/b/aq/aq.5015.a.jpg",
+  "f": "https://www.sfu.ca/its-dav/surrey-web/b/aq/aq.5015.f.jpg"
+ },
+ "aq.5016": {
+  "f": "https://www.sfu.ca/its-dav/surrey-web/b/aq/aq.5016.f.jpg",
+  "r": "https://www.sfu.ca/its-dav/surrey-web/b/aq/aq.5016.r.jpg"
+ },
+ "aq.5017": {
+  "a": "https://www.sfu.ca/its-dav/surrey-web/b/aq/aq.5017.a.jpg",
+  "f": "https://www.sfu.ca/its-dav/surrey-web/b/aq/aq.5017.f.jpg"
+ },
+ "aq.5018": {
+  "f": "https://www.sfu.ca/its-dav/surrey-web/b/aq/aq.5018.f.jpg",
+  "r": "https://www.sfu.ca/its-dav/surrey-web/b/aq/aq.5018.r.jpg"
+ },
+ "aq.5019": {
+  "a": "https://www.sfu.ca/its-dav/surrey-web/b/aq/aq.5019.a.jpg",
+  "f": "https://www.sfu.ca/its-dav/surrey-web/b/aq/aq.5019.f.jpg"
+ },
+ "aq.5020": {
+  "f": "https://www.sfu.ca/its-dav/surrey-web/b/aq/aq.5020.f.jpg",
+  "r": "https://www.sfu.ca/its-dav/surrey-web/b/aq/aq.5020.r.jpg"
+ },
+ "aq.5025": {
+  "a": "https://www.sfu.ca/its-dav/surrey-web/b/aq/aq.5025.a.jpg",
+  "f": "https://www.sfu.ca/its-dav/surrey-web/b/aq/aq.5025.f.jpg"
+ },
+ "aq.5026": {
+  "a": "https://www.sfu.ca/its-dav/surrey-web/b/aq/aq.5026.a.jpg",
+  "f": "https://www.sfu.ca/its-dav/surrey-web/b/aq/aq.5026.f.jpg"
+ },
+ "aq.5027": {
+  "a": "https://www.sfu.ca/its-dav/surrey-web/b/aq/aq.5027.a.jpg",
+  "f": "https://www.sfu.ca/its-dav/surrey-web/b/aq/aq.5027.f.jpg"
+ },
+ "aq.5028": {
+  "a": "https://www.sfu.ca/its-dav/surrey-web/b/aq/aq.5028.a.jpg",
+  "f": "https://www.sfu.ca/its-dav/surrey-web/b/aq/aq.5028.f.jpg"
+ },
+ "aq.5029": {
+  "f": "https://www.sfu.ca/its-dav/surrey-web/b/aq/aq.5029.f.jpg",
+  "r": "https://www.sfu.ca/its-dav/surrey-web/b/aq/aq.5029.r.jpg"
+ },
+ "aq.5030": {
+  "a": "https://www.sfu.ca/its-dav/surrey-web/b/aq/aq.5030.a.jpg",
+  "f": "https://www.sfu.ca/its-dav/surrey-web/b/aq/aq.5030.f.jpg"
+ },
+ "aq.5035": {
+  "a": "https://www.sfu.ca/its-dav/surrey-web/b/aq/aq.5035.a.jpg",
+  "f": "https://www.sfu.ca/its-dav/surrey-web/b/aq/aq.5035.f.jpg"
+ },
+ "aq.5036": {
+  "a": "https://www.sfu.ca/its-dav/surrey-web/b/aq/aq.5036.a.jpg",
+  "f": "https://www.sfu.ca/its-dav/surrey-web/b/aq/aq.5036.f.jpg"
+ },
+ "aq.5037": {
+  "a": "https://www.sfu.ca/its-dav/surrey-web/b/aq/aq.5037.a.jpg",
+  "f": "https://www.sfu.ca/its-dav/surrey-web/b/aq/aq.5037.f.jpg"
+ },
+ "aq.5038": {
+  "a": "https://www.sfu.ca/its-dav/surrey-web/b/aq/aq.5038.a.jpg",
+  "f": "https://www.sfu.ca/its-dav/surrey-web/b/aq/aq.5038.f.jpg"
+ },
+ "aq.5039": {
+  "a": "https://www.sfu.ca/its-dav/surrey-web/b/aq/aq.5039.a.jpg",
+  "f": "https://www.sfu.ca/its-dav/surrey-web/b/aq/aq.5039.f.jpg"
+ },
+ "aq.5046": {
+  "f": "https://www.sfu.ca/its-dav/surrey-web/b/aq/aq.5046.f.jpg",
+  "r": "https://www.sfu.ca/its-dav/surrey-web/b/aq/aq.5046.r.jpg"
+ },
+ "aq.5047": {
+  "a": "https://www.sfu.ca/its-dav/surrey-web/b/aq/aq.5047.a.jpg",
+  "f": "https://www.sfu.ca/its-dav/surrey-web/b/aq/aq.5047.f.jpg"
+ },
+ "aq.5048": {
+  "f": "https://www.sfu.ca/its-dav/surrey-web/b/aq/aq.5048.f.jpg"
+ },
+ "aq.5049": {
+  "a": "https://www.sfu.ca/its-dav/surrey-web/b/aq/aq.5049.a.jpg",
+  "f": "https://www.sfu.ca/its-dav/surrey-web/b/aq/aq.5049.f.jpg"
+ },
+ "aq.5050": {
+  "a": "https://www.sfu.ca/its-dav/surrey-web/b/aq/aq.5050.a.jpg",
+  "f": "https://www.sfu.ca/its-dav/surrey-web/b/aq/aq.5050.f.jpg"
+ },
+ "aq.5051": {
+  "a": "https://www.sfu.ca/its-dav/surrey-web/b/aq/aq.5051.a.jpg",
+  "f": "https://www.sfu.ca/its-dav/surrey-web/b/aq/aq.5051.f.jpg"
+ },
+ "aq.5118": {
+  "a": "https://www.sfu.ca/its-dav/surrey-web/b/aq/aq.5118.a.jpg",
+  "f": "https://www.sfu.ca/its-dav/surrey-web/b/aq/aq.5118.f.jpg"
+ },
+ "blu.10011": {
+  "a": "https://www.sfu.ca/its-dav/surrey-web/b/blu/blu.10011.a.jpg",
+  "f": "https://www.sfu.ca/its-dav/surrey-web/b/blu/blu.10011.f.jpg"
+ },
+ "blu.10021": {
+  "a": "https://www.sfu.ca/its-dav/surrey-web/b/blu/blu.10021.a.jpg",
+  "f": "https://www.sfu.ca/its-dav/surrey-web/b/blu/blu.10021.f.jpg"
+ },
+ "blu.10031": {
+  "a": "https://www.sfu.ca/its-dav/surrey-web/b/blu/blu.10031.a.jpg",
+  "f": "https://www.sfu.ca/its-dav/surrey-web/b/blu/blu.10031.f.jpg"
+ },
+ "blu.10655": {
+  "a": "https://www.sfu.ca/its-dav/surrey-web/b/blu/blu.10655.a.jpg",
+  "f": "https://www.sfu.ca/its-dav/surrey-web/b/blu/blu.10655.f.jpg"
+ },
+ "blu.10901": {
+  "a": "https://www.sfu.ca/its-dav/surrey-web/b/blu/blu.10901.a.jpg",
+  "f": "https://www.sfu.ca/its-dav/surrey-web/b/blu/blu.10901.f.jpg"
+ },
+ "blu.10921": {
+  "a": "https://www.sfu.ca/its-dav/surrey-web/b/blu/blu.10921.a.jpg",
+  "f": "https://www.sfu.ca/its-dav/surrey-web/b/blu/blu.10921.f.jpg"
+ },
+ "blu.11901": {
+  "a": "https://www.sfu.ca/its-dav/surrey-web/b/blu/blu.11901.a.jpg",
+  "f": "https://www.sfu.ca/its-dav/surrey-web/b/blu/blu.11901.f.jpg"
+ },
+ "blu.11911": {
+  "a": "https://www.sfu.ca/its-dav/surrey-web/b/blu/blu.11911.a.jpg",
+  "f": "https://www.sfu.ca/its-dav/surrey-web/b/blu/blu.11911.f.jpg"
+ },
+ "blu.9655": {
+  "f": "https://www.sfu.ca/its-dav/surrey-web/b/blu/blu.9655.f.jpg",
+  "r": "https://www.sfu.ca/its-dav/surrey-web/b/blu/blu.9655.r.jpg"
+ },
+ "blu.9660": {
+  "f": "https://www.sfu.ca/its-dav/surrey-web/b/blu/blu.9660.f.jpg",
+  "r": "https://www.sfu.ca/its-dav/surrey-web/b/blu/blu.9660.r.jpg"
+ },
+ "edb.7618": {
+  "f": "https://www.sfu.ca/its-dav/surrey-web/b/edb/edb.7618.f.jpg",
+  "r": "https://www.sfu.ca/its-dav/surrey-web/b/edb/edb.7618.r.jpg"
+ },
+ "edb.9651": {
+  "f": "https://www.sfu.ca/its-dav/surrey-web/b/edb/edb.9651.f.jpg",
+  "r": "https://www.sfu.ca/its-dav/surrey-web/b/edb/edb.9651.r.jpg"
+ },
+ "rcb.5100": {
+  "a": "https://www.sfu.ca/its-dav/surrey-web/b/rcb/rcb.5100.a.jpg",
+  "f": "https://www.sfu.ca/its-dav/surrey-web/b/rcb/rcb.5100.f.jpg"
+ },
+ "rcb.5118": {
+  "a": "https://www.sfu.ca/its-dav/surrey-web/b/rcb/rcb.5118.a.jpg",
+  "f": "https://www.sfu.ca/its-dav/surrey-web/b/rcb/rcb.5118.f.jpg"
+ },
+ "rcb.5120": {
+  "a": "https://www.sfu.ca/its-dav/surrey-web/b/rcb/rcb.5120.a.jpg",
+  "f": "https://www.sfu.ca/its-dav/surrey-web/b/rcb/rcb.5120.f.jpg"
+ },
+ "rcb.5125": {
+  "a": "https://www.sfu.ca/its-dav/surrey-web/b/rcb/rcb.5125.a.jpg",
+  "f": "https://www.sfu.ca/its-dav/surrey-web/b/rcb/rcb.5125.f.jpg"
+ },
+ "rcb.6100": {
+  "a": "https://www.sfu.ca/its-dav/surrey-web/b/rcb/rcb.6100.a.jpg",
+  "f": "https://www.sfu.ca/its-dav/surrey-web/b/rcb/rcb.6100.f.jpg"
+ },
+ "rcb.6101": {
+  "a": "https://www.sfu.ca/its-dav/surrey-web/b/rcb/rcb.6101.a.jpg",
+  "f": "https://www.sfu.ca/its-dav/surrey-web/b/rcb/rcb.6101.f.jpg"
+ },
+ "rcb.6122": {
+  "a": "https://www.sfu.ca/its-dav/surrey-web/b/rcb/rcb.6122.a.jpg",
+  "f": "https://www.sfu.ca/its-dav/surrey-web/b/rcb/rcb.6122.f.jpg"
+ },
+ "rcb.6125": {
+  "a": "https://www.sfu.ca/its-dav/surrey-web/b/rcb/rcb.6125.a.jpg",
+  "f": "https://www.sfu.ca/its-dav/surrey-web/b/rcb/rcb.6125.f.jpg"
+ },
+ "rcb.6136": {
+  "a": "https://www.sfu.ca/its-dav/surrey-web/b/rcb/rcb.6136.a.jpg",
+  "f": "https://www.sfu.ca/its-dav/surrey-web/b/rcb/rcb.6136.f.jpg"
+ },
+ "rcb.6206": {
+  "a": "https://www.sfu.ca/its-dav/surrey-web/b/rcb/rcb.6206.a.jpg",
+  "f": "https://www.sfu.ca/its-dav/surrey-web/b/rcb/rcb.6206.f.jpg"
+ },
+ "rcb.7100": {
+  "a": "https://www.sfu.ca/its-dav/surrey-web/b/rcb/rcb.7100.a.jpg",
+  "f": "https://www.sfu.ca/its-dav/surrey-web/b/rcb/rcb.7100.f.jpg"
+ },
+ "rcb.7101": {
+  "a": "https://www.sfu.ca/its-dav/surrey-web/b/rcb/rcb.7101.a.jpg",
+  "f": "https://www.sfu.ca/its-dav/surrey-web/b/rcb/rcb.7101.f.jpg"
+ },
+ "rcb.7102": {
+  "a": "https://www.sfu.ca/its-dav/surrey-web/b/rcb/rcb.7102.a.jpg",
+  "f": "https://www.sfu.ca/its-dav/surrey-web/b/rcb/rcb.7102.f.jpg"
+ },
+ "rcb.7105": {
+  "a": "https://www.sfu.ca/its-dav/surrey-web/b/rcb/rcb.7105.a.jpg",
+  "f": "https://www.sfu.ca/its-dav/surrey-web/b/rcb/rcb.7105.f.jpg"
+ },
+ "rcb.8100": {
+  "f": "https://www.sfu.ca/its-dav/surrey-web/b/rcb/rcb.8100.f.jpg",
+  "r": "https://www.sfu.ca/its-dav/surrey-web/b/rcb/rcb.8100.r.jpg"
+ },
+ "rcb.8104": {
+  "a": "https://www.sfu.ca/its-dav/surrey-web/b/rcb/rcb.8104.a.jpg",
+  "f": "https://www.sfu.ca/its-dav/surrey-web/b/rcb/rcb.8104.f.jpg"
+ },
+ "rcb.8105": {
+  "a": "https://www.sfu.ca/its-dav/surrey-web/b/rcb/rcb.8105.a.jpg",
+  "f": "https://www.sfu.ca/its-dav/surrey-web/b/rcb/rcb.8105.f.jpg"
+ },
+ "rcb.8106": {
+  "a": "https://www.sfu.ca/its-dav/surrey-web/b/rcb/rcb.8106.a.jpg",
+  "f": "https://www.sfu.ca/its-dav/surrey-web/b/rcb/rcb.8106.f.jpg"
+ },
+ "rcb.images": {
+  "a": "https://www.sfu.ca/its-dav/surrey-web/b/rcb/rcb.images.a.jpg",
+  "f": "https://www.sfu.ca/its-dav/surrey-web/b/rcb/rcb.images.f.jpg"
+ },
+ "secb.1010": {
+  "a": "https://www.sfu.ca/its-dav/surrey-web/b/secb/secb.1010.a.jpg",
+  "f": "https://www.sfu.ca/its-dav/surrey-web/b/secb/secb.1010.f.jpg"
+ },
+ "secb.1011": {
+  "a": "https://www.sfu.ca/its-dav/surrey-web/b/secb/secb.1011.a.jpg",
+  "f": "https://www.sfu.ca/its-dav/surrey-web/b/secb/secb.1011.f.jpg"
+ },
+ "secb.1012": {
+  "a": "https://www.sfu.ca/its-dav/surrey-web/b/secb/secb.1012.a.jpg",
+  "f": "https://www.sfu.ca/its-dav/surrey-web/b/secb/secb.1012.f.jpg"
+ },
+ "secb.1013": {
+  "a": "https://www.sfu.ca/its-dav/surrey-web/b/secb/secb.1013.a.jpg",
+  "f": "https://www.sfu.ca/its-dav/surrey-web/b/secb/secb.1013.f.jpg"
+ },
+ "secb.1014": {
+  "a": "https://www.sfu.ca/its-dav/surrey-web/b/secb/secb.1014.a.jpg",
+  "f": "https://www.sfu.ca/its-dav/surrey-web/b/secb/secb.1014.f.jpg"
+ },
+ "ssc.b9200": {
+  "f": "https://www.sfu.ca/its-dav/surrey-web/b/ssc/ssc.b9200.f.jpg",
+  "r": "https://www.sfu.ca/its-dav/surrey-web/b/ssc/ssc.b9200.r.jpg"
+ },
+ "ssc.b9201": {
+  "f": "https://www.sfu.ca/its-dav/surrey-web/b/ssc/ssc.b9201.f.jpg",
+  "r": "https://www.sfu.ca/its-dav/surrey-web/b/ssc/ssc.b9201.r.jpg"
+ },
+ "ssc.c9000": {
+  "f": "https://www.sfu.ca/its-dav/surrey-web/b/ssc/ssc.c9000.f.jpg",
+  "r": "https://www.sfu.ca/its-dav/surrey-web/b/ssc/ssc.c9000.r.jpg"
+ },
+ "ssc.c9002": {
+  "f": "https://www.sfu.ca/its-dav/surrey-web/b/ssc/ssc.c9002.f.jpg",
+  "r": "https://www.sfu.ca/its-dav/surrey-web/b/ssc/ssc.c9002.r.jpg"
+ },
+ "ssc.k9500": {
+  "f": "https://www.sfu.ca/its-dav/surrey-web/b/ssc/ssc.k9500.f.jpg",
+  "r": "https://www.sfu.ca/its-dav/surrey-web/b/ssc/ssc.k9500.r.jpg"
+ },
+ "swh.10041": {
+  "f": "https://www.sfu.ca/its-dav/surrey-web/b/swh/swh.10041.f.jpg",
+  "r": "https://www.sfu.ca/its-dav/surrey-web/b/swh/swh.10041.r.jpg"
+ },
+ "swh.10051": {
+  "a": "https://www.sfu.ca/its-dav/surrey-web/b/swh/swh.10051.a.jpg",
+  "f": "https://www.sfu.ca/its-dav/surrey-web/b/swh/swh.10051.f.jpg"
+ },
+ "swh.10061": {
+  "a": "https://www.sfu.ca/its-dav/surrey-web/b/swh/swh.10061.a.jpg",
+  "f": "https://www.sfu.ca/its-dav/surrey-web/b/swh/swh.10061.f.jpg"
+ },
+ "swh.10081": {
+  "f": "https://www.sfu.ca/its-dav/surrey-web/b/swh/swh.10081.f.jpg",
+  "r": "https://www.sfu.ca/its-dav/surrey-web/b/swh/swh.10081.r.jpg"
+ },
+ "tasc2.7201": {
+  "a": "https://www.sfu.ca/its-dav/surrey-web/b/tasc2/tasc2.7201.a.jpg",
+  "f": "https://www.sfu.ca/its-dav/surrey-web/b/tasc2/tasc2.7201.f.jpg"
+ },
+ "tasc2.8070": {
+  "a": "https://www.sfu.ca/its-dav/surrey-web/b/tasc2/tasc2.8070.a.jpg",
+  "f": "https://www.sfu.ca/its-dav/surrey-web/b/tasc2/tasc2.8070.f.jpg"
+ },
+ "tasc2.8201a": {
+  "f": "https://www.sfu.ca/its-dav/surrey-web/b/tasc2/tasc2.8201a.f.jpg",
+  "r": "https://www.sfu.ca/its-dav/surrey-web/b/tasc2/tasc2.8201a.r.jpg"
+ },
+ "wmc.2200": {
+  "f": "https://www.sfu.ca/its-dav/surrey-web/b/wmc/wmc.2200.f.jpg",
+  "r": "https://www.sfu.ca/its-dav/surrey-web/b/wmc/wmc.2200.r.jpg"
+ },
+ "wmc.2202": {
+  "f": "https://www.sfu.ca/its-dav/surrey-web/b/wmc/wmc.2202.f.jpg",
+  "r": "https://www.sfu.ca/its-dav/surrey-web/b/wmc/wmc.2202.r.jpg"
+ },
+ "wmc.2220": {
+  "f": "https://www.sfu.ca/its-dav/surrey-web/b/wmc/wmc.2220.f.jpg"
+ },
+ "wmc.2230": {
+  "f": "https://www.sfu.ca/its-dav/surrey-web/b/wmc/wmc.2230.f.jpg",
+  "r": "https://www.sfu.ca/its-dav/surrey-web/b/wmc/wmc.2230.r.jpg"
+ },
+ "wmc.2260": {
+  "a": "https://www.sfu.ca/its-dav/surrey-web/b/wmc/wmc.2260.a.jpg",
+  "f": "https://www.sfu.ca/its-dav/surrey-web/b/wmc/wmc.2260.f.jpg"
+ },
+ "wmc.2268": {
+  "a": "https://www.sfu.ca/its-dav/surrey-web/b/wmc/wmc.2268.a.jpg",
+  "f": "https://www.sfu.ca/its-dav/surrey-web/b/wmc/wmc.2268.f.jpg"
+ },
+ "wmc.2501": {
+  "a": "https://www.sfu.ca/its-dav/surrey-web/b/wmc/wmc.2501.a.jpg",
+  "f": "https://www.sfu.ca/its-dav/surrey-web/b/wmc/wmc.2501.f.jpg"
+ },
+ "wmc.2503": {
+  "f": "https://www.sfu.ca/its-dav/surrey-web/b/wmc/wmc.2503.f.jpg",
+  "r": "https://www.sfu.ca/its-dav/surrey-web/b/wmc/wmc.2503.r.jpg"
+ },
+ "wmc.2507": {
+  "f": "https://www.sfu.ca/its-dav/surrey-web/b/wmc/wmc.2507.f.jpg",
+  "r": "https://www.sfu.ca/its-dav/surrey-web/b/wmc/wmc.2507.r.jpg"
+ },
+ "wmc.2521": {
+  "a": "https://www.sfu.ca/its-dav/surrey-web/b/wmc/wmc.2521.a.jpg",
+  "f": "https://www.sfu.ca/its-dav/surrey-web/b/wmc/wmc.2521.f.jpg"
+ },
+ "wmc.2523": {
+  "a": "https://www.sfu.ca/its-dav/surrey-web/b/wmc/wmc.2523.a.jpg",
+  "f": "https://www.sfu.ca/its-dav/surrey-web/b/wmc/wmc.2523.f.jpg"
+ },
+ "wmc.2530": {
+  "a": "https://www.sfu.ca/its-dav/surrey-web/b/wmc/wmc.2530.a.jpg",
+  "f": "https://www.sfu.ca/its-dav/surrey-web/b/wmc/wmc.2530.f.jpg"
+ },
+ "wmc.2531": {
+  "a": "https://www.sfu.ca/its-dav/surrey-web/b/wmc/wmc.2531.a.jpg",
+  "f": "https://www.sfu.ca/its-dav/surrey-web/b/wmc/wmc.2531.f.jpg"
+ },
+ "wmc.2532": {
+  "a": "https://www.sfu.ca/its-dav/surrey-web/b/wmc/wmc.2532.a.jpg",
+  "f": "https://www.sfu.ca/its-dav/surrey-web/b/wmc/wmc.2532.f.jpg"
+ },
+ "wmc.2533": {
+  "f": "https://www.sfu.ca/its-dav/surrey-web/b/wmc/wmc.2533.f.jpg",
+  "r": "https://www.sfu.ca/its-dav/surrey-web/b/wmc/wmc.2533.r.jpg"
+ },
+ "wmc.3210": {
+  "f": "https://www.sfu.ca/its-dav/surrey-web/b/wmc/wmc3210.f.jpg",
+  "r": "https://www.sfu.ca/its-dav/surrey-web/b/wmc/wmc3210.r.jpg"
+ },
+ "wmc.3220": {
+  "f": "https://www.sfu.ca/its-dav/surrey-web/b/wmc/wmc.3220.f.jpg",
+  "r": "https://www.sfu.ca/its-dav/surrey-web/b/wmc/wmc.3220.r.jpg"
+ },
+ "wmc.3250": {
+  "f": "https://www.sfu.ca/its-dav/surrey-web/b/wmc/wmc.3250.f.jpg",
+  "r": "https://www.sfu.ca/its-dav/surrey-web/b/wmc/wmc.3250.r.jpg"
+ },
+ "wmc.3251": {
+  "a": "https://www.sfu.ca/its-dav/surrey-web/b/wmc/wmc.3251.a.jpg",
+  "f": "https://www.sfu.ca/its-dav/surrey-web/b/wmc/wmc.3251.f.jpg"
+ },
+ "wmc.3253": {
+  "a": "https://www.sfu.ca/its-dav/surrey-web/b/wmc/wmc.3253.a.jpg",
+  "f": "https://www.sfu.ca/its-dav/surrey-web/b/wmc/wmc.3253.f.jpg"
+ },
+ "wmc.3255": {
+  "f": "https://www.sfu.ca/its-dav/surrey-web/b/wmc/wmc.3255.f.jpg",
+  "r": "https://www.sfu.ca/its-dav/surrey-web/b/wmc/wmc.3255.r.jpg"
+ },
+ "wmc.3260": {
+  "f": "https://www.sfu.ca/its-dav/surrey-web/b/wmc/wmc.3260.f.jpg",
+  "r": "https://www.sfu.ca/its-dav/surrey-web/b/wmc/wmc.3260.r.jpg"
+ },
+ "wmc.3510": {
+  "f": "https://www.sfu.ca/its-dav/surrey-web/b/wmc/wmc.3510.f.jpg",
+  "r": "https://www.sfu.ca/its-dav/surrey-web/b/wmc/wmc.3510.r.jpg"
+ },
+ "wmc.3511": {
+  "f": "https://www.sfu.ca/its-dav/surrey-web/b/wmc/wmc.3511.f.jpg",
+  "r": "https://www.sfu.ca/its-dav/surrey-web/b/wmc/wmc.3511.r.jpg"
+ },
+ "wmc.3513": {
+  "f": "https://www.sfu.ca/its-dav/surrey-web/b/wmc/wmc.3513.f.jpg",
+  "r": "https://www.sfu.ca/its-dav/surrey-web/b/wmc/wmc.3513.r.jpg"
+ },
+ "wmc.3515": {
+  "f": "https://www.sfu.ca/its-dav/surrey-web/b/wmc/wmc.3515.f.jpg",
+  "r": "https://www.sfu.ca/its-dav/surrey-web/b/wmc/wmc.3515.r.jpg"
+ },
+ "wmc.3517": {
+  "a": "https://www.sfu.ca/its-dav/surrey-web/b/wmc/wmc.3517.a.jpg",
+  "f": "https://www.sfu.ca/its-dav/surrey-web/b/wmc/wmc.3517.f.jpg"
+ },
+ "wmc.3520": {
+  "f": "https://www.sfu.ca/its-dav/surrey-web/b/wmc/wmc.3520.f.jpg",
+  "r": "https://www.sfu.ca/its-dav/surrey-web/b/wmc/wmc.3520.r.jpg"
+ },
+ "wmc.3531": {
+  "f": "https://www.sfu.ca/its-dav/surrey-web/b/wmc/wmc.3531.f.jpg",
+  "r": "https://www.sfu.ca/its-dav/surrey-web/b/wmc/wmc.3531.r.jpg"
+ },
+ "wmc.3533": {
+  "f": "https://www.sfu.ca/its-dav/surrey-web/b/wmc/wmc.3533.f.jpg",
+  "r": "https://www.sfu.ca/its-dav/surrey-web/b/wmc/wmc.3533.r.jpg"
+ },
+ "wmc.3535": {
+  "a": "https://www.sfu.ca/its-dav/surrey-web/b/wmc/wmc.3535.a.jpg",
+  "f": "https://www.sfu.ca/its-dav/surrey-web/b/wmc/wmc.3535.f.jpg"
+ }
+}

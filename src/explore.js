@@ -1,0 +1,842 @@
+import { boardIn } from './boards.js'
+import { strideLength } from './gait.js'
+import { nearPassage } from './passages.js'
+import { crossFlight, currentFlight } from './flights.js'
+import { benches } from './garden.js'
+import { PI, TAU, V, scene } from './kit.js'
+import {
+  floorAt,
+  footing,
+  terrain,
+  solid,
+  cameraDistance,
+  insidePlanBounds,
+  inPolygon,
+  roomAt,
+  clamp,
+  mix,
+} from './space.js'
+import {
+  nearestSeat,
+  arrival,
+  validSpot,
+  visitRoom,
+  roomName,
+  landings,
+  wingAt,
+  lobby,
+} from './inside.js'
+import { levelName } from './atlas.js'
+import { entrances } from './mall.js'
+import { stops } from './transit.js'
+import { student } from './student.js'
+
+const north = -415,
+  south = 735,
+  west = -1200,
+  east = 933
+const pi = PI,
+  delta = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b))
+const eye = 1.602
+const ease = (a, b, k, dt) => mix(a, b, 1 - Math.exp(-k * dt))
+const viewDir = new V(),
+  focus = new V()
+const drag = (p, x, z) => Math.hypot(x - p.x, z - p.z)
+const yawTo = (x, z, a, b) => Math.atan2(x - a, z - b)
+// When a bench and a doorway are close together the nearby seat wins
+// unless the player is closer to the door. Leave a small bias for entries.
+export function outdoorInteraction(p) {
+  let hint = null,
+    range = 1.495
+  for (const b of benches) {
+    if (Math.abs(p.x - b.x) > range || Math.abs(p.z - b.z) > range || Math.abs(b.y - 1.18 - p.y) >= 0.42)
+      continue
+    const dist = drag(p, b.x, b.z)
+    if (dist < range) {
+      range = dist
+      hint = { type: 'seat', text: b.stadium || b.desk ? 'Take a seat' : 'Sit on bench', target: b }
+    }
+  }
+  range = hint ? range + 0.321 : 3.36
+  for (const a of entrances) {
+    if (Math.abs(p.y - a.y) > 1.52) continue
+    const d = drag(p, a.x, a.z)
+    if (d < range) {
+      range = d
+      hint = { type: 'door', text: 'Enter ' + a.title.split('  /')[0], target: a }
+    }
+  }
+  for (const a of stops) {
+    const d = drag(p, a.x, a.z)
+    if (d >= range) continue
+    range = d
+    hint = {
+      type: 'bus',
+      text: 'Ride to ' + (a.link === 'west' ? 'Transportation Centre' : 'SFU Exchange'),
+      target: a,
+    }
+  }
+  return hint
+}
+function orient(x, z, plan) {
+  // Favour a long view down the hall while keeping the edges of the view
+  // away from walls and open door leaves.
+  let best = -Infinity,
+    yaw = 0
+  const distances = []
+  const n = 32
+  for (let i = 0; i < n; i++) {
+    let a = (i * TAU) / n,
+      r = 0.264
+    while (r < 14) {
+      const u = x - Math.sin(a) * r,
+        v = z - Math.cos(a) * r
+      if (solid(u, 0, v, 0.16) || !insidePlanBounds(u, v, plan)) break
+      r += 0.27
+    }
+    distances[i] = r
+  }
+  for (let i = 0; i < n; i++) {
+    let score = distances[i] * 0.48 + (i % 8 === 0 ? 0.88 : 0)
+    for (let j = 1; j <= 5; j++) {
+      const span = 6 - j * 0.72
+      const l = distances[(i - j + n) % n],
+        r = distances[(i + j) % n]
+      score += 0.321 * (Math.min(span, l) + Math.min(span, r)) + 0.25 * Math.min(span, l, r)
+    }
+    if (score > best) {
+      yaw = (i * TAU) / n
+      best = score
+    }
+  }
+  return yaw
+}
+export function explorer({ camera, atlas, data, setFloor, outfit, settings, audio }) {
+  let model = student(outfit)
+  scene.add(model.root)
+  const spawn = atlas.scenes[0]
+  const p = {
+    x: spawn.x,
+    y: 0,
+    z: spawn.z,
+    yaw: spawn.yaw,
+    pitch: -0.163,
+    body: spawn.yaw + 0.21,
+    vx: 0,
+    vz: 0,
+    vy: 0,
+    speed: 0,
+    phase: 0,
+    air: 0,
+    grounded: true,
+    mode: 'third',
+    level: null,
+    plan: null,
+    seat: null,
+    room: null,
+    door: null,
+    distance: 4.21,
+    zoom: 4.21,
+    tilt: 0,
+    hint: null,
+    current: null,
+    ready: false,
+    stepping: false,
+    arrival: 0,
+    groundView: 'third',
+  }
+  let seatFrom = null,
+    exitPosition = null,
+    homeTime = 0,
+    jump = 0,
+    flightStart,
+    camY = 0,
+    step = 0.5,
+    focusSeat
+  // The north-side footprints include open-air terraces, long overhangs
+  // and underpasses. Use the walls and deck heights when landing there.
+  const within = data.b
+    .filter(
+      ([id, n, t]) =>
+        t !== 'roof' &&
+        t !== 'bridge' &&
+        id !== '87234462' &&
+        id !== '87234465' &&
+        id !== '32526868' &&
+        id !== '260067662' &&
+        !['32604421', '32894623', '32894624', '32894625', '32528084'].includes(id),
+    )
+    .map(([id, , , , rings]) => {
+      let xs = rings[0].map((a) => a[0]),
+        zs = rings[0].map((a) => a[1])
+      return {
+        id,
+        rings,
+        left: Math.min(...xs),
+        right: Math.max(...xs),
+        top: Math.min(...zs),
+        bottom: Math.max(...zs),
+      }
+    })
+  function clear(x, z) {
+    const y = floorAt(x, z)
+    if (x < west || x > east || z < north || z > south || solid(x, y, z, 0.312)) return false
+    for (const q of within) {
+      if (x < q.left || x > q.right || z < q.top || z > q.bottom) continue
+      if (
+        q.id === '104324' ||
+        (q.id === '1587904791' && x > -97.413 && z > 61.51 && z < 66.69) ||
+        (Math.abs(z) < 17.5 && x > -575 && x < -84)
+      )
+        continue
+      if (inPolygon(x, z, q.rings)) return false
+    }
+    return true
+  }
+  function landing(x, z) {
+    x = clamp(x, west, east)
+    z = clamp(z, north, south)
+    if (clear(x, z)) return [x, z]
+    for (let j = 1; j < 180; j++) {
+      const step = j < 14 ? 0.31 : 0.51,
+        r = j * step
+      const count = Math.min(172, Math.ceil(TAU * j))
+      for (let i = 0; i < count; i++) {
+        let u = x + Math.sin((i * TAU) / count) * r,
+          v = z + Math.cos((i * TAU) / count) * r
+        if (clear(u, v)) return [u, v]
+      }
+    }
+    return [spawn.x, spawn.z]
+  }
+  function locate(x, z, yaw, pitch, mode) {
+    p.x = x
+    p.z = z
+    p.y = floorAt(x, z)
+    p.yaw = p.body = yaw
+    p.pitch = pitch
+    p.speed = p.vx = p.vz = p.vy = p.tilt = p.air = jump = p.phase = 0
+    p.mode = mode
+    p.grounded = true
+    p.seat = seatFrom = focusSeat = null
+    p.room = p.plan ? roomAt(p.x, p.z, p.plan) : null
+    p.hint = null
+    p.distance = p.zoom
+    camY = p.y
+    step = 0.5
+  }
+  function galleryDoor() {
+    if (p.level !== 'AQ-04' || p.room || currentFlight(p)) return
+    return entrances.find((q) => q.gallery && drag(p, q.gallery.x, q.gallery.z) < 1.718)
+  }
+  function exit(door = galleryDoor()) {
+    if (!p.plan) return
+    const place = door ? { x: door.x, z: door.z, yaw: door.yaw + PI } : exitPosition
+    p.plan = null
+    p.level = null
+    p.door = null
+    setFloor(null)
+    const [x, z] = landing(place.x, place.z)
+    locate(x, z, place.yaw, -0.17, p.groundView)
+    p.arrival = 0.3
+  }
+  function go(item, fromDoor = null, guide = null) {
+    if (!item) return
+    const { level, room } = item,
+      old = p.plan
+    if (!level) {
+      if (p.plan) {
+        setFloor(null)
+        p.plan = null
+        p.level = null
+      }
+      const [x, z] = landing(item.x, item.z)
+      const pitch = {
+        memorial: p.groundView === 'first' ? 0.029 : -0.046,
+        avocado: -0.206,
+        halpern: -0.238,
+        sub: 0.134,
+        library: -0.084,
+        mall: -0.112,
+        scope: -0.075,
+        commons: -0.126,
+        west: -0.119,
+        rotunda: 0.237,
+        'rain-garden': 0.061,
+        blusson: -0.059,
+        gathering: -0.055,
+        science: -0.09,
+        residence: -0.026,
+        corner: -0.057,
+        grove: -0.087,
+        gallery: -0.054,
+      }
+      // Leave the sculpture clear of the avatar’s silhouette in third person.
+      const offset = item.key === 'memorial' && p.groundView === 'third' ? -0.417 : 0
+      locate(x, z, (item.yaw ?? 0) + offset, pitch[item.key] ?? -0.168, p.groundView)
+      exitPosition = null
+      p.door = null
+    } else {
+      const plan = atlas.indoors[level],
+        same = p.level && p.level.split('-')[0] === level.split('-')[0]
+      const door = fromDoor || atlas.closestDoor(level, item.x, item.z, item)
+      if (!same || !exitPosition) {
+        exitPosition = fromDoor
+          ? { x: p.x, z: p.z, yaw: fromDoor.yaw + PI }
+          : door
+            ? {
+                x: door.x + Math.sin(door.yaw) * 1.45,
+                z: door.z + Math.cos(door.yaw) * 1.45,
+                yaw: door.yaw + PI,
+              }
+            : spawn
+      }
+      if (old !== plan) setFloor(plan)
+      p.plan = plan
+      p.level = level
+      p.door = door
+      if (room) {
+        const [x, y, z, yaw] = visitRoom(room)
+        const [u, v, , , , rise, rows] = room.fit
+        const h = 1.62 + (room.offset || 0) + rise * (1 - rows.length)
+        const pitch = clamp(Math.atan2(h - (y + eye), Math.hypot(x - u, z - v)) - 0.057, -0.48, -0.055)
+        locate(
+          x,
+          z,
+          yaw,
+          room.type === 'hall' ? 0.118 : room.type === 'single' ? -0.236 : pitch,
+          'first',
+        )
+      } else {
+        const near = fromDoor || (same && old !== plan && p) || null
+        let [x, z] = item.area
+          ? arrival(item.area.entry || item.area.mid)
+          : lobby(near, guide?.level === level ? guide : item)
+        if (level === 'AQ-03' && fromDoor?.x > 50 && fromDoor.z < 0) [x, z] = arrival([66.48, -46.11])
+        if (level === 'SUB-3000' && z < 33.2 && !item.area) [x, z] = [-106.113, 33.468]
+        if (level === 'LIB-03' && z > -25.96 && !item.area) [x, z] = [-175.14, -23.661]
+        let yaw = orient(x, z, plan),
+          tilt = -0.09
+        if (item.area?.entry) {
+          yaw = item.area.entry[2]
+          tilt = item.area.entry[3] ?? tilt
+        }
+        if (level === 'LIB-03' && z > -31.48 && !item.area) {
+          yaw = yawTo(x, z, -175.13, -34.02)
+          tilt = -0.042
+        }
+        if (level === 'SUB-3000' && z < 34.31 && !item.area) {
+          yaw = 2.293
+          tilt = 0.105
+        }
+        if (level === 'HAL-01' && !item.area) {
+          ;[x, z] = plan.spawn
+          yaw = 1.411
+          tilt = -0.031
+        }
+        if (level === 'AQ-03' && x > 67 && z > 28 && z < 36 && !item.area) yaw = 2.56
+        if (level === 'AQ-03' && fromDoor?.x > 50 && fromDoor.z < 0) yaw = 0.061
+        if (level === 'TC-03' && !item.area) {
+          const south = fromDoor?.z > 0
+          ;[x, z] = arrival(south ? [-279.288, 10.625] : [-279.119, -9.396])
+          yaw = yawTo(x, z, -278.25, -0.311)
+          tilt = 0.083
+        }
+        if (level === 'TC-RF' && !item.area) {
+          ;[x, z] = arrival(plan.spawn)
+          yaw = -2.543
+          tilt = -0.077
+        }
+        if (level === 'DFA-03' && !item.room) {
+          const [u, v, a] = plan.rooms[0].door
+          ;[x, z] = arrival([u + Math.sin(a) * 1.028, v + Math.cos(a) * 1.028])
+          yaw = a
+        }
+        if (fromDoor?.landing) {
+          ;[x, z, yaw] = fromDoor.landing
+          tilt = -0.038
+        }
+        const g = fromDoor?.gallery
+        if (g) {
+          // Start in the lane matching the selected destination. The
+          // concourse is below the garden, on the 3000 level.
+          const lane = guide?.level === 'AQ-05' || guide?.level === 'AQ-06' ? -0.427 : 0.427
+          x = g.x - g.dz * lane
+          z = g.z + g.dx * lane
+          yaw = g.face
+          tilt = lane < 0 ? 0.167 : -0.163
+        }
+        locate(x, z, yaw, tilt, 'first')
+      }
+    }
+    p.current = item
+    p.arrival = 0.33
+    cameraUpdate(1)
+  }
+  function meet(friend, slot) {
+    // Resolve against local collision geometry. Never take a peer's
+    // height or seat as a valid arrival point.
+    const { level, x, z, a, mode } = friend
+    const turn = a + slot * 2.39996
+    if (!level) {
+      for (let i = 0; i < 16; i++) {
+        const u = x + 2.09 * Math.sin(turn + (i * PI) / 8),
+          v = z + 2.09 * Math.cos(turn + (i * PI) / 8)
+        if (p.plan) exit()
+        if (!clear(u, v)) continue
+        const face = yawTo(u, v, x, z)
+        const offset = p.groundView === 'third' && mode !== 1 ? (camera.aspect < 1 ? 0.493 : 0.417) : 0
+        go({ x: u, z: v, yaw: face + offset })
+        p.body = face
+        if (mode === 1) {
+          flight()
+          p.y = clamp(friend.y + 1.14, terrain(p.x, p.z) + 2.25, 380)
+          p.pitch = -0.316
+        }
+        return
+      }
+      go({ x, z, yaw: a })
+      return
+    }
+    const floor = atlas.index.get('floor/' + level)
+    if (!floor) return
+    const room = atlas.rooms.find((q) => q.level === level && q.room.id === friend.room)
+    go(room || floor)
+    const which = roomAt(x, z, p.plan)
+    if (!insidePlanBounds(x, z, p.plan)) return
+    for (let radius of [2.04, 1.31, 2.73, 0.867, 3.54, 5.673])
+      for (let j = 0; j < 24; j++) {
+        const heading = turn + (j * PI) / 12,
+          u = x + radius * Math.sin(heading),
+          v = z + radius * Math.cos(heading)
+        if (!validSpot(u, v, 0.336) || roomAt(u, v, p.plan) !== which) continue
+        const yaw = yawTo(u, v, x, z)
+        locate(u, v, yaw, mode === 2 ? -0.236 : -0.121, 'first')
+        cameraUpdate(1)
+        return
+      }
+  }
+  function toggleView() {
+    if (p.mode === 'fly') {
+      flight()
+      return
+    }
+    if (p.seat) stand()
+    p.mode = p.mode === 'third' ? 'first' : 'third'
+    if (!p.plan) p.groundView = p.mode
+    p.pitch = clamp(p.pitch - (p.mode === 'third' ? 0.106 : -0.106), -0.94, 0.486)
+    p.body = p.yaw
+    camY = p.y
+  }
+  function flight() {
+    if (p.plan) return false
+    if (p.seat) stand()
+    if (p.mode === 'fly') {
+      const [x, z] = landing(p.x, p.z)
+      locate(x, z, p.yaw, -0.22, p.groundView)
+      return true
+    }
+    flightStart = { x: p.x, z: p.z, yaw: p.yaw }
+    p.mode = 'fly'
+    p.y = Math.max(terrain(p.x, p.z) + 21, p.y + 18)
+    p.pitch = -0.47
+    p.vx = p.vy = p.vz = 0
+    return true
+  }
+  function stand() {
+    if (!seatFrom) return
+    const { x, z, yaw, pitch, mode } = seatFrom
+    locate(x, z, yaw, pitch, mode)
+  }
+  function seatedView(target) {
+    if (target.desk || target.outdoor) return [target.angle, target.desk ? -0.144 : 0.016]
+    const [u, v, , , , rise, rows] = target.room.fit
+    return [
+      yawTo(target.x, target.z, u, v),
+      Math.atan2(
+        2.12 + (target.room.offset || 0) + rise * (1 - rows.length) - target.y,
+        Math.hypot(target.x - u, target.z - v),
+      ),
+    ]
+  }
+  function previewSeat(target, right = 0, up = 0) {
+    if (!target) {
+      cameraUpdate(0)
+      return
+    }
+    const [yaw, pitch] = seatedView(target)
+    camera.position.set(target.x, target.y, target.z)
+    camera.rotation.set(pitch - up, yaw + right, 0, 'YXZ')
+    model.root.visible = false
+  }
+  function sit(target) {
+    if (!p.seat) seatFrom = { x: p.x, z: p.z, yaw: p.yaw, pitch: p.pitch, mode: p.mode }
+    const [yaw, pitch] = seatedView(target)
+    p.seat = target
+    p.mode = 'first'
+    p.x = target.x
+    p.z = target.z
+    p.y = target.y
+    p.yaw = yaw
+    p.pitch = pitch
+    target.view = yaw
+    p.speed = p.vx = p.vy = p.vz = 0
+    camY = p.y
+    updateHint()
+    cameraUpdate(0)
+  }
+  function act(guide) {
+    if (!p.hint) return false
+    const { type, target } = p.hint
+    if (type === 'stand') stand()
+    if (type === 'exit') exit(target)
+    if (type === 'seat') sit(target)
+    if (type === 'door') go(atlas.index.get('floor/' + target.level), target, guide)
+    if (type === 'passage') {
+      const { peer } = target,
+        mode = p.mode
+      go(atlas.index.get('floor/' + peer.level))
+      // Enter facing along the continuation of the corridor. The nearest
+      // street entrance in the new building becomes the outdoor return.
+      locate(peer.x + 1.134 * peer.s, peer.z + 1.134 * peer.c, peer.yaw + PI, -0.087, mode)
+      cameraUpdate(1)
+    }
+    if (type === 'bus') {
+      if (target.link === 'west') go({ x: -278, z: -45.3, yaw: 2.93, title: 'Transportation Centre' })
+      else go(atlas.index.get('point/transit'))
+    }
+    if (type === 'land') flight()
+    p.hint = null
+    return true
+  }
+  function updateHint() {
+    p.hint = null
+    if (p.mode === 'fly') {
+      p.hint = { type: 'land', text: 'Land here' }
+      return
+    }
+    if (p.seat) {
+      p.hint = { type: 'stand', text: 'Stand up' }
+      return
+    }
+    if (p.plan) {
+      if (!p.room) {
+        const crossing = nearPassage(p)
+        if (crossing) {
+          p.hint = { type: 'passage', text: 'Continue to ' + crossing.peer.name, target: crossing }
+          return
+        }
+        const door = galleryDoor()
+        if (door) {
+          p.hint = { type: 'exit', text: 'Step out to the AQ garden', target: door }
+          return
+        }
+        if (
+          p.plan.code === 'MBC' &&
+          p.plan.areas.some((q) => ['2100', '3900'].includes(q.id) && inPolygon(p.x, p.z, q.p))
+        ) {
+          p.hint = { type: 'shop', text: 'Try on campus gear' }
+          return
+        }
+        const code = p.level.split('-')[0]
+        if (atlas.byCode[code].levels.length > 1 || landings.wings.length > 1) {
+          const access = landings.stations.find((q) => drag(p, q.x, q.z) < 1.94)
+          if (access)
+            p.hint = {
+              type: 'levels',
+              text: (access.type === 'lift' ? 'Elevator' : 'Stairs') + ' · Choose floor',
+              target: access,
+            }
+        }
+        if (p.hint) return
+      }
+      const board = boardIn(p.room)?.surface
+      if (board) {
+        const dx = p.x - board.x,
+          dz = p.z - board.z
+        const c = Math.cos(board.yaw),
+          s = Math.sin(board.yaw)
+        const normal = dx * s + dz * c
+        if (
+          Math.abs(dx * c - dz * s) < board.width / 2 + 0.21 &&
+          Math.abs(normal) < 1.74 &&
+          Math.cos(p.yaw - board.yaw) * normal > 0.18
+        ) {
+          p.hint = { type: 'board', text: 'Use board' }
+          return
+        }
+      }
+      const seat = nearestSeat(p.x, p.z)
+      if (seat && Math.hypot(p.x - seat.x, p.z - seat.z) < (seat.desk ? 1.053 : 1.68))
+        p.hint = { type: 'seat', text: 'Take a seat', target: seat }
+      return
+    }
+    p.hint = outdoorInteraction(p)
+  }
+  function move(x, z) {
+    if (x < west || x > east || z < north || z > south) return false
+    if (p.plan && !insidePlanBounds(x, z, p.plan)) return false
+    // When traversing the midpoint of a returning stair, the far half
+    // has its height expressed relative to the destination floor.
+    const transfer = p.plan && crossFlight(p.level, x, z, p.x, p.z)
+    const floor = transfer?.landing ?? footing(x, z, p.y),
+      step = floor - p.y
+    if (step > 0.274 || (step < -1.61 && p.grounded)) return false
+    if (solid(x, Math.max(floor, p.y), z, p.plan ? 0.244 : 0.264)) return false
+    p.x = x
+    p.z = z
+    return true
+  }
+  function walk(dt, amount, running) {
+    // Substeps prevent thin wall tunnelling and keep a regular pace up stairs.
+    const slices = Math.max(1, Math.ceil(dt * Math.max(60, p.speed * 10))),
+      sub = dt / slices
+    for (let i = 0; i < slices; i++) {
+      const x = p.x,
+        z = p.z,
+        dx = p.vx * sub,
+        dz = p.vz * sub
+      if (jump > 0 && p.grounded) {
+        p.vy = 4.57
+        p.grounded = false
+        jump = 0
+        audio?.step('jump')
+      }
+      if ((dx || dz) && !move(x + dx, z + dz)) {
+        if (dx && !move(x + dx, z)) p.vx *= 0.47
+        if (dz && !move(p.x, z + dz)) p.vz *= 0.47
+      }
+      if (p.plan) {
+        const flight = crossFlight(p.level, p.x, p.z, x, z)
+        if (flight) {
+          const plan = atlas.indoors[flight.to]
+          setFloor(plan)
+          p.level = flight.to
+          p.plan = plan
+          p.current = atlas.index.get('floor/' + flight.to)
+          p.y += flight.shift
+          camY += flight.shift
+          p.hint = null
+        }
+      }
+      const floor = footing(p.x, p.z)
+      const dist = Math.hypot(p.x - x, p.z - z)
+      if (p.grounded && floor > p.y - 0.31) {
+        p.y = floor
+        p.vy = 0
+      } else {
+        p.grounded = false
+        p.vy -= 13.63 * sub
+        p.y += p.vy * sub
+        if (p.y <= floor && p.vy <= 0) {
+          if (p.vy < -3.22) audio?.step('land')
+          p.y = floor
+          p.vy = 0
+          p.grounded = true
+        }
+      }
+      if (p.grounded) {
+        const stride = strideLength(Math.hypot(p.vx, p.vz), running)
+        p.phase += dist / stride
+        if (p.phase >= step) {
+          step += 0.5
+          audio?.step(p.plan ? 'inside' : isGrass() ? 'grass' : 'stone', running)
+        }
+      }
+      jump = Math.max(0, jump - sub)
+    }
+  }
+  function isGrass() {
+    return (
+      (Math.abs(p.x) < 49 && Math.abs(p.z) < 46 && (p.x > -21.52 || p.x < -39.7)) ||
+      (p.x < -310 && p.z > 93 && p.z < 171)
+    )
+  }
+  function cameraUpdate(dt) {
+    let fov = settings.fov
+    if (p.seat || p.mode === 'first') {
+      camY = ease(camY, p.y, 29, dt)
+      camera.position.set(
+        p.x,
+        p.seat
+          ? p.y
+          : camY +
+              eye +
+              (settings.motion ? Math.sin(p.phase * TAU * 2) * 0.019 * clamp(p.speed / 2) : 0),
+        p.z,
+      )
+      if (p.plan) fov = Math.max(73, fov)
+    } else if (p.mode === 'fly') camera.position.set(p.x, p.y, p.z)
+    else {
+      camY = ease(camY, p.y, 20, dt)
+      focus.set(p.x, camY + 1.27, p.z)
+      viewDir.set(
+        Math.sin(p.yaw) * Math.cos(p.pitch),
+        -Math.sin(p.pitch),
+        Math.cos(p.yaw) * Math.cos(p.pitch),
+      )
+      const d = cameraDistance(focus, viewDir, p.zoom)
+      p.distance = Math.min(d, ease(p.distance, d, 10, dt))
+      camera.position.copy(focus).addScaledVector(viewDir, p.distance)
+      if (p.plan) camera.position.y = Math.min(camera.position.y, Math.max(0, camY) + 2.85)
+    }
+    model.root.visible = p.mode === 'third' && p.distance > 0.68
+    camera.rotation.set(p.pitch, p.yaw, 0, 'YXZ')
+    if (camera.aspect < 1) fov += Math.min(12, 13 * (1 - camera.aspect))
+    if (Math.abs(camera.fov - fov) > 0.018) {
+      camera.fov = fov
+      camera.updateProjectionMatrix()
+    }
+  }
+  function update(dt, t, input) {
+    if (p.wave > 0) p.wave = Math.max(0, p.wave - dt)
+    const { x, z, rise, fast } = input
+    const mag = Math.min(1, Math.hypot(x, z))
+    p.arrival = Math.max(0, p.arrival - dt)
+    if (p.seat && mag > 0.16) stand()
+    const flight = p.mode === 'fly'
+    const velocity = flight ? (fast ? 45 : 15) : p.plan ? (fast ? 4.52 : 2.36) : fast ? 6.72 : 2.94
+    const ux = x * Math.cos(p.yaw) - z * Math.sin(p.yaw),
+      uz = -z * Math.cos(p.yaw) - x * Math.sin(p.yaw)
+    const k = flight ? 8 : p.grounded ? 17 : 4.7
+    p.vx = ease(p.vx, ux * velocity, k, dt)
+    p.vz = ease(p.vz, uz * velocity, k, dt)
+    if (mag < 0.005 && Math.hypot(p.vx, p.vz) < 0.021) p.vx = p.vz = 0
+    const startX = p.x,
+      startZ = p.z
+    if (flight) {
+      p.x = clamp(p.x + p.vx * dt, west, east)
+      p.z = clamp(p.z + p.vz * dt, north, south)
+      p.vy = ease(p.vy, rise * velocity * 0.79, 8, dt)
+      p.y = clamp(p.y + p.vy * dt, Math.max(terrain(p.x, p.z), floorAt(p.x, p.z)) + 1.45, 257)
+    } else if (!p.seat) {
+      const speed = Math.hypot(p.vx, p.vz),
+        run = clamp((speed - 2.95) / 2.74)
+      walk(dt, mag, run)
+      const actual = Math.hypot(p.x - startX, p.z - startZ) / Math.max(0.001, dt)
+      p.speed = ease(p.speed, actual, 15, dt)
+      let turn = 0
+      if (mag > 0.062 || p.mode === 'first') {
+        const target = p.mode === 'first' ? p.yaw : Math.atan2(-ux, -uz)
+        turn = delta(target, p.body)
+        p.body += turn * (1 - Math.exp(-dt * 14))
+      }
+      p.air = ease(p.air, p.grounded ? 0 : 1, p.grounded ? 18 : 10, dt)
+      p.tilt = ease(p.tilt, clamp(turn, -1, 1), 12, dt)
+      model.root.position.set(p.x, p.y, p.z)
+      model.root.rotation.y = p.body
+      if (p.mode === 'third')
+        model.pose(
+          t,
+          p.phase % 1,
+          p.speed,
+          run,
+          p.air,
+          p.tilt,
+          delta(p.yaw, p.body) * 0.38,
+          false,
+          footing,
+          p.wave,
+        )
+    }
+    p.room = p.plan ? roomAt(p.x, p.z, p.plan) : null
+    updateHint()
+    cameraUpdate(dt)
+  }
+  function cameraHome(t, aspect = camera.aspect) {
+    homeTime = t
+    const portrait = aspect < 0.93
+    const x = spawn.x,
+      z = spawn.z,
+      arc = settings.motion ? Math.sin(t * 0.138) : 0
+    const yaw = portrait ? 0.63 + arc * 0.033 : 0.739 + arc * 0.051
+    const fov = portrait ? 65 : aspect > 2.25 ? 49.5 : 51.7
+    const d = portrait ? 3.67 : 3.47
+    const adjust = portrait ? 0.167 : clamp(0.233 + 0.012 * (aspect - 1.7), 0.2, 0.251)
+    const shift = adjust * 2 * d * Math.tan((fov * PI) / 360) * aspect
+    const pitch = portrait ? 0.029 : 0.028 + arc * 0.004
+    const eyeBase = floorAt(x, z)
+    model.root.visible = true
+    model.root.position.set(x, eyeBase, z)
+    model.root.rotation.y = 1.01
+    model.pose(t, 0, 0, 0, 0, 0, 0.17 + 0.15 * Math.sin(t * 0.61))
+    camera.position.set(
+      x + d * Math.sin(yaw) - shift * Math.cos(yaw),
+      eyeBase + (portrait ? 1.22 : 1.25),
+      z + d * Math.cos(yaw) + shift * Math.sin(yaw),
+    )
+    camera.rotation.set(pitch, yaw, 0, 'YXZ')
+    camera.fov = fov
+    camera.updateProjectionMatrix()
+  }
+  function start() {
+    if (p.plan) setFloor(null)
+    p.plan = null
+    p.level = null
+    p.groundView = 'third'
+    p.ready = true
+    locate(spawn.x, spawn.z, spawn.yaw, -0.17, 'third')
+    p.body = 1.01
+    model.root.visible = true
+    update(0, homeTime, { x: 0, z: 0, rise: 0, fast: false })
+  }
+  function look(dx, dy) {
+    p.yaw -= dx
+    p.pitch = clamp(
+      p.pitch - dy * (settings.invert ? -1 : 1),
+      p.mode === 'third' ? -1.24 : -1.52,
+      p.mode === 'third' ? 0.94 : 1.47,
+    )
+    if (p.seat) {
+      const yaw = p.seat.view
+      p.yaw = yaw + clamp(delta(p.yaw, yaw), -1.38, 1.38)
+      p.pitch = clamp(p.pitch, -0.84, 0.68)
+    }
+  }
+  function place() {
+    if (p.plan) {
+      const area = p.plan.areas.find((a) => inPolygon(p.x, p.z, a.p))
+      const current = p.room ? roomName(p.room) : area?.label || area?.type
+      if (!p.room && area?.note) return [current, area.note]
+      if (p.room?.sims && p.room.sims[0].startsWith('SSC') && p.level === 'AQ-03')
+        return [current, 'Shrum · 9000 Level']
+      return [
+        current || p.plan.name,
+        (current ? p.level.split('-')[0] + ' · ' : '') + levelName(p.level, p.plan),
+      ]
+    }
+    return atlas.place(p.x, p.z)
+  }
+  function change(options) {
+    model.dispose()
+    model = student(options)
+    scene.add(model.root)
+    model.root.position.set(p.x, p.y, p.z)
+    model.root.rotation.y = p.body
+  }
+  function jumpNow() {
+    if (p.mode !== 'fly' && !p.seat) jump = 0.128
+  }
+  return {
+    p,
+    start,
+    change,
+    look,
+    go,
+    meet,
+    act,
+    sit,
+    previewSeat,
+    exit,
+    toggleView,
+    flight,
+    update,
+    cameraHome,
+    place,
+    jump: jumpNow,
+    landing,
+    get model() {
+      return model
+    },
+  }
+}

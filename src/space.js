@@ -1,0 +1,208 @@
+import { flightHeight, onFlight } from './flights.js'
+// Site coordinates in metres. X follows the long axis east along the mall, Z runs south.
+export let elevations
+export function setTerrain(buffer) {
+  elevations = new Int16Array(buffer)
+}
+export const clamp = (x, l = 0, h = 1) => Math.max(l, Math.min(h, x))
+export const mix = (a, b, t) => a + (b - a) * t
+export function terrain(x, z) {
+  const u = clamp((x + 1500) / 4, 0, 669.999),
+    v = clamp((z + 640) / 4, 0, 399.999)
+  const i = (v | 0) * 671 + (u | 0),
+    a = u % 1,
+    b = v % 1
+  // Same diagonal as the rendered terrain.
+  const e = elevations
+  return (
+    (a + b < 1
+      ? e[i] * (1 - a - b) + e[i + 1] * a + e[i + 671] * b
+      : e[i + 672] * (a + b - 1) + e[i + 1] * (1 - b) + e[i + 671] * (1 - a)) * 0.01
+  )
+}
+
+let cells = new Map()
+export const indoorBlocks = []
+const key = (x, z) => Math.floor(x / 10) + Math.floor(z / 10) * 1024
+function put(x, z, w, d, shape) {
+  for (let u = Math.floor((x - w / 2 - 1) / 10); u <= Math.floor((x + w / 2 + 1) / 10); u++)
+    for (let v = Math.floor((z - d / 2 - 1) / 10); v <= Math.floor((z + d / 2 + 1) / 10); v++) {
+      const k = u + v * 1024
+      if (!cells.has(k)) cells.set(k, { walls: [], floors: [] })
+      cells.get(k)[shape.floor ? 'floors' : 'walls'].push(shape)
+    }
+}
+export function block(x, y, z, w, h, d, rot = 0) {
+  const c = Math.cos(rot),
+    s = Math.sin(rot)
+  const shape = { x, z, c, s, w: w / 2, d: d / 2, min: y - h / 2, max: y + h / 2 }
+  if (insidePlan) indoorBlocks.push(shape)
+  put(x, z, Math.abs(w * c) + Math.abs(d * s), Math.abs(d * c) + Math.abs(w * s), shape)
+  return shape
+}
+export function floor(x, z, w, d, y, dx = 0, dz = 0) {
+  put(x, z, w, d, { x, z, w: w / 2, d: d / 2, y, dx, dz, floor: true })
+}
+export function walkSurface(x, z, w, d, height) {
+  put(x, z, w, d, { x, z, w: w / 2, d: d / 2, height, floor: true })
+}
+// A walking height is constrained by the level the actor occupies. A
+// second deck overhead must not teleport a walker to the upper surface.
+// The default remains the highest deck, used when landing from flight.
+export function footing(x, z, feet) {
+  return floorAt(x, z, Number.isFinite(feet) ? feet + 2.1 : Infinity, true)
+}
+export function floorAt(x, z, limit = Infinity, walking = false) {
+  if (insidePlan) return roomHeight(roomAt(x, z), x, z) + flightHeight(insidePlan.key, x, z)
+  let best = -Infinity,
+    upper = -Infinity
+  const arr = cells.get(key(x, z))?.floors
+  if (arr)
+    for (const q of arr) {
+      const a = x - q.x,
+        b = z - q.z
+      if (Math.abs(a) > q.w + 0.001 || Math.abs(b) > q.d + 0.001) continue
+      const t = q.height ? q.height(x, z) : q.y + a * q.dx + b * q.dz
+      if (t <= limit && t > best) best = t
+      else if (walking && t > upper) upper = t
+    }
+  // Only step under a walkable slab where a lower deck has also
+  // been specified. Solid plinths have no lower footpath.
+  if (best !== -Infinity) return best
+  return upper === -Infinity ? terrain(x, z) : upper
+}
+export function solid(x, y, z, r = 0.28, h = 1.68) {
+  const walls = cells.get(key(x, z))?.walls
+  if (!walls) return false
+  for (const q of walls) {
+    if (y + 0.06 >= q.max || y + h <= q.min) continue
+    const a = x - q.x,
+      b = z - q.z
+    if (Math.abs(a * q.c - b * q.s) < q.w + r && Math.abs(a * q.s + b * q.c) < q.d + r) return true
+  }
+  return false
+}
+export function cameraDistance(origin, dir, length) {
+  for (let t = 0.12; t < length; t += 0.12) {
+    const x = origin.x + dir.x * t,
+      y = origin.y + dir.y * t,
+      z = origin.z + dir.z * t
+    if (solid(x, y - 0.12, z, 0.13, 0.24) || y < floorAt(x, z, origin.y + 0.25) + 0.14)
+      return Math.max(0.05, t - 0.22)
+  }
+  return length
+}
+// Plans are immutable. Bin long perimeter rings into two-metre strips,
+// then apply the same even-odd test to just the candidate edges. Keeping
+// both endpoints preserves the boundary convention at exact vertices.
+const strips = new WeakMap()
+function indexRing(p) {
+  const rows = new Map()
+  for (let i = 0, j = p.length - 1; i < p.length; j = i++) {
+    const a = p[i],
+      b = p[j]
+    if (a[1] === b[1]) continue
+    const first = Math.floor(Math.min(a[1], b[1]) * 0.5),
+      end = Math.ceil(Math.max(a[1], b[1]) * 0.5)
+    for (let k = first; k < end; k++) {
+      if (!rows.has(k)) rows.set(k, [])
+      rows.get(k).push(a, b)
+    }
+  }
+  strips.set(p, rows)
+  return rows
+}
+function crosses(x, z, p, q) {
+  const b = p[1],
+    d = q[1]
+  return b > z !== d > z && x < p[0] + ((z - b) * (q[0] - p[0])) / (d - b)
+}
+export function inPolygon(x, z, rings) {
+  let inside = false
+  for (const p of rings) {
+    if (p.length >= 32) {
+      const edges = (strips.get(p) || indexRing(p)).get(Math.floor(z * 0.5))
+      if (edges)
+        for (let i = 0; i < edges.length; i += 2) {
+          if (crosses(x, z, edges[i], edges[i + 1])) inside = !inside
+        }
+    } else
+      for (let i = 0, j = p.length - 1; i < p.length; j = i++) {
+        if (crosses(x, z, p[i], p[j])) inside = !inside
+      }
+  }
+  return inside
+}
+const exterior = cells
+let insidePlan = null
+export function setInside(zone) {
+  indoorBlocks.length = 0
+  insidePlan = zone
+  cells = zone ? new Map() : exterior
+}
+// A floor viewed through an exterior window keeps its spatial index
+// parked until the player enters. Outdoor collision remains authoritative.
+export function suspendInside() {
+  const plan = insidePlan,
+    indoor = cells
+  insidePlan = null
+  cells = exterior
+  return () => {
+    insidePlan = plan
+    cells = indoor
+  }
+}
+export function roomAt(x, z, zone = insidePlan) {
+  return zone?.rooms.find(
+    (r) => Math.abs(x - r.mid[0]) < 42 && Math.abs(z - r.mid[1]) < 42 && inPolygon(x, z, r.p),
+  )
+}
+export function insidePlanBounds(x, z, zone = insidePlan) {
+  return (
+    !zone ||
+    onFlight(zone.key, x, z) ||
+    roomAt(x, z, zone) ||
+    zone.halls.some((h) => inPolygon(x, z, h)) ||
+    zone.rooms.some((r) =>
+      (r.doors || [r.door]).some(([dx, dz, a, w]) => {
+        const u = x - dx,
+          v = z - dz
+        return (
+          Math.abs(u * Math.sin(a) + v * Math.cos(a)) < 0.24 &&
+          Math.abs(u * Math.cos(a) - v * Math.sin(a)) < w
+        )
+      }),
+    )
+  )
+}
+// The stepped floor uses the same individual arcs as the seats. In Images
+// Theatre the side banks have a tighter radius, joined across each aisle.
+export function arcDepth([z, k], x) {
+  if (k.length === 1) return z - k[0] * x * x
+  const [centre, side, advance] = k
+  x = Math.abs(x)
+  if (x <= 3.6) return z - centre * x * x
+  if (x >= 5.15) return z + advance - side * x * x
+  return z + mix(-centre * 3.6 ** 2, advance - side * 5.15 ** 2, (x - 3.6) / 1.55)
+}
+export function roomHeight(room, x, z) {
+  if (!room) return insidePlan?.deck || 0
+  if (!room.fit[5]) return 0
+  const [ox, oz, r, , , rise, rows] = room.fit
+  const d = (x - ox) * Math.sin(r) + (z - oz) * Math.cos(r)
+  let h = room.offset || 0
+  if (room.arcs) {
+    const u = (x - ox) * Math.cos(r) - (z - oz) * Math.sin(r)
+    if (room.passage && Math.abs(u) >= room.passage[0] && d >= room.passage[1]) return 0
+    let next = arcDepth(room.arcs[room.arcs.length - 1], u)
+    for (let i = room.arcs.length - 2; i >= 0; i--) {
+      const row = arcDepth(room.arcs[i], u)
+      if (d >= (row + next) * 0.5) break
+      h -= rise
+      next = row
+    }
+    return h
+  }
+  for (let i = 1; i < rows.length; i++) if (d < rows[i][0] - 0.51) h -= rise
+  return h
+}

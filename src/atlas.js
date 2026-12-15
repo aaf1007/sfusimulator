@@ -1,0 +1,462 @@
+import { workshopCourses } from './math-workshops.js'
+import { PI } from './kit.js'
+import { entrances } from './mall.js'
+import { roomName } from './inside.js'
+import { inPolygon } from './space.js'
+
+// Local entry points. Yaw zero faces the north side of the quadrangle.
+export const scenes = [
+  ['pond', 'Reflecting Pond', 'Academic Quadrangle', -20.8, 11, 0.734, 'AQ Koi pond pond bridge'],
+  [
+    'mall',
+    'Convocation Mall',
+    'Central campus',
+    -144.34,
+    1.132,
+    1.45,
+    'Convocation graduation mall plaza',
+  ],
+  ['quad', 'Academic Quadrangle', 'Upper gallery', -54, 4, -PI / 2, 'AQ courtyard'],
+  ['grove', 'Quadrangle Garden', 'Northeast grove', 29.47, -14.37, 0.051, 'AQ courtyard square garden'],
+  [
+    'knoll',
+    'The Knoll',
+    'AQ Gardens',
+    14.456,
+    21.567,
+    1.996,
+    'Grassy knoll mound pyramid earth terrace summit',
+  ],
+  [
+    'avocado',
+    'Oval Reflections',
+    'AQ Gardens',
+    -3.384,
+    -8.696,
+    0.114,
+    'The Avocado Carlos Basanta sculpture',
+  ],
+  [
+    'pyramid',
+    'Blue Pyramid',
+    'AQ Gardens',
+    28.13,
+    -24.73,
+    -0.07,
+    'Bridge Beardslee Energy Alignment Sculpture Golden Section',
+  ],
+  [
+    'memorial',
+    'Terry Fox Statue',
+    'AQ Gardens',
+    35.19,
+    -8.95,
+    -2.14,
+    'Terry Fox Memorial sculpture Marathon of Hope',
+  ],
+  ['square', 'Freedom Square', 'West stairs', -121, -0.422, -PI / 2, 'AQ stairs'],
+  ['library', 'W.A.C. Bennett Library', 'Convocation Mall', -176.863, -6.743, -0.161, 'LIB books WAC'],
+  ['sub', 'Student Union Building', 'South court', -87.4, 22.395, 2.05, 'SUB SFSS'],
+  ['halpern', 'Halpern Centre', 'Garden entrance', -80.314, -60.159, 1.366, 'HAL MECS meeting event'],
+  [
+    'fountain',
+    'Convocation Fountain',
+    'West end of Convocation Mall',
+    -239.057,
+    -0.842,
+    -1.58,
+    'water jet fountain red umbrella Transportation Centre',
+  ],
+  [
+    'rotunda',
+    'Transportation Centre',
+    'Rotunda',
+    -283.627,
+    1.152,
+    -1.508,
+    'TC transit west bus loop arrival court',
+  ],
+  [
+    'gateway',
+    'Main Entrance',
+    'Gaglardi Way',
+    -278.82,
+    54.53,
+    0.063,
+    'SFU Simon Fraser entrance sign university Gaglardi',
+  ],
+  ['west', 'West Mall Centre', 'Lower courtyard', -395.79, 11.21, -0.127, 'WMC business beedie'],
+  [
+    'stadium',
+    'Terry Fox Field',
+    'SFU Stadium',
+    -406,
+    143,
+    -0.26,
+    'Track running LDC football athletics',
+  ],
+  ['scope', 'Trottier Observatory', 'Science plaza', 132, 12.63, 2.43, 'telescope astronomy TO'],
+  ['east', 'University High Street', 'East walk', 103.25, -3.98, -PI / 2, 'Strand Hall east campus'],
+  ['gathering', 'First Peoples’ Gathering House', 'East walk', 197, -4, 2.3, 'FPGH'],
+  ['gallery', 'Gibson Art Museum', 'East walk', 225, 1.34, 0.23, 'GAM gallery art'],
+  ['transit', 'SFU Exchange', 'University High Street', 264.1, -12.38, -0.78, 'Transit bus loop 145 R5'],
+  [
+    'rain-garden',
+    'Rain Garden',
+    'Saywell & Blusson',
+    199.02,
+    -103.136,
+    -1.565,
+    'Rain garden ASSC SWH BLU courtyard',
+  ],
+  ['blusson', 'Blusson Hall', 'North court', 253.16, -57.74, -0.45, 'BLU Saywell Hall'],
+  ['commons', 'Dining Commons', 'West end', -566.4, 0.18, PI / 2, 'Food dining residence'],
+  ['residence', 'Courtyard Residence', 'West campus', -483.71, -23.49, 0.805, 'residences housing'],
+  [
+    'science',
+    'Applied Sciences Building',
+    'North entrance',
+    203.6,
+    59.3,
+    3.027,
+    'ASB computing science',
+  ],
+  ['north', 'Robert C. Brown Hall', 'North court', 0.417, -102.461, 1.177, 'RCB Education EDB north'],
+  ['alumni', 'Diamond Alumni Centre', 'University Drive', -56.4, -200.36, 0.365, 'DAC alumni'],
+  ['corner', 'Cornerstone', 'UniverCity', 316.96, 4.73, -2.168, 'Shops restaurants'],
+  [
+    'discovery',
+    'Discovery 1',
+    'Discovery Park',
+    432,
+    458,
+    PI + 0.142,
+    'DIS1 Fraser International College FIC',
+  ],
+].map(([key, title, subtitle, x, z, yaw, aliases]) => ({
+  id: 'point/' + key,
+  key,
+  title,
+  subtitle,
+  x,
+  z,
+  yaw,
+  aliases,
+  kind: 'point',
+}))
+export const roomTypes = {
+  single: 'Individual study room',
+  group: 'Group study room',
+  meeting: 'Meeting room',
+  gaming: 'Gamers’ Lounge',
+  learning: 'Teaching laboratory',
+  workshop: 'Math workshop',
+  dance: 'Dance studio',
+  music: 'Music rehearsal',
+  ballroom: 'Ballroom',
+  study: 'Public study area',
+  hall: 'Gathering hall',
+  class: 'Classroom',
+  theatre: 'Lecture theatre',
+  seminar: 'Seminar room',
+  lab: 'Computer lab',
+}
+export const levelName = (level, p) =>
+  level.startsWith('RCB-')
+    ? level.slice(-1) + '000 · ' + p.level
+    : p.level.replace(/^(\d+) Level$/, 'Level $1')
+export const levelNumber = (level, p) =>
+  levelName(level, p).replace('Level ', '').split(' · ')[0].replace(' Floor', '')
+const normalized = (x) => (x || '').toLowerCase().replace(/[^a-z0-9]/g, '')
+const mainFloors = {
+  AQ: 'AQ-03',
+  LIB: 'LIB-03',
+  LDC: 'LDC-01',
+  WMC: 'WMC-03',
+  DC: 'DC-200',
+  SUB: 'SUB-3000',
+  DFA: 'DFA-03',
+  SCK: 'SCK-03',
+  SCP: 'SCP-03',
+  SSB: 'SSB-03',
+  TASC1: 'TASC1-7000',
+  TASC2: 'TASC2-7000',
+}
+function floorKeys(level, plan) {
+  const number = levelNumber(level, plan)
+  const forms = [number]
+  if (/^[1-9]\d?000$/.test(number)) forms.push(String(Number(number) / 1000))
+  if (/^[1-9](?:st|nd|rd|th)$/.test(number)) forms.push(number.slice(0, -2))
+  if (level === 'RCB-07') forms.push('red')
+  if (level === 'RCB-08') forms.push('blue')
+  const titles = [plan.code, plan.name]
+  if (plan.code === 'LIB') titles.push('Library', 'Bennett Library')
+  if (plan.code === 'WMC') titles.push('WMX')
+  return titles.flatMap((title) => forms.flatMap((n) => [normalized(title + n), normalized(n + title)]))
+}
+export const floorQuery = (item, q) =>
+  item.floorKeys?.includes(normalized(q).replace(/level|floor/g, ''))
+export function atlas(indoors) {
+  const buildings = [],
+    rooms = [],
+    levels = [],
+    features = [],
+    byCode = {}
+  const known = new Set()
+  for (const [level, p] of Object.entries(indoors)) {
+    const code = level.split('-')[0],
+      floor = levelName(level, p)
+    const zone = (byCode[code] ??= {
+      code,
+      id: 'building/' + code,
+      kind: 'building',
+      title: p.name,
+      subtitle: code,
+      levels: [],
+      rooms: [],
+      doors: entrances.filter((d) => d.level.startsWith(code + '-')),
+    })
+    const [x, z] = p.spawn
+    const l = {
+      id: 'floor/' + level,
+      kind: 'floor',
+      title: floor,
+      subtitle: p.name,
+      code,
+      level,
+      x,
+      z,
+      plan: p,
+      floorKeys: floorKeys(level, p),
+    }
+    levels.push(l)
+    zone.levels.push(l)
+    for (const r of p.rooms) {
+      let b = r.b
+      let aliases = r.id + ' ' + b + r.id + ' ' + r.type + ' ' + r.sims.join('') + ' ' + r.sims[1]
+      if (b === 'ASB' && r.feature?.startsWith('CSIL'))
+        aliases +=
+          ' CSIL' + r.id + ' Computer Science Lab ' + (r.id === '9838' ? 'ASB9838N ASB9838North' : '')
+      if (b === 'WMC') aliases += ' WMX' + r.id
+      if (r.type === 'workshop') {
+        const title = { 4110: 'CW', 4135: 'ACW', 4145: 'AW' }[r.id]
+        aliases += ' Math workshop Mathematics drop in tutorial ' + title
+      }
+      if (r.type === 'learning') {
+        aliases += ' Mathematics Math West WMC ' + r.id
+        if (r.id === '2810') aliases += ' Q Support QW'
+        if (r.id === '2820') aliases += ' Statistics Workshop stats STAT'
+      }
+      if (b === 'RCB' && r.id === '7200') aliases += ' Images Theatre IMAGTH'
+      if (r.annex) aliases += ' ' + b + r.annex + ' ' + r.annex
+      if (r.feature?.startsWith('Indigenous')) aliases += ' ISC Indigenous students'
+      if (['SCB', 'SCC', 'SCK', 'SCP', 'ETA'].includes(b))
+        aliases += ' SSC' + r.id + ' Shrum ' + r.id + ' ' + r.id.replace(/^[A-Z]/, '')
+      aliases += ' ' + (r.feature || '')
+      if (r.type === 'gaming')
+        aliases += ' gaming gaming lounge gaming room video games Gamer’s Lounge PC esports'
+      if (r.type === 'ballroom') aliases += ' Multipurpose room'
+      if (r.type === 'dance') aliases += ' Rehearsal movement'
+      if (r.type === 'music') aliases += ' Rehearsal piano'
+      if (r.type === 'single')
+        aliases += ' Bennett library individual study private study carrel quiet study'
+      if (r.type === 'group') aliases += ' Bennett library group study'
+      const title = roomName(r)
+      let item = {
+        kind: 'room',
+        id: 'room/' + level + '/' + b + '/' + r.id,
+        code,
+        level,
+        title,
+        subtitle:
+          r.b === 'DFA'
+            ? 'Family Auditorium'
+            : (r.feature || roomTypes[r.type]) + ' · ' + (r.sims[1] !== r.id ? r.id : floor),
+        room: r,
+        x: r.mid[0],
+        z: r.mid[1],
+        aliases,
+      }
+      zone.rooms.push(item)
+      rooms.push(item)
+    }
+    for (let q of p.areas) {
+      const label =
+        q.label ||
+        (q.type === 'Gallery, Display Room'
+          ? 'Gallery'
+          : q.type === 'Swimming Pool Areas'
+            ? 'Swimming pool'
+            : q.type)
+      if (known.has(level + label)) continue
+      known.add(level + label)
+      const largest = q.label
+        ? q
+        : p.areas.filter((a) => a.type === q.type && !a.label).sort((a, b) => b.r - a.r)[0]
+      const [x, z] = largest.entry || largest.mid
+      features.push({
+        id: 'area/' + level + '/' + largest.id,
+        kind: 'area',
+        code,
+        level,
+        aliases: largest.aliases || '',
+        title: label,
+        subtitle: code + ' · ' + floor + (largest.note ? ' · ' + largest.note : ''),
+        x,
+        z,
+        area: largest,
+      })
+    }
+  }
+  for (const zone of Object.values(byCode)) {
+    const { code, doors } = zone
+    zone.levels.sort(
+      (a, b) => parseInt(levelNumber(a.level, a.plan)) - parseInt(levelNumber(b.level, b.plan)),
+    )
+    const key = mainFloors[code] || doors[0]?.level
+    const entry = zone.levels.find((p) => p.level === key) || zone.levels[0]
+    zone.level = entry.level
+    zone.x = entry.x
+    zone.z = entry.z
+    zone.roomCount = zone.rooms.length
+    zone.subtitle =
+      code + ' · ' + zone.levels.length + ' ' + (zone.levels.length > 1 ? 'floors' : 'floor')
+    buildings.push(zone)
+  }
+  const items = [...scenes, ...buildings, ...rooms, ...features, ...levels]
+  const index = new Map(items.map((a) => [a.id, a]))
+  for (const item of items) {
+    const { title, code, aliases, room } = item
+    item.terms = [
+      title,
+      code,
+      room?.id,
+      aliases,
+      ...(aliases || '').split(' '),
+      room?.b + '' + room?.id,
+      item.subtitle,
+      code + '' + item.subtitle,
+      byCode[code]?.title,
+    ]
+      .filter((x) => x && x !== 'undefinedundefined')
+      .map(normalized)
+    if (item.kind === 'room') item.terms.push(normalized(roomTypes[room.type]))
+    if (room?.type === 'workshop') item.terms.push(...workshopCourses[room.id].map(normalized))
+  }
+  function search(query, list = items) {
+    const q = normalized(query)
+    if (!q) return list
+    const rank = (item) => {
+      const a = item.terms
+      if (normalized(item.title) === q) return item.kind === 'building' ? 0 : 1
+      if (normalized(item.code) === q && item.kind === 'building') return 0
+      if (item.room && normalized(item.room.id) === q) return 1
+      if (item.kind === 'floor' && floorQuery(item, q)) return /level|floor/.test(q) ? 0.5 : 1.5
+      if (a.includes(q)) return 2
+      if (a.some((t) => t.startsWith(q))) return 3
+      if (a.some((t) => t.includes(q))) return 4
+      const tokens = query.trim().toLowerCase().split(/\s+/)
+      if (tokens.every((token) => a.some((t) => t.includes(normalized(token))))) return 5
+      return 10
+    }
+    return list
+      .map((item) => [item, rank(item)])
+      .filter(([, i]) => i < 10)
+      .sort((a, b) => a[1] - b[1])
+      .map(([v]) => v)
+  }
+  const closestDoor = (level, x, z, aim) => {
+    const entries = byCode[level.split('-')[0]].doors
+    const onFloor = entries.filter((q) =>
+      q.gallery ? level !== 'AQ-04' || q.gallery.south : q.level === level,
+    )
+    const matched = onFloor.filter(
+      (d) => d.wingRooms?.includes(aim?.room?.id) || (d.wingArea && d.wingArea === aim?.area?.id),
+    )
+    const general = onFloor.filter((d) => !d.wingArea)
+    const list = matched.length
+      ? matched
+      : general.length
+        ? general
+        : onFloor.length
+          ? onFloor
+          : entries.filter((d) => !d.wingArea)
+    const score = (q) =>
+      Math.hypot(q.x - x, q.z - z) +
+      (aim?.room || aim?.area ? Math.hypot(q.x - aim.x, q.z - aim.z) * 1.24 : 0)
+    return list.slice().sort((a, b) => score(a) - score(b))[0]
+  }
+  const place = (x, z) => {
+    // Name the landmark at its forecourt, then fall back to the wider district.
+    let nearby = null,
+      radius = 8.52
+    for (const point of scenes) {
+      const d = Math.hypot(x - point.x, z - point.z)
+      if (d < radius) {
+        nearby = point
+        radius = d
+      }
+    }
+    if (nearby) return [nearby.title, nearby.subtitle]
+    let portal = null,
+      dist = 6.08
+    for (const door of entrances) {
+      const d = Math.hypot(x - door.x, z - door.z)
+      if (d < dist) {
+        portal = door
+        dist = d
+      }
+    }
+    if (portal) return [indoors[portal.level].name, 'Entrance']
+    if (x > 17 && x < 40 && z < -18.4 && z > -41) return ['Quadrangle Garden', 'Northeast grove']
+    if (x >= -68.4 && x <= 68.6 && Math.abs(z) <= 68.6) {
+      if (x >= -46 && x <= -18 && Math.abs(z) < 40) return ['Reflecting Pond', 'Academic Quadrangle']
+      return [
+        'Academic Quadrangle',
+        Math.max(Math.abs(x), Math.abs(z)) > 52 ? 'Upper gallery' : 'Courtyard',
+      ]
+    }
+    if (x >= -244 && x < -68 && Math.abs(z) < 20)
+      return x > -126
+        ? ['Freedom Square', 'Academic Quadrangle steps']
+        : ['Convocation Mall', 'Central campus']
+    if (x > -469 && x < -324 && Math.abs(z) < 28)
+      return [
+        'West Mall Centre',
+        x > -405.8 && x < -381 && z > -10 && z < 18 ? 'Lower courtyard' : 'Upper walkway',
+      ]
+    if (x > -490 && x < -296 && z > 70 && z < 181) return ['Terry Fox Field', 'SFU Stadium']
+    if (x >= -323 && x < -244 && Math.abs(z) < 44) return ['Transportation Centre', 'Rotunda']
+    if (z > 66 && z < 166 && x > -91 && x < 169) return ['Shrum Science Centre', 'South campus']
+    if (x > 76 && x < 249 && z > -14 && z < 9) return ['University High Street', 'East walk']
+    if (x >= 252 && x <= 306 && z < 0 && z > -54) return ['SFU Exchange', 'East campus']
+    let best = 45,
+      item
+    for (let a of scenes) {
+      const d = Math.hypot(x - a.x, z - a.z)
+      if (d < best) {
+        item = a
+        best = d
+      }
+    }
+    if (item) return [item.title, item.subtitle]
+    const nearest = buildings.find((b) => Math.hypot(x - b.x, z - b.z) < 44)
+    if (nearest) return [nearest.title, 'Burnaby campus']
+    if (x > 310 && z < 208) return ['UniverCity', 'Burnaby Mountain']
+    if (x < -520 && z < 140) return ['Residence & Housing', 'West campus']
+    return ['Burnaby Mountain', z > 250 ? 'South campus' : x < 0 ? 'West campus' : 'East campus']
+  }
+  return {
+    indoors,
+    scenes,
+    buildings,
+    byCode,
+    rooms,
+    features,
+    levels,
+    index,
+    search,
+    closestDoor,
+    place,
+  }
+}

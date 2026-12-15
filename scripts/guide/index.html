@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Room guide · SFU Simulator</title>
+<link rel="icon" href="data:image/svg+xml;base64,@@ICON@@">
+<style>
+@font-face{font-family:Archivo;font-weight:100 900;src:url('data:font/woff2;base64,@@HEADFONT@@') format('woff2')}
+@font-face{font-family:Manrope;font-weight:200 800;src:url('data:font/woff2;base64,@@BODYFONT@@') format('woff2')}
+@@STYLE@@
+</style>
+</head>
+<body>
+<svg hidden xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+<symbol id="lens" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/></symbol>
+<symbol id="close" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></symbol>
+<symbol id="left" viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></symbol>
+<symbol id="right" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol>
+<symbol id="open" viewBox="0 0 24 24"><path d="M14 4h6v6M9 15 20 4M10 5H5a1 1 0 0 0-1 1v13a1 1 0 0 0 1 1h13a1 1 0 0 0 1-1v-5"/></symbol>
+<symbol id="expand" viewBox="0 0 24 24"><path d="M4 10V4h6m4 0h6v6m0 4v6h-6M4 14v6h6"/></symbol>
+<symbol id="rule" viewBox="0 0 24 24"><path d="m3 15 12-12 6 6-12 12zM7 11l2 2m2-6 2 2m2 2 2 2"/></symbol>
+</svg>
+<header class="head">
+<div class="brand"><img src="data:image/svg+xml;base64,@@ICON@@" alt="">SFU Simulator</div>
+<div class="section">Room guide</div>
+<div class="campus">Burnaby Mountain</div>
+<button id="browse"><svg><use href="#lens"/></svg>Find a room</button>
+</header>
+<div class="page">
+<aside id="drawer" aria-label="Room directory">
+<div class="filters">
+<div class="search"><svg><use href="#lens"/></svg><input type="search" id="query" autocomplete="off" placeholder="Room, name or building" aria-label="Search rooms" spellcheck="false"><kbd>/</kbd></div>
+<select id="building" aria-label="Filter by building"><option value="">All buildings</option></select>
+<div class="listTitle"><strong id="count" aria-live="polite"></strong><button id="reset" hidden>Clear filters</button></div>
+</div>
+<nav id="items" aria-label="Rooms"></nav>
+</aside>
+<main>
+<section class="heading">
+<div>
+<div id="place"></div>
+<div class="name"><h1 id="code"></h1><span id="title"></span></div>
+</div>
+<div class="arrows">
+<button aria-label="Previous room" id="prev"><svg><use href="#left"/></svg></button>
+<button aria-label="Next room" id="next"><svg><use href="#right"/></svg></button>
+</div>
+</section>
+<div class="views">
+<figure id="render">
+<figcaption><h2>In-game view</h2><button class="zoom" title="Enlarge view" aria-label="Enlarge room view"><svg><use href="#expand"/></svg></button></figcaption>
+<div class="viewport"><img id="photo" alt="In-game room view"></div>
+<p id="tally"></p>
+</figure>
+<figure id="plan">
+<figcaption>
+<h2>Floor plan</h2>
+<button id="measure" aria-pressed="false"><svg><use href="#rule"/></svg>Measure</button>
+<button class="zoom" title="Enlarge plan" aria-label="Enlarge floor plan"><svg><use href="#expand"/></svg></button>
+</figcaption>
+<div class="viewport"><canvas id="drawing" role="img" aria-label="Overhead plan"></canvas></div>
+<div id="tools">
+<label><input type="checkbox" id="furnished" checked>Furniture</label>
+<label><input type="checkbox" id="boundary">2024 outline</label>
+<span id="result" role="status"></span>
+<button id="undo" hidden>Clear</button>
+</div>
+</figure>
+</div>
+<section class="notes">
+<div class="details">
+<h2>How the plans compare</h2>
+<p id="comparison"></p>
+<p id="explain"></p>
+</div>
+<div><h2>SFU references</h2><div id="links"></div></div>
+</section>
+<footer>
+<p>Independent simulation of the Burnaby campus. A plan comparison measures how faithfully the game transfers the published boundary. Doorways, finishes and furniture may differ on campus. The archived photographs and drawings may show older layouts.</p>
+<p>Use <a href="https://www.sfu.ca/fs/campus-maps.html" target="_blank" rel="noopener noreferrer">SFU’s current maps</a> for campus visits.</p>
+</footer>
+</main>
+</div>
+<dialog id="focus" aria-label="Enlarged view"></dialog>
+<dialog id="mobile" aria-label="Choose a room"><button class="dismiss" aria-label="Close room list"><svg><use href="#close"/></svg></button></dialog>
+<script id="data" type="application/json">@@RECORDS@@</script>
+<script>@@CODE@@</script>
+</body>
+</html>

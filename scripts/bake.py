@@ -1,0 +1,200 @@
+"""Generate the local metric campus database, terrain and cartographic ground layer."""
+from geo import *
+from scipy.ndimage import gaussian_filter,map_coordinates
+from PIL import Image, ImageDraw, ImageFilter
+from shapely.ops import unary_union
+from shapely import affinity
+rng=np.random.default_rng(1965)
+def rings(p):
+ return [np.array(a.coords).round(2).tolist()[:-1] for a in [p.exterior,*p.interiors]]
+def save(name,obj):Path('public/'+name+'.json').write_text(json.dumps(obj,ensure_ascii=False,separators=(',',':')))
+domain=box(-1500,-640,1180,960)
+Z,X=np.mgrid[-640:961:4,-1500:1181:4]
+h=np.load('ref/heights.npy')-349.3
+def shelf(x1,z1,x2,z2,level,extend):
+ d=np.maximum(np.maximum(x1-X,X-x2),np.maximum(z1-Z,Z-z2))
+ a=np.clip(1-d/extend,0,1)
+ h[:]=h*(1-a)+a*level
+shelf(-484,82,-307,178,-19.4,12)
+shelf(-648,149,-510,230,-20.3,10)
+shelf(-858,105,-728,174,-20.3,12)
+shelf(-577,-18,-324,40,-13.4,20)
+shelf(-328,-26,-238,22,-13.4,18)
+shelf(-245,-27,-114,24,-10,16)
+shelf(-100,-30,-60,30,-8.0,15)
+shelf(-68,-69,68,69,-4.45,14)
+shelf(72,-50,276,59,2.12,17)
+shelf(-68,-70,66,70,-4.46,7)
+# The AQ is a roof garden over teaching space. Remove the terrain inside the lower shell.
+shelf(-64,-64,64,64,-9.15,4)
+shelf(-94,-20,-68,20,-9.15,4)
+shelf(-124,-21,-96,21,-10,6)
+shelf(-246,-18,-125,18,-10,3)
+shelf(-592,-13,-322,13,-13.5,4)
+shelf(-415,-13,-316,13,-6.1,4)
+shelf(-130,-18,-93,18,-6.35,5)
+shelf(-92,-9,-69,9,-6.5,3)
+shelf(-64,-68,64,68,-3.2,6)
+shelf(69,-14,111,14,1.,3)
+shelf(-68,-69,67,69,-3.34,4)
+# At the arrival court, retain the grade of the roads and lower stairs.
+# The crossing pedestrian decks, lower court and stairs are explicit meshes.
+shelf(-312,-24,-256,24,-13.4,6)
+# East Mall, theatre access and the lower court on the north side of AQ.
+shelf(-45,-84,50,-72,-3.86,5)
+shelf(70,-12,113,12,.84,3)
+shelf(111,-51,265,55,2.12,4)
+shelf(280,-74,306,-4,3.07,7)
+shelf(130,-67,247,-53,2.12,8)
+# Follow the three terraces on the approach to the science blocks.
+shelf(72,31,100,72,1.926,3)
+shelf(72,60,84,76,-2.217,2)
+shelf(104,36,152,64,2.01-2.714*np.clip((Z-40)/7,0,1)-2.39*np.clip((Z-50)/6,0,1)-1.03*np.clip((Z-59)/5,0,1),5)
+shelf(120,60,128,68,-5.613,4)
+shelf(84,84,104,101,-5.581,7)
+shelf(140,84,156,120,-5.666,3)
+shelf(160,96,164,116,-2.896-2.769*np.clip((Z-95)/7.2,0,1),4)
+shelf(156,116,166,132,-5.614-.718*np.clip((Z-117)/14,0,1),5)
+shelf(160,84,169,96,-2.746,5)
+# The north path by ASB is nearly four metres below the trees
+# on the upper approach. The east entrance joins the same path.
+shelf(148,52,242,60,2.063,5)
+shelf(156,60,236,72,2.06-4.024*np.clip((Z-61.9)/8.4,0,1),5)
+shelf(156,72,236,80,-1.957,5)
+shelf(224,77,248,94,-1.91,4)
+shelf(172,84,181,100,-1.92,4)
+shelf(160,88,172,92,-2.685+.79*np.clip((X-161)/10,0,1),5)
+shelf(64,-12,68,12,.75,1)
+# Sunken light court between Strand Hall and AQ.
+shelf(68,-68,92,-32,-3.31,4)
+shelf(-586,-8,-572,8,-13.46,3)
+# Lower court within the teaching wings of West Mall.
+shelf(-408,-12,-380,20,-10.21,4)
+# Remove the captured surface of the SUB terraces and its bridges.
+shelf(-132,22,-78,82,-8.33,7)
+shelf(-142,90,-86,117,-13.98,7)
+shelf(-84,84,-78,116,-10.05,4)
+shelf(-123,-52,-112,-23,-12.61,6)
+shelf(-107,-36,-78,-20,-7.94,5)
+shelf(-111,-81,-80,-40,-10.92,7)
+shelf(-122,-71,-111,-21,-12.64,6)
+shelf(-68,-69,67,69,-3.34,4)
+# Library service apron. The east lane descends to a recessed loading bay.
+shelf(-228,-60,-124,-52,-13.79,5)
+shelf(-168,-92,-140,-72,-14.10,6)
+shelf(-148,-72,-140,-54,-14.10-1.27*np.clip((Z+73)/12,0,1),4)
+# North terrace, sunken garden and steps below the Education Building.
+shelf(-24,-101,-8,-76,-7.451,5)
+shelf(-4,-96,8,-83,-3.775,3)
+shelf(-12,-148,8,-116,-7.967,4)
+shelf(-8,-152,6,-145,-8.384,4)
+shelf(-4,-80,10,-72,-4.15,4)
+shelf(-93,-156,-86,-148,-11.809,3)
+shelf(-91,-148,-86,-133,-11.77+2.5*np.clip((Z+144)/8,0,1),3)
+shelf(-88,-124,-83,-116,-8.693,3)
+shelf(-88,-116,-83,-108,-8.71+1.25*np.clip((Z+116)/8,0,1),3)
+shelf(40,-160,56,-136,-7.852,9)
+shelf(72,-124,84,-112,-4.214,5)
+# Rain garden, east mall and the sloping path between the two main entrances.
+shelf(120,-140,275,-84,-1.021,5)
+shelf(124,-72,192,-63,2.024+.993*np.clip((X-160)/32.832,0,1),5)
+shelf(192,-72,276,-60,3.017,7)
+# Modular teaching block and the two adjacent approaches.
+shelf(304,125,349,158,-6.712,4)
+shelf(346,126,356,157,-6.699,4)
+shelf(304,137,313,151,-6.549,5)
+# Keep the slopes outside the concrete landings at the science complex.
+shelf(156,200,160,204,-11.366,4)
+shelf(200,212,208,216,-12.052,4)
+shelf(216,184,221,187,-9.246,4)
+h=np.round(h*100).astype('<i2');h.tofile('public/height.bin')
+import sys
+if '--height' in sys.argv:sys.exit()
+def alt(x,z):return float(map_coordinates(h,[[(z+640)/4],[(x+1500)/4]],order=1)[0]/100)
+B=[];D={}; area=[];roads=[];wood=[];blocked=[];labels=[];water=[];pitches=[]
+for p,t,i in polys:
+ if not domain.intersects(p) or p.area<.2:continue
+ if 'building' in t and t['building']!='no':
+  for part in sh.get_parts(p):
+   if part.area<.5:continue
+   q=part.simplify(.17);x,z=q.centroid.coords[0]
+   if not domain.contains(q.centroid):continue
+   data=[i,t.get('name',''),t['building'],int(float(t.get('building:levels','0').split(';')[0])),rings(q),round(alt(x,z),1)]
+   B.append(data)
+   if t['building']!='roof':blocked.append(q.buffer(1))
+ if p.area<4:continue
+ if p.centroid.distance(Point(0,0))<70 and p.area<22000:
+  if p.geom_type=='Polygon':D[i]=rings(p)
+  continue
+ q=p.intersection(domain)
+ k=t.get('landuse') or t.get('natural') or t.get('leisure')
+ if k in ['wood','forest','tree_row','scrub']:wood.append(q);area.append((0,q,'#426344'))
+ if k in ['grass','meadow','garden','park','grassland','village_green']:area.append((2,q,'#85a253'))
+ if k in ['water','pond','basin']:water.extend([rings(j) for j in sh.get_parts(q) if j.area>2]);area.append((2,q,'#508788'));blocked.append(q)
+ if k in ['pitch','track']:
+  pitches.append([i,t.get('sport',''),list(np.array(p.bounds).round(2))])
+  area.append((4 if k=='pitch' else 3,q,'#517959' if k=='pitch' else '#b76251'));blocked.append(q)
+ if t.get('amenity')=='parking' or k=='parking':area.append((3,q,'#888587'));blocked.append(q)
+ if t.get('area')=='yes' and t.get('highway'):area.append((4,q,'#bbb7ab'));blocked.append(q)
+ if t.get('amenity')=='fountain':area.append((4,q,'#76a1a3'))
+for i,(a,t) in ways.items():
+ k=t.get('highway')
+ if not k or k in ('platform','construction','corridor') or t.get('area')=='yes' or any(x is None for x in a):continue
+ if t.get('tunnel')=='yes':continue
+ line=LineString(a).intersection(domain)
+ if line.is_empty:continue
+ typ=0 if k in ('steps','footway','path','pedestrian','cycleway','track') else (1 if k=='service' else 2)
+ w=([2.1,4.5,7.6][typ] if k!='pedestrian' else 5.4)
+ if k=='path':w=1.3
+ if 'lanes' in t and t['lanes'].isdigit():w=max(w if not t.get('oneway') else 4,int(t['lanes'])*3.35)
+ try:w=float(t['width'])
+ except:pass
+ for q in sh.get_parts(line):
+  if q.length<.3:continue
+  q=q.simplify(.14);blocked.append(q.buffer(w/2+1.1))
+  roads.append([typ,w,np.array(q.coords).round(1).tolist(),t.get('name',''),t.get('oneway')=='yes'])
+save('campus',dict(b=B,paths=roads,court=D,sport=pitches,water=water))
+# Vector-colour terrain with painted road verges, lanes and baked contact shading.
+scale=3;size=(2680*scale,1600*scale)
+im=Image.new('RGB',size,'#829659');dr=ImageDraw.Draw(im)
+def pixel(a):return [(round((x+1500)*scale),round((z+640)*scale)) for x,z in a]
+def fill(p,c):
+ for v in sh.get_parts(p):
+  if v.geom_type=='Polygon':
+   dr.polygon(pixel(v.exterior.coords),fill=c)
+   for hole in v.interiors:dr.polygon(pixel(hole.coords),fill='#88975e')
+for _,q,c in sorted(area,key=lambda x:x[0]):fill(q,c)
+im.resize((5360,3200),Image.Resampling.LANCZOS).save('public/ground.webp',quality=93)
+for typ in [0,1,2]:
+ for border in [1,0]:
+  for j,w,a,_,oneway in roads:
+   if j!=typ:continue
+   v=pixel(a);u=round((w+(.7*border if j else .23*border))*scale)
+   c=(['#8f8a73','#b6afa1','#c5c0b5'] if border else ['#c3bdb0','#737275','#646569'])[j]
+   dr.line(v,fill=c,width=u,joint='curve')
+   for x,y in (v[0],v[-1]):dr.ellipse((x-u/2,y-u/2,x+u/2,y+u/2),fill=c)
+for typ,w,a,name,oneway in roads:
+ if typ==2 and w>=6 and name and not oneway:dr.line(pixel(a),fill='#d8b472',width=1)
+for row in B:
+ if row[2]!='roof':fill(Polygon(row[4][0],row[4][1:]),'#908a7c')
+im.resize((5360,3200),Image.Resampling.LANCZOS).save('ref/cartography.webp',quality=93)
+# Scatter only on mapped vegetation or unpaved ground. Keep mapped individual trees.
+forest=unary_union(wood);sh.prepare(forest)
+def trees():
+ out=[]
+ for j in r.findall('node'):
+  if tags(j).get('natural')=='tree':
+   x,z=nodes[j.get('id')]
+   if -1400<x<1080 and -600<z<900:out.append([round(x,1),round(z,1),round(rng.uniform(4,10),1),0])
+ blocked.extend([box(-95,-69,76,72),box(-326,-23,-90,25),box(-500,76,-300,182)])
+ mask=unary_union(blocked);sh.prepare(mask)
+ for step,inside in [(10,True),(23,False)]:
+  z,x=np.mgrid[-630:950:step,-1490:1170:step]
+  x=x.flatten()+rng.uniform(-.46,.46,x.size)*step;z=z.flatten()+rng.uniform(-.46,.46,z.size)*step
+  valid=(sh.contains_xy(forest,x,z)==inside)&(~sh.contains_xy(mask,x,z))
+  if not inside:valid&=(rng.random(len(x))<.48)
+  for a,b in zip(x[valid],z[valid]):
+   ht=rng.uniform(12,28) if inside else rng.uniform(5,12)
+   out.append([round(a,1),round(b,1),round(ht,1),int(rng.random()<(.71 if inside else .26))])
+ return [v for v in out if not(-74<v[0]<74 and -73<v[1]<73)]
+T=trees();save('trees',T);print('trees',len(T),'buildings',len(B),'paths',len(roads))

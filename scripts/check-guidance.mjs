@@ -1,0 +1,158 @@
+import { launch, site } from './browser.mjs'
+const browser = await launch()
+try {
+  const page = await browser.newPage({ viewport: { width: 550, height: 320 } })
+  await page.goto(site)
+  await page.waitForFunction(() => window.ready)
+  await page.locator('[data-act=start]').click()
+  const results = await page.evaluate(async () => {
+    const { guidance } = await import('/src/guide.js')
+    const { game, atlas, space } = window.qa
+    const { p } = game
+    const guide = guidance(game, atlas, null),
+      results = []
+    const test = (from, to) => {
+      const find = (key) =>
+        atlas.index.get('floor/' + key) || atlas.rooms.find((q) => q.level + '/' + q.room.id === key)
+      const item = find(from),
+        pin = find(to)
+      guide.reset()
+      if (from === 'South walk') {
+        const entry = atlas.closestDoor(pin.level, 0, 0, pin)
+        if (entry?.wingArea !== '2800') throw new Error('No lower walkway for ' + to)
+        game.go(atlas.index.get('floor/' + pin.level), entry, pin)
+      } else game.go(item)
+      const levels = [p.level]
+      let last = [p.x, p.z],
+        status = 'timeout',
+        distance = 0,
+        step
+      for (let i = 0; i < 13000; i++) {
+        step = guide.run(pin)
+        if (step.arrived) {
+          status = 'arrived'
+          break
+        }
+        if (step.act === 'interact' && p.hint?.type === 'passage') {
+          const next = p.hint.target.peer.level
+          game.act(pin)
+          if (p.level !== next) {
+            status = 'wrong passage'
+            break
+          }
+          levels.push(p.level)
+          last = [p.x, p.z]
+          continue
+        }
+        if (step.act || !p.path?.length) {
+          status = 'no route'
+          break
+        }
+        const [x, z] = p.path[1]
+        p.yaw = Math.atan2(p.x - x, p.z - z)
+        const u = p.x,
+          v = p.z
+        game.update(1 / 60, i / 60, { x: 0, z: 1, rise: 0, fast: false })
+        distance += Math.hypot(p.x - u, p.z - v)
+        if (p.level !== levels.at(-1)) levels.push(p.level)
+        if (space.solid(p.x, p.y, p.z, 0.229) || !space.insidePlanBounds(p.x, p.z)) {
+          status = 'collision'
+          break
+        }
+        if (i % 80 === 79) {
+          if (Math.hypot(last[0] - p.x, last[1] - p.z) < 0.017) {
+            status = 'stuck'
+            break
+          }
+          last = [p.x, p.z]
+        }
+      }
+      const error = status !== 'arrived' || p.level !== pin.level
+      results.push({
+        from,
+        to,
+        levels,
+        error,
+        status,
+        distance: Math.round(distance),
+        where: error ? [p.x, p.z, step.title, p.path?.slice(0, 5)] : undefined,
+      })
+    }
+    for (const [a, b] of [
+      ['SUB-1000', 'SUB-5000'],
+      ['SUB-3000', 'SUB-5000'],
+      ['SUB-3000', 'SUB-1000'],
+      ['DC-200', 'DC-3000'],
+      ['LIB-01', 'LIB-07'],
+      ['LIB-03', 'LIB-06'],
+      ['LIB-03', 'LIB-02'],
+      ['AQ-02', 'AQ-04'],
+      ['AQ-02', 'AQ-06'],
+      ['AQ-03/3182', 'AQ-04/4120'],
+      ['AQ-04/4140', 'AQ-06/6001'],
+      ['AQ-04/4110', 'AQ-04/4135'],
+      ['AQ-04/4135', 'AQ-04/4145'],
+      ['AQ-04/4145', 'AQ-04/4110'],
+      ['AQ-03/3159', 'AQ-05'],
+      ['ASB-08', 'ASB-10'],
+      ['BLU-100', 'BLU-300'],
+      ['BLU-200/10031', 'BLU-300'],
+      ['DIS1-2000/2530', 'DIS1-3000/3004'],
+      ['MBC-00A', 'MBC-04'],
+      ['SCB-01', 'SCB-03'],
+      ['SCC-01', 'SCC-03'],
+      ['SCK-02', 'SCK-03'],
+      ['SH-01', 'SH-03'],
+      ['SSB-02', 'SSB-03'],
+      ['EDB-01', 'EDB-02'],
+      ['EDB-01/7505', 'EDB-02/8504'],
+      ['EDB-01/7608', 'EDB-02/8620.1'],
+      ['RCB-07', 'RCB-08'],
+      ['RCB-07/7200', 'RCB-08/8100'],
+      ['RCB-07/7200', 'RCB-08/6136'],
+      ['AQ-02/2120', 'RCB-07/7200'],
+      ['AQ-03/3005', 'RCB-08/8100'],
+      ['AQ-03/3159', 'EDB-02/8504'],
+      ['AQ-03/3182', 'ASB-09/9700'],
+      ['AQ-03/3149', 'SWH-100/9095'],
+      ['SWH-100/9095', 'SWH-200/10041'],
+      ['SWH-100/9095', 'SWH-100/9047'],
+      ['SWH-200/10041', 'BLU-200/10031'],
+      ['SWH-100/9047', 'BLU-100/9655'],
+      ['AQ-03/3149', 'BLU-200/10031'],
+      ['RCB-07/7200', 'EDB-01/7506'],
+      ['MBC-02/2290', 'SUB-2000/2400'],
+      ['SCB-03', 'SCC-03'],
+      ['SCB-02', 'SCP-02'],
+      ['SCP-03/P8445.1', 'SCK-03/8652'],
+      ['SSB-04', 'SCC-03'],
+      ['SCC-02', 'SSB-03'],
+      ['SCK-02', 'SCB-02'],
+      ['TASC2-9000', 'AQ-03/K9500'],
+      ['SSB-04', 'TASC2-8000'],
+      ['SWH-100', 'SWH-200'],
+      ['WMC-01', 'WMC-04'],
+      ['WMC-02/2303', 'WMC-03/3520'],
+      ['WMC-02/2810', 'WMC-02/2830'],
+      ['WMC-02/2820', 'WMC-02/2202'],
+      ['WMC-02/2200', 'WMC-02/2202'],
+    ]) {
+      test(a, b)
+      test(b, a)
+    }
+    for (const id of ['2200', '2202', '2810', '2820', '2830']) test('South walk', 'WMC-02/' + id)
+    return results
+  })
+  for (const r of results) {
+    console.log(
+      r.from + ' to ' + r.to,
+      r.levels.join(' → '),
+      r.status,
+      r.distance + ' m',
+      r.where ? JSON.stringify(r.where) : '',
+    )
+    if (r.error) process.exitCode = 1
+  }
+} finally {
+  await browser.close()
+}

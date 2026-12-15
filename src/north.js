@@ -1,0 +1,508 @@
+// Robert C. Brown Hall and the Education Building step down towards
+// University Drive. Each wing is referenced to a roof datum in metres.
+// Much of the exposed roof of one range is a terrace of the next.
+import { PI, box, wall, slab, cyl, beam, sign, spot, stair } from './kit.js'
+import { block, terrain } from './space.js'
+import { deciduous, bench, bin, flowers, lamp } from './garden.js'
+import { entry } from './mall.js'
+import { gardenWater } from './garden-water.js'
+import { racks } from './street.js'
+
+const cream = 0xc9c0ae,
+  cast = 0xb4ad9f,
+  edge = 0xd8d2bd,
+  shade = 0x897f73
+const stone = 0xb2aba1,
+  black = 0x333737,
+  steel = 0x717578,
+  metal = 0x9d9e99,
+  ash = 0x4e5154
+const dark = 0x65635c,
+  gravel = 0xa5a092
+const pitch = 3.486
+function wing(left, right, back, front, top, count = 2, finish = 'concrete', faces = 'nesw') {
+  const x = (left + right) / 2,
+    z = (back + front) / 2,
+    w = right - left,
+    d = front - back
+  const modern = finish === 'panel',
+    sub = finish === 'low'
+  const low = top - count * pitch,
+    fascia = modern ? ash : sub ? 0x9e968b : cast
+  const m = modern ? 'plain' : 'aggregate'
+  const reveal = modern ? 0.118 : 0.249
+  const inset = sub ? 0.407 : 0.608
+  // Set the bottom storey back under the floor slab.
+  const step = low - 3.314
+  wall(x, (step - 18) * 0.5, z, w - inset * 2, 18 + step, d - inset * 2, shade)
+  wall(x, low - 1.66, z, w - inset * 2, 3.331, d - inset * 2, modern ? 0x364041 : 0x37474a, 'glass')
+  wall(
+    x,
+    top - count * pitch * 0.5 - 0.102,
+    z,
+    w - reveal * 2,
+    count * pitch - 0.31,
+    d - reveal * 2,
+    0x4a5d61,
+    'glass',
+  )
+  box(x, low - 0.196, z, w + 0.013, 0.425, d + 0.013, 0xb4ada2, 'soffit')
+  box(x, top - 0.313, z, w, 0.343, d, gravel, 'aggregate')
+  // Forked posts and the concrete belt read continuously round the corners.
+  for (const [side, axis, dir, mid, u, v] of [
+    ['s', false, 1, front, x, w],
+    ['n', false, -1, back, x, w],
+    ['e', true, 1, right, z, d],
+    ['w', true, -1, left, z, d],
+  ]) {
+    if (!faces.includes(side)) continue
+    const put = (a, y, b, width, height, depth, c = fascia, mat = m) => {
+      if (axis) box(mid + dir * b, y, a, depth, height, width, c, mat)
+      else box(a, y, mid + dir * b, width, height, depth, c, mat)
+    }
+    const bays = Math.max(1, Math.round(v / 6.095)),
+      bay = v / bays
+    for (let k = 0; k <= bays; k++) {
+      const a = u + (k - bays / 2) * bay
+      const cap = k === 0 ? 0.174 : k === bays ? -0.174 : 0
+      put(a + cap, low - 1.832, -inset + 0.169, 0.349, 3.244, 0.49, cast, 'aggregate')
+      if (k < bays) {
+        put(a + bay * 0.5, low - 2.947, -inset + 0.019, bay, 1.68, 0.088, 0x6c6860, 'aggregate')
+        for (let j = 1; j < 4; j++)
+          put(a + (bay * j) / 4, low - 1.491, -inset + 0.039, 0.048, 2.196, 0.095, steel, 'trim')
+      }
+    }
+    for (let j = 0; j < count; j++) {
+      const h = top - j * pitch
+      const cap = modern ? 0.903 : 0.827
+      put(u, h - cap / 2, -0.121, v, cap, 0.313)
+      put(u, h - 0.036, 0.022, v + 0.026, 0.071, 0.098, modern ? 0x737575 : cream, 'plain')
+      put(u, h - cap + 0.019, -0.059, v, 0.074, 0.204, modern ? 0x292d30 : shade, 'plain')
+      put(u, h - pitch + 0.383, -0.139, v, 0.881, 0.338)
+      put(u, h - pitch + 0.802, -0.134, v, 0.085, 0.379, modern ? 0x717679 : edge, 'plain')
+      put(u, h - pitch + 0.892, -reveal + 0.024, v, 0.088, 0.069, modern ? 0x313034 : metal, 'plain')
+      for (let k = 0; k <= bays * 4; k++) {
+        const a = u + (k * 0.25 - bays / 2) * bay
+        const main = k % 4 === 0,
+          ending = k === 0 || k === bays * 4
+        const wide = main ? 0.102 : 0.048
+        const end = k === 0 ? reveal : k === bays * 4 ? -reveal : 0
+        put(
+          a + end,
+          h - 1.755,
+          -reveal + 0.027,
+          wide,
+          1.822,
+          0.112,
+          modern ? black : steel,
+          ending ? 'plain' : 'trim',
+        )
+        if (main && k < bays * 4) {
+          put(a + bay / 2, h - 1.785, -reveal + 0.036, bay - 0.046, 0.043, 0.074, steel, 'trim')
+          if (!modern) put(a + end, h - 1.786, -reveal + 0.069, 0.068, 2.189, 0.155, metal, 'plain')
+        }
+        if (!ending && (modern || main)) {
+          const a1 = h - pitch + 0.386
+          put(a, h - cap / 2, 0.04, 0.02, cap - 0.084, 0.017, modern ? black : 0x867e75, 'trim')
+          put(a, a1, 0.032, 0.02, 0.792, 0.012, modern ? black : 0x817d76, 'trim')
+        }
+      }
+    }
+    put(u, low - 0.245, -0.108, v + 0.018, 0.226, 0.342, modern ? black : stone)
+  }
+}
+export function roofVent(x, base, z, w, d, a = 0) {
+  box(x, base + 0.14, z, w + 0.481, 0.594, d + 0.372, shade, 'aggregate', a)
+  box(x, base + 0.518, z, w, 0.825, d, 0x9e9c92, 'plain', a)
+  box(x, base + 0.958, z, w + 0.111, 0.164, d + 0.119, edge, 'plain', a)
+  const n = Math.max(1, Math.floor(w / 1.227))
+  for (let i = 0; i < n; i++) {
+    const u = (i - (n - 1) / 2) * (w / n)
+    cyl(x + Math.cos(a) * u, base + 1.067, z - Math.sin(a) * u, 0.402, 0.386, 0.096, black, 'trim', 12)
+    cyl(x + Math.cos(a) * u, base + 1.136, z - Math.sin(a) * u, 0.117, 0.134, 0.061, steel, 'trim', 10)
+  }
+}
+export function roofLight(x, y, z, w, d) {
+  box(x, y + 0.134, z, w + 0.321, 0.675, d + 0.263, cream, 'aggregate')
+  box(x, y + 0.49, z, w, 0.062, d, 0x3f5b62, 'skylight')
+  const n = Math.max(2, Math.round(w / 0.935)),
+    q = Math.max(2, Math.round(d / 1.585))
+  for (let j = 0; j <= n; j++)
+    box(x + w * (j / n - 0.5), y + 0.558, z, 0.057, 0.096, d + 0.064, metal, 'plain')
+  for (let k = 0; k <= q; k++)
+    box(x, y + 0.539, z + d * (k / q - 0.5), w + 0.072, 0.064, 0.067, metal, 'plain')
+}
+function core(x, y, z) {
+  box(x, y + 0.262, z, 5.139, 0.929, 4.213, shade, 'aggregate')
+  roofLight(x, y + 0.511, z, 3.128, 3.688)
+  for (let s of [-1, 1]) {
+    box(x + 2.167 * s, y + 0.449, z, 0.931, 1.363, 4.624, cast, 'aggregate')
+    box(x + 2.183 * s, y + 1.167, z, 0.942, 0.094, 4.671, edge, 'plain')
+    box(x + 2.2 * s, y + 0.678, z + 2.262, 0.682, 0.715, 0.125, frame, 'plain')
+  }
+}
+const frame = 0x383f41
+function brown() {
+  // North mechanical and service ranges below the 5000 level.
+  wing(-64.521, -15.537, -183.484, -171.763, -7.02, 1, 'low')
+  wing(-45.78, -16.223, -189.444, -182.219, -10.147, 1, 'low')
+  wing(-30.75, -16.39, -195.74, -187.797, -10.074, 1, 'low')
+  for (let x of [-26.64, -22.14, -19.21]) roofVent(x, -10.002, -192.7, 1.76, 1.912)
+  wing(-82.713, -15.416, -171.74, -156.56, -7.815, 1, 'low')
+  wing(-76.411, -15.524, -149.66, -132.03, -5.237, 1, 'low')
+  wing(-76.696, -8.76, -125.371, -107.327, -2.677, 1, 'low')
+  wing(-72.119, -23.559, -100.604, -81.714, -0.032, 1, 'low')
+  roofLight(-66.063, -7.791, -168.339, 3.117, 9.181)
+  roofLight(-22.637, -0.278, -89.862, 2.517, 12.776)
+  // The orthophoto resolves three parallel east-west bands, each with
+  // a pair of short returns at the ends of the two circulation spines.
+  const runs = [
+    [-89.027, -15.571, -159.034, -149.729, -4.383, -173.683],
+    [-85.872, -15.518, -134.573, -125.31, -1.846, -149.39],
+    [-82.821, -9.272, -110.223, -100.688, 0.744, -125.219],
+  ]
+  for (let [j, [a, b, z1, z2, y, back]] of runs.entries()) {
+    const x = (a + b) * 0.5,
+      w = b - a
+    wing(a, b, z1, z2, y, 2, 'concrete', 'nesw')
+    for (let u of [-59.78, -26.262]) {
+      wing(u - 4.633, u + 4.625, back, z1 + 0.24, y + 0.028, 1, 'concrete', 'new')
+      if (j !== 2) core(u, y + 0.015, z2 - 1.17)
+      if (!j) core(u, y - 2.557, back - 1.665)
+    }
+    // The low glazed strip follows the inner edge of the projecting beam.
+    box(x, y - 0.377, z2 + 0.364, w, 0.409, 0.932, 0x4d5e5b, 'glass', 0, -0.254)
+    for (let k = a + 0.091; k < b; k += 2.119)
+      box(k, y - 0.346, z2 + 0.418, 0.066, 0.128, 1.09, metal, 'plain', 0, -0.254)
+    if (j < 2) roofLight(-14.157, y - 2.73, (back + z1) * 0.5, 2.155, z1 - back - 0.572)
+  }
+  wing(-70.659, -27.296, -85.891, -76.685, 3.306, 2)
+  wing(-47.733, -38.309, -100.84, -85.638, 3.323, 1, 'concrete', 'new')
+  core(-43.016, 0.771, -101.182)
+  core(-43.016, 3.311, -78.84)
+  roofVent(-43.09, 4.075, -79.769, 2.904, 1.65)
+  roofLight(-49.118, 1.991, -74.951, 43.111, 3.291)
+  wall(-49.69, -3.517, -74.715, 44.846, 10.822, 4.389, 0xb4a99c, 'aggregate')
+}
+function education() {
+  // North Addition and the lower garden-facing classrooms.
+  wing(12.974, 63.312, -196.388, -187.024, -5.042, 1, 'low')
+  wing(13.19, 32.39, -188.36, -181.964, -5.039, 1, 'low')
+  wing(22.39, 32.411, -183.016, -171.817, -4.999, 1, 'low')
+  wing(50.262, 57.883, -186.122, -171.629, -5.021, 1, 'low')
+  roofLight(22.18, -5.023, -185.11, 4.52, 4.099)
+  wing(37.75, 45.803, -190.719, -181.156, -1.882, 2, 'panel')
+  roofLight(41.721, -1.85, -188.223, 4.422, 3.618)
+  wing(5.507, 86.23, -168.564, -155.619, -1.862, 2, 'panel')
+  wing(34.792, 50.425, -182.414, -168.283, -1.569, 2, 'panel', 'new')
+  wing(37.88, 45.379, -172.115, -145.051, -1.517, 2, 'panel', 'esw')
+  wing(24.086, 59.512, -146.301, -132.208, -4.002, 1, 'low')
+  wing(31.964, 50.384, -146.102, -131.625, -0.269, 2, 'panel', 'new')
+  wing(5.663, 96.031, -131.977, -120.579, -0.272, 2, 'panel')
+  wing(37.705, 45.682, -124.01, -117.15, 0, 2, 'panel')
+  roofLight(41.754, -0.28, -138.037, 4.726, 3.299)
+  roofLight(41.428, -1.502, -168.257, 4.416, 3.416)
+  core(41.451, -1.425, -157.914)
+  core(41.555, -0.131, -125.085)
+  wing(9.336, 74.653, -120.612, -108.473, -0.251, 2, 'low')
+  wing(9.641, 17.591, -109.462, -107.217, -0.199, 1, 'low')
+  wing(33.108, 50.266, -118.695, -101.625, 3.392, 1, 'panel', 'new')
+  wing(18.171, 111.247, -103.843, -92.875, 3.393, 2, 'panel')
+  wing(14.977, 67.913, -92.868, -77.388, 2.24, 2, 'low')
+  wing(69.065, 106.393, -92.517, -73.207, 7.421, 3, 'panel')
+  box(87.749, 7.42, -82.891, 36.031, 0.106, 18.061, 0x858051, 'lawn')
+  roofLight(77.414, 7.427, -83.104, 9.879, 11.945)
+  for (let x of [79.77, 85.55, 91.373, 95.385]) roofVent(x, 3.403, -98.117, 1.587, 2.032)
+  roofLight(41.751, 3.401, -110.996, 4.829, 3.477)
+  for (let [y, z] of [
+    [-1.54, -173.104],
+    [-0.267, -136.134],
+    [3.425, -104.963],
+  ]) {
+    for (let q of [-1, 1]) {
+      const x = 41.622 + q * 6.82
+      box(x, y + 0.13, z, 3.199, 0.75, 2.743, cast, 'aggregate')
+      box(x, y + 0.544, z, 2.673, 0.18, 1.986, 0x344453, 'skylight')
+    }
+  }
+  core(41.21, 3.395, -94.656)
+  roofVent(41.21, 4.281, -94.187, 3.37, 2.879)
+  // Strip windows light the covered gallery alongside the AQ.
+  wall(39.618, -2.736, -74.518, 55.902, 9.575, 6.319, 0x605f55, 'aggregate')
+  roofLight(41.714, 1.831, -74.251, 50.451, 5.223)
+}
+
+export function northCampus() {
+  brown()
+  education()
+  courts()
+  classroomApproaches()
+}
+
+// Retaining edges and freestanding rails follow the stair runs exactly.
+function guard(x1, z1, x2, z2, y1, y2 = y1) {
+  const dx = x2 - x1,
+    dz = z2 - z1,
+    span = Math.hypot(dx, dz),
+    n = Math.ceil(span / 1.77)
+  for (let i = 0; i <= n; i++) {
+    const t = i / n
+    cyl(x1 + dx * t, y1 + (y2 - y1) * t + 0.544, z1 + dz * t, 0.035, 0.04, 1.109, black, 'plain', 8)
+  }
+  for (let h of [0.245, 0.674, 1.087])
+    beam([x1, y1 + h, z1], [x2, y2 + h, z2], 0.035, black, 'plain', 0.035, 7)
+  block(
+    (x1 + x2) / 2,
+    (y1 + y2) / 2 + 0.462,
+    (z1 + z2) / 2,
+    Math.max(0.104, Math.abs(dx)),
+    Math.abs(y1 - y2) + 1.14,
+    Math.max(0.104, Math.abs(dz)),
+  )
+}
+function steps(axis, fixed, a, b, y1, y2, width) {
+  const along = axis === 'x',
+    middle = (a + b) * 0.5
+  const x = along ? middle : fixed,
+    z = along ? fixed : middle
+  const n = Math.ceil(Math.abs(y1 - y2) / 0.155)
+  stair(x, z, y1, y2, b - a, width, axis, n, cream, 'aggregate')
+  const angle = Math.atan2(y2 - y1, b - a),
+    len = Math.hypot(b - a, y2 - y1)
+  const point = (u, v) => (along ? [u, fixed + v] : [fixed + v, u])
+  const base = (y1 + y2) * 0.5
+  box(
+    x,
+    base - 0.532,
+    z,
+    along ? len : width,
+    1.035,
+    along ? width : len,
+    shade,
+    'aggregate',
+    0,
+    along ? 0 : -angle,
+    along ? angle : 0,
+  )
+  for (const s of [-1, 1]) {
+    const v = s * (width / 2 - 0.11)
+    guard(...point(a, v), ...point(b, v), y1, y2)
+    const [px, pz] = point(middle, (s * width) / 2)
+    box(
+      px,
+      base - 0.245,
+      pz,
+      along ? len : 0.172,
+      0.921,
+      along ? 0.172 : len,
+      cast,
+      'aggregate',
+      0,
+      along ? 0 : -angle,
+      along ? angle : 0,
+    )
+  }
+}
+function deck(a, b, c, d, y, thick = 0.871, material = 'tile') {
+  slab(
+    (a + b) * 0.5,
+    y,
+    (c + d) * 0.5,
+    b - a,
+    d - c,
+    material === 'lawn' ? 0x738641 : 0xb7b1a3,
+    material,
+    thick,
+  )
+  if (thick > 1.2) block((a + b) * 0.5, y - thick * 0.5 - 0.054, (c + d) * 0.5, b - a, thick, d - c)
+}
+function bower(x, y, z, w, d, h) {
+  wall(x, y + 0.227, z, w, 0.447, d, cast, 'aggregate')
+  box(x, y + 0.433, z, w + 0.077, 0.099, d + 0.077, cream)
+  box(x, y + 0.496, z, w - 0.232, 0.029, d - 0.231, 0x645038, 'plain')
+  flowers(x, y + 0.5, z, w - 0.338, d - 0.338, Math.ceil(w * d * 3))
+  deciduous(x, y + 0.502, z, h)
+}
+function courts() {
+  const high = -2.69,
+    low = -6.786,
+    mid = -4.065,
+    below = -7.701
+  // A paved court on the upper terrace overlooks the sunken garden.
+  deck(-8.382, 9.764, -109.714, -83.89, high, 4.768)
+  deck(9.731, 18.564, -107.477, -92.756, high + 0.003, 4.768)
+  deck(-8.951, -8.357, -110.361, -99.953, high - 0.001, 4.231)
+  deck(-9.529, 2.336, -119.84, -109.696, high, 5.812)
+  deck(-16.332, -9.514, -119.84, -110.156, high, 5.252)
+  deck(5.332, 9.569, -112.492, -109.708, high, 5.612)
+  deck(2.33, 9.764, -123.613, -112.443, mid, 4.226)
+  steps('z', 3.835, -112.471, -109.712, mid, high, 3)
+  guard(2.366, -119.838, 2.366, -112.47, high)
+  guard(5.301, -112.51, 9.298, -112.51, high)
+  deck(-15.567, 5.63, -127.521, -122.999, mid, 4.413)
+  deck(-15.568, 2.327, -123.293, -119.846, mid, 4.413)
+  steps('z', 4.081, -135.536, -127.521, below, mid, 2.981)
+  deck(-8.418, 5.684, -146.555, -127.989, below, 0.459)
+  guard(-12.801, -127.448, 2.578, -127.448, mid)
+  guard(-8.021, -119.84, 2.31, -119.84, high)
+  guard(-8.222, -146.301, -8.222, -128.115, below)
+  wall(-6.19, mid + 0.291, -121.379, 16.571, 0.587, 2.654, stone, 'aggregate')
+  box(-6.18, mid + 0.632, -121.379, 16.61, 0.121, 2.69, edge)
+  flowers(-6.11, mid + 0.696, -121.362, 16.181, 2.497, 164)
+  deck(-21.5, -8.39, -100.677, -79.502, low - 0.476, 0.646)
+  deck(-21.095, -17.913, -100.167, -95.614, low + 0.032, 0.561)
+  deck(-21.155, -17.913, -83.159, -79.533, low + 0.032, 0.58)
+  deck(-11.76, -8.34, -84.166, -79.4, low + 0.026, 0.612, 'lawn')
+  deck(-14.121, -11.72, -82.211, -79.4, low + 0.037, 0.592, 'lawn')
+  gardenWater(
+    [
+      [
+        [
+          [-18.029, -95.586],
+          [-8.521, -95.586],
+          [-8.521, -84.002],
+          [-11.826, -84.002],
+          [-11.826, -82.307],
+          [-14.269, -82.307],
+          [-14.269, -79.78],
+          [-18.029, -79.78],
+        ],
+      ],
+    ],
+    -13.446,
+    low - 0.125,
+    -88.361,
+  )
+  guard(-18.181, -95.518, -18.181, -80.129, low + 0.047)
+  guard(-18.167, -95.563, -8.596, -95.563, low + 0.047)
+  deck(-21.288, -18.062, -98.416, -82.312, low + 0.047, 0.239)
+  steps('x', -97.469, -17.93, -8.379, low, high, 3.512)
+  guard(-8.322, -95.668, -8.322, -83.954, high)
+  guard(-8.321, -100.612, -8.321, -99.194, high)
+  wall(-8.465, -4.955, -89.766, 0.203, 4.37, 11.917, stone, 'aggregate')
+  box(-8.498, -2.712, -89.766, 0.277, 0.08, 11.917, cream)
+  wall(-14.553, high - 2.139, -99.743, 12.413, 4.499, 1.11, cast, 'aggregate')
+  // The stepped gallery leading to Images Theatre has separate red
+  // and blue level entrances, on opposite sides of the planted slope.
+  wall(-21.666, -6.837, -89.126, 1.357, 12.206, 19.576, 0x475356, 'doorGlass')
+  box(-21.223, -3.572, -89.443, 1.928, 0.383, 19.788, cast, 'aggregate')
+  box(-21.607, -1.812, -89.748, 1.744, 3.472, 19.154, 0x4c5c63, 'glass')
+  for (let i = 0; i <= 10; i++) {
+    const v = -94.879 + i * 1.164
+    box(-20.915, -5.08, v, 0.228, 2.952, 0.076, black, 'plain')
+    box(-20.557, -1.815, v, 0.167, 3.191, 0.062, metal, 'plain')
+  }
+  box(-20.857, -6.535, -89.156, 0.256, 0.477, 11.722, cream, 'aggregate')
+  box(-20.847, -3.923, -89.156, 0.264, 0.303, 11.719, cream, 'aggregate')
+  wall(12.289, -6.277, -86.149, 5.146, 12.418, 13.16, 0x485354, 'doorGlass')
+  entry('RCB-07', 'Images Theatre', -20.806, low + 0.047, -97.216, PI / 2, 1)
+  box(-20.121, -3.037, -97.213, 1.958, 0.219, 3.191, cast, 'aggregate')
+  for (const [x, s, z, y, length, colour] of [
+    [-8.88, 1, -106.302, high, 7.26, cast],
+    [18.151, -1, -97.924, high, 10.048, ash],
+    [9.714, -1, -87.442, high, 10.529, ash],
+  ]) {
+    box(x + s * 0.212, y + 3.813, z, 0.832, 0.691, length, colour, 'aggregate')
+    box(x + s * 0.433, y + 3.491, z, 0.804, 0.118, length, shade, 'plain')
+    if (z === -87.442) box(x, y + 1.728, z, 0.117, 3.373, length, 0x586062, 'glass')
+    for (let j = -4; j <= 4; j++) {
+      const v = z + (length * j) / 8
+      if (z === -87.442 || Math.abs(v - z) > 2.34)
+        box(x + s * 0.114, y + 1.745, v, 0.19, 3.513, 0.074, steel, 'plain')
+    }
+    for (let q of [-1, 1]) {
+      const v = z + q * 3.187
+      wall(x + s * 0.592, y + 1.73, v, 0.573, 3.501, 0.412, cast, 'aggregate')
+      box(x + s * 0.592, y + 0.164, v, 0.629, 0.331, 0.477, stone)
+    }
+    box(x + s * 0.714, y + 3.729, z, 2.04, 0.288, 7.118, colour, 'aggregate')
+    box(x + s * 1.398, y + 3.563, z, 0.173, 0.052, 3.945, 0xffe8be, 'lit')
+  }
+  for (let [x, z, h] of [
+    [-10.11, -82.61, 8.49],
+    [-12.962, -80.222, 10.61],
+    [-16.98, -78.06, 9.98],
+  ]) {
+    deciduous(x, low + 0.032, z, h, x < -13 ? 0x889634 : 0xe09b39)
+    if (z > -79.5) wall(x, low - 0.195, z, 3.96, 0.398, 4.27, 0x81934a, 'lawn')
+    spot(x, low + 0.047, z, 4.19, 4.569)
+  }
+  bower(6.252, high, -87.011, 2.963, 4.886, 11.657)
+  bower(-5.912, high, -87.221, 2.841, 4.891, 8.949)
+  bench(-4.136, high, -87.256, PI / 2, 3.14, true)
+  bench(4.358, high, -87.324, -PI / 2, 3.14, true)
+  bin(-4.343, high, -89.425)
+  lamp(-5.962, high, -94.108, 3.78)
+  lamp(6.331, high, -103.68, 3.78)
+  racks(-6.27, high, -101.252, 0, 4)
+  lamp(-4.55, mid, -126.418, 3.46)
+}
+
+// The two lower RCB classroom wings are reached along the west lawn.
+// Their entrances sit at different grades even though both use one plan.
+function classroomApproaches() {
+  const ranges = [
+    [-90.908, -154.17, -11.598, -89.02, 'RCB-06', 'RCB  /  5100', ['5100']],
+    [-83.125, -120.27, -8.475, -76.703, 'RCB-06', 'RCB  /  6100', ['6100', '6101']],
+    [-83.235, -100.299, -7.236, -73.092, 'RCB-07', 'Robert C. Brown Hall'],
+  ]
+  for (const [x, z, y, end, key, title, ids] of ranges) {
+    const left = x - 2.987,
+      right = end + 1.006
+    deck(left, x + 0.47, z - 3.307, z + 3.307, y, 0.582)
+    const rear = (x + end) * 0.5
+    wall(rear + 0.031, y + 1.678, z, end - x - 0.315, 3.646, 7.517, 0x45504e, 'doorGlass')
+    box(rear - 0.573, y + 3.424, z, end - x + 2.814, 0.702, 8.773, cast, 'aggregate')
+    box(rear - 0.574, y + 3.802, z, end - x + 2.825, 0.059, 8.783, cream, 'plain')
+    box(x - 1.003, y + 3.064, z, 2.36, 0.183, 8.529, stone, 'soffit')
+    box(x - 1.443, y + 2.943, z, 0.204, 0.052, 2.193, 0xffeabd, 'lit')
+    for (const a of [-1, 1]) {
+      wall(x - 1.559, y + 1.474, z + a * 3.28, 0.56, 3.082, 0.539, cast, 'aggregate')
+      box(rear, y - 0.659, z + a * 3.502, end - x, 0.466, 0.669, stone, 'aggregate')
+      box(rear, y + 0.272, z + a * 3.73, end - x, 0.61, 0.137, shade, 'aggregate')
+      for (let u = x + 0.36; u < right - 0.73; u += 1.567)
+        box(u, y + 1.581, z + a * 3.784, 0.083, 2.872, 0.102, steel, 'plain')
+    }
+    const door = entry(key, title, x, y, z, -PI / 2)
+    if (ids) door.wingRooms = ids
+  }
+  deck(-91.986, -89.346, -151, -148.143, -11.6, 0.704)
+  const a = -92.347,
+    y = terrain(a, -149.065)
+  for (const u of [-1, 1]) wall(a, y + 0.821, -149.065 + u * 1.398, 0.089, 1.653, 0.117, black, 'plain')
+  box(a, y + 1.144, -149.065, 0.13, 1.016, 2.864, frame, 'plain')
+  sign('Robert C. Brown Hall', a - 0.072, y + 1.359, -149.065, 2.746, 0.363, -PI / 2, '#353939')
+  sign('Classroom Complex', a - 0.072, y + 0.947, -149.065, 2.724, 0.357, -PI / 2, '#353939')
+  // Western concrete steps follow the alternating classroom ranges.
+  steps('z', -88.334, -144.095, -137.447, -11.598, -9.142, 2.986)
+  deck(-89.81, -86.836, -150.865, -144.088, -11.598, 0.71)
+  deck(-90.98, -85.491, -137.45, -130.229, -9.142, 0.809)
+  steps('z', -85.549, -116.979, -112.912, -8.475, -7.23, 2.795)
+  deck(-86.966, -84.139, -112.913, -103.586, -7.23, 1.282)
+  for (let [x, z, a, b, lower] of [
+    [-86.714, -141, -148.632, -134.641, -11.74],
+    [-84.317, -117, -116.216, -109.942, -8.81],
+  ]) {
+    box(x, lower - 0.178, z, 0.233, 0.328, b - a, stone, 'aggregate')
+  }
+  // North and east doors on the Education wings.
+  deck(45.643, 55.865, -156.229, -147.769, -7.702, 0.781)
+  deck(50.371, 54.547, -148.124, -131.894, -7.702, 0.714)
+  wall(55.927, -7.545, -151.568, 0.269, 0.411, 7.804, cast, 'aggregate')
+  lamp(54.964, -7.702, -148.767, 3.688)
+  wall(26.213, -6.606, -150.871, 6.068, 2.335, 2.98, cast, 'aggregate')
+  roofLight(26.213, -5.621, -150.871, 5.711, 2.899)
+  for (let q of [-1, 1]) {
+    const x = 48.009 + q * 2.721
+    wall(x, -6.041, -154.746, 0.364, 3.327, 0.517, cream, 'aggregate')
+    box(x, -7.62, -154.74, 0.406, 0.24, 0.602, shade)
+    box(x, -5.747, -154.452, 0.209, 0.236, 0.107, black, 'plain')
+  }
+  box(47.952, -4.018, -155.109, 6.219, 0.33, 2.167, ash, 'plain')
+  box(47.952, -4.217, -154.363, 2.387, 0.066, 0.295, 0xffecc3, 'lit')
+  box(74.611, -0.322, -116.777, 2.21, 0.43, 7.842, ash, 'plain')
+  box(75.414, -0.559, -116.778, 0.178, 0.065, 2.763, 0xffe6bf, 'lit')
+  deck(74.548, 79.933, -120.415, -112.976, -4.038, 0.963)
+  entry('EDB-01', 'Education  /  7000', 47.987, -7.702, -155.299, 0)
+  entry('EDB-02', 'Education  /  8000', 75.031, -4.038, -116.772, PI / 2)
+}

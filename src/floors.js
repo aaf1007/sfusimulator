@@ -1,0 +1,78 @@
+import { icon } from './icons.js'
+import { landings, wingAt, wingFor, roomName } from './inside.js'
+
+function describe(list, areas) {
+  if (list.length) {
+    const names = list
+      .map((r) => roomName(r))
+      .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }))
+    if (list.length === 1) return names[0]
+    return names.length + ' rooms · ' + names[0] + ' – ' + names.at(-1)
+  }
+  const unique = [
+    ...new Set(areas.map((a) => a.type.replace(' Areas', '').replace(', Display Room', ''))),
+  ]
+  return unique.slice(0, 2).join(' · ') || 'Public concourse'
+}
+
+export function floors(panel, { game, atlas, change, pin }) {
+  const { p } = game,
+    code = p.level.split('-')[0],
+    building = atlas.byCode[code]
+  const current = wingAt(p.x, p.z),
+    items = []
+  panel.className = 'menu floors'
+  let rows = ''
+  for (const floor of [...building.levels].reverse()) {
+    const level = floor.level,
+      here = level === p.level
+    const wings = here ? landings.wings : [null]
+    for (const q of wings) {
+      const active = q === current
+      const target = pin?.level === level && (!here || wingFor(pin) === q)
+      const title = floor.title + (here && wings.length > 1 ? ' · ' + q.title : '')
+      const details = q
+        ? describe(
+            q.rooms.map((i) => i.room),
+            q.areas.map((i) => i.area),
+          )
+        : describe(floor.plan.rooms, floor.plan.areas)
+      const i = items.push(q ? { ...floor, x: q.x, z: q.z, wing: q.part, title } : floor) - 1
+      rows +=
+        '<button class="landing' +
+        (target ? ' pinned' : '') +
+        '" data-level="' +
+        i +
+        '" ' +
+        (active ? 'aria-current="location"' : '') +
+        '>' +
+        '<i>' +
+        icon(target ? 'flag' : active ? 'pin' : 'layers') +
+        '</i><span><b>' +
+        title +
+        '</b><small>' +
+        details +
+        '</small></span>' +
+        (target ? '<em>Destination</em>' : active ? '<em>Here</em>' : icon('next')) +
+        '</button>'
+    }
+  }
+  panel.innerHTML =
+    '<header><h2 id="panel-title">Choose a floor</h2><button data-act="close" class="dismiss" aria-label="Close">' +
+    icon('x') +
+    '</button></header>' +
+    '<section class="scrollbody scroller"><div class="building-name">' +
+    icon('building') +
+    building.title +
+    '</div><div class="landing-list">' +
+    rows +
+    '</div>' +
+    '<div class="pause-options"><button data-act="map">' +
+    icon('map') +
+    'Floor plan</button><button data-act="outside">' +
+    icon('exit') +
+    'Go outside</button></div></section>'
+  for (const b of panel.querySelectorAll('[data-level]'))
+    b.onclick = () => change(items[Number(b.dataset.level)])
+  panel.querySelector('.pinned,[aria-current]')?.scrollIntoView({ block: 'nearest' })
+}

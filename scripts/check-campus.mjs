@@ -1,0 +1,228 @@
+import { launch, testSite } from './browser.mjs'
+import fs from 'node:fs'
+const b = await launch()
+try {
+  const p = await b.newPage({ viewport: { width: 640, height: 400 } })
+  p.on('pageerror', (e) => {
+    console.error(e)
+    process.exitCode = 1
+  })
+  await p.goto(testSite)
+  await p.waitForFunction(() => window.ready)
+  const result = await p.evaluate(async () => {
+    const {
+      space: { floorAt, footing, solid },
+      entrances,
+    } = window.qa
+    const res = 0.5,
+      left = -740,
+      top = -280,
+      w = 2541,
+      h = 1681,
+      max = w * h
+    const data = new Float32Array(max).fill(-1e5),
+      queue = new Int32Array(max),
+      visits = new Uint8Array(max)
+    const pos = (x, z) => Math.round((x - left) / res) + Math.round((z - top) / res) * w
+    const cell = (i) => [left + (i % w) * res, top + Math.floor(i / w) * res]
+    const { bridgeCells, underpasses } = await import('/src/underpasses.js')
+    const bridges = bridgeCells(pos)
+    const sample = (i) => {
+      if (data[i] !== -1e5) return data[i]
+      let x = left + (i % w) * res,
+        z = top + Math.floor(i / w) * res,
+        y = floorAt(x, z)
+      return (data[i] = solid(x, y, z, 0.246) ? -999 : y)
+    }
+    let idx = 0,
+      end = 1
+    queue[0] = pos(-20.5, 14)
+    visits[queue[0]] = 1
+    const offsets = [1, -1, w, -w]
+    while (idx < end) {
+      let i = queue[idx++],
+        y = sample(i)
+      if (i < w || i >= max - w || i % w < 1 || i % w === w - 1) continue
+      const other = bridges.get(i)
+      if (other && !visits[other] && sample(other) > -999) {
+        visits[other] = 1
+        queue[end++] = other
+      }
+      for (let offset of offsets) {
+        const j = i + offset
+        if (!visits[j] && Math.abs(sample(j) - y) < 0.393) {
+          visits[j] = 1
+          queue[end++] = j
+        }
+      }
+    }
+    const issues = [],
+      points = []
+    for (let a of [
+      ...entrances,
+      { level: 'field', x: -397.5, y: -19.3, z: 130 },
+      { level: 'obs', x: 120, y: 2.22, z: 17 },
+      { level: 'AQ-west', x: -56, y: 2.08, z: 2 },
+      { level: 'AQ-east', x: 71, y: 2.09, z: 0 },
+      { level: 'Knoll summit', x: 14.41, y: 5.637, z: 22.31 },
+      { level: 'Knoll lower', x: 29.48, y: 2.125, z: 11.82 },
+      { level: 'Knoll middle', x: 24.14, y: 3.85, z: 21.14 },
+      { level: 'Pyramid court', x: 31.01, y: 0.88, z: -31.04 },
+      { level: 'Rotunda court', x: -279.7, y: -11.758, z: 5.51 },
+      { level: 'Rotunda upper', x: -280, y: -6, z: 15.1 },
+      { level: 'Rotunda north landing', x: -281.03, y: -13.4, z: -19.21 },
+      { level: 'Rotunda south landing', x: -276, y: -13.4, z: 19.422 },
+      { level: 'transit bay', x: 263.7, y: 2.12, z: -19.7 },
+    ]) {
+      let { x, y, z, level } = a,
+        u = pos(x, z),
+        clear = 0,
+        errors = []
+      for (let j = -3; j <= 3; j++)
+        for (let i = -3; i <= 3; i++)
+          if (visits[u + i + w * j] && Math.abs(y - sample(u + i + w * j)) < 0.46) clear++
+      const f = floorAt(x, z)
+      if (solid(x, f, z, 0.265)) errors.push('blocked')
+      if (Math.abs(y - f) > 0.41) errors.push('ground ' + f.toFixed(2))
+      if (!clear) {
+        let options = []
+        for (let i = 0; i < 230; i += 2)
+          for (let j = 0; j < 96; j++) {
+            let dx = Math.round((i / 2) * Math.sin((j * Math.PI) / 48)),
+              dz = Math.round((i / 2) * Math.cos((j * Math.PI) / 48))
+            let id = u + dx + w * dz
+            if (!visits[id] || options.length > 3) continue
+            let p = cell(id)
+            if (options.some((q) => Math.hypot(p[0] - q[0], p[1] - q[1]) < 5)) continue
+            options.push([...p, +data[id].toFixed(2)])
+          }
+        errors.push('no connection', options)
+      }
+      points.push([level, x, y, z, clear])
+      if (errors.length) issues.push([level, x.toFixed(1), z.toFixed(1), ...errors])
+    }
+    let lines = []
+    for (let [x1, x2, z] of [
+      [-577, -465, 0],
+      [-465, -322, -15.65],
+      [-322, -68, 0],
+      [-68, -42, 3],
+      [1, 289, 1.1],
+      [14.7, 24.29, 21.11],
+      [24.07, 30.24, 11.86],
+      ...Array.from({ length: 61 }, (_, i) => [47.928, 53.272, -15 + i * 0.5]),
+    ]) {
+      let y = floorAt(x1, z)
+      for (let x = x1; x < x2; x += 0.1) {
+        let f = floorAt(x, z)
+        if (Math.abs(f - y) > 0.27) lines.push([+x.toFixed(1), z, y.toFixed(1), f.toFixed(1)])
+        y = f
+      }
+    }
+    // Follow the two main stair aisles and each transverse entrance,
+    // with the player's collision radius and max step height. A route
+    // through the upper arcade must not hide an impassable lower court.
+    const segments = [
+      [127.035, 39, 127.035, 48.98],
+      [127.023, 48.98, 123.596, 48.98],
+      [123.596, 48.98, 123.596, 63.588],
+      [75.627, 62.717, 87.996, 62.717],
+      [87.996, 62.718, 87.996, 51.081],
+      [161.14, 87.418, 161.14, 115.628],
+      [161.758, 115.62, 161.758, 173.505],
+      [85.772, 110.097, 85.772, 172.944],
+      [-78.632, 171.723, 66.957, 171.723],
+      [86.281, 173.623, 235.314, 173.623],
+      [201.647, 57.226, 201.647, 72.481],
+      [246.271, 86.688, 231.799, 86.688],
+      [197.661, -65.111, 197.661, -102.791],
+      [197.66, -103.17, 232.963, -103.17],
+      ...[-4.5, 3.9].map((z) => [-316.2, z, -244.18, z]),
+      ...[-280.22, -276.35].map((x) => [x, -19.16, x, 19.16]),
+      ...underpasses.flatMap((p) => p.xs.map((x) => [x, p.start, x, p.end])),
+      [-92.39, -154.17, -91.613, -153.623],
+      [-91.613, -153.623, -91.613, -150.042],
+      [-91.613, -150.042, -90.331, -149.086],
+      [-90.331, -149.086, -88.334, -149.086],
+      [-88.334, -149.086, -88.334, -133.423],
+      [-85.546, -118.773, -85.546, -104.129],
+      [0, -66.846, 0, -109.2],
+      [0, -97.49, -18.907, -97.49],
+      [-19.22, -97.49, -19.22, -89.32],
+      [-7.176, -106.302, 8.01, -106.302],
+      [8.01, -106.302, 8.01, -96.751],
+      [3.88, -107.744, 3.88, -138.969],
+      [-86.959, -63.519, -79.257, -63.519],
+      [-79.711, -63.519, -79.711, -22.451],
+      [-95.885, 64.098, -65.88, 64.098],
+      [-83.877, 75.98, -83.877, 105.567],
+      [-83.877, 105.567, -102.61, 105.567],
+      ...[-1, 1].map((s) => [-88.478, -0.553 + 16.722 * s, -66.78, -0.553 + 16.722 * s]),
+      ...[-6.06, -1.682, 3.061, 6.343].map((z) => [-96.075, z, -62.102, z]),
+    ]
+    for (const [a, b, c, d] of segments) {
+      const count = Math.ceil(Math.hypot(c - a, d - b) / 0.055)
+      for (let dir of [-1, 1]) {
+        let prev
+        for (let i = 0; i <= count; i++) {
+          const t = dir > 0 ? i / count : 1 - i / count
+          const x = a + (c - a) * t,
+            z = b + (d - b) * t,
+            y = footing(x, z, prev)
+          if (
+            (prev !== undefined && Math.abs(y - prev) > 0.274) ||
+            solid(x, Math.max(prev ?? y, y), z, 0.264)
+          ) {
+            issues.push(['Deck crossing', dir, x.toFixed(3), z.toFixed(3), prev, y])
+            break
+          }
+          prev = y
+        }
+      }
+    }
+    const map = document.createElement('canvas')
+    map.width = 800
+    map.height = 560
+    const ctx = map.getContext('2d'),
+      palette = ['#181d24', '#1f343c', '#95ba86'],
+      image = ctx.createImageData(800, 560)
+    for (let i = 0; i < 800 * 560; i++) {
+      let x = -125 + (i % 800) * 0.5,
+        z = 20 + Math.floor(i / 800) * 0.5,
+        j = pos(x, z)
+      image.data.set(
+        sample(j) === -999 ? [198, 110, 81, 255] : visits[j] ? [40, 54, 58, 255] : [86, 102, 114, 255],
+        i * 4,
+      )
+    }
+    ctx.putImageData(image, 0, 0)
+    for (let x = -120; x < 255; x += 20)
+      for (let z = 20; z < 300; z += 20) {
+        ctx.fillStyle = 'white'
+        let u = 2 * (x + 125),
+          v = 2 * (z - 20)
+        ctx.fillRect(u, v, 2, 2)
+        if (x === -120 || x === 100 || z === 20 || z === 160 || z === 260)
+          ctx.fillText(x === -120 || x === 100 ? z : x, u + 2, v + 12)
+      }
+    for (let d of entrances) {
+      ctx.fillStyle = 'yellow'
+      ctx.fillRect(2 * (d.x + 125) - 3, 2 * (d.z - 20) - 3, 6, 6)
+    }
+    return { size: end, issues, points, lines, png: map.toDataURL() }
+  })
+  fs.mkdirSync('ref', { recursive: true })
+  fs.writeFileSync('ref/coverage.png', Buffer.from(result.png.split(',')[1], 'base64'))
+  delete result.png
+  fs.writeFileSync('ref/connections.json', JSON.stringify(result))
+  console.log('Connected area', result.size * 0.25, 'm² /', result.points.length, 'targets')
+  console.log(
+    'Issues',
+    JSON.stringify(result.issues),
+    'height discontinuities',
+    JSON.stringify(result.lines).slice(0, 640),
+  )
+  if (result.issues.length || result.lines.length || result.points.length < 41) process.exitCode = 1
+} finally {
+  await b.close()
+}

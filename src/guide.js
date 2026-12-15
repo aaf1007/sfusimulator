@@ -1,0 +1,281 @@
+import { social, onSocial, towardLevel, currentFlight, stairPoint, onTurn } from './flights.js'
+import * as T from 'three'
+import { scene, canvasMap, PI } from './kit.js'
+import { floorAt, footing, clamp, inPolygon } from './space.js'
+import { walkGrid, wingAt, wingFor } from './inside.js'
+import { route } from './navigation.js'
+
+const distance = ([x, z], [u, v]) => Math.hypot(x - u, z - v)
+function trail() {
+  const marks = new T.Group()
+  scene.add(marks)
+  const dots = new T.InstancedMesh(
+    new T.CircleGeometry(1, 16),
+    new T.MeshBasicMaterial({ color: 0xfff4ed, depthWrite: false, transparent: false }),
+    72,
+  )
+  dots.frustumCulled = false
+  const centers = new T.InstancedMesh(
+    dots.geometry,
+    new T.MeshBasicMaterial({ color: 0xc30025, depthWrite: false }),
+    72,
+  )
+  centers.frustumCulled = false
+  centers.renderOrder = 4
+  const map = canvasMap(160, 184, (ctx) => {
+    ctx.fillStyle = '#b81131'
+    ctx.strokeStyle = '#fff'
+    ctx.lineWidth = 8
+    ctx.beginPath()
+    ctx.arc(80, 72, 60, 0.83, PI - 0.83, true)
+    ctx.lineTo(80, 170)
+    ctx.closePath()
+    ctx.fill()
+    ctx.stroke()
+    ctx.beginPath()
+    ctx.arc(80, 72, 19, 0, 2 * PI)
+    ctx.fillStyle = 'white'
+    ctx.fill()
+  })
+  const flag = new T.Sprite(new T.SpriteMaterial({ map, transparent: true, depthWrite: false }))
+  flag.center.set(0.5, 0)
+  marks.add(dots, centers, flag)
+  marks.visible = false
+  const t = new T.Object3D()
+  function draw(points, indoor, remaining, level) {
+    if (points.length < 2) {
+      marks.visible = false
+      return
+    }
+    marks.visible = true
+    const spacing = indoor ? 0.51 : 1.25,
+      size = indoor ? 0.069 : 0.13
+    let count = 0,
+      current = 0,
+      next = spacing * 1.08
+    for (let i = 1; i < points.length && current < (indoor ? 15 : 47); i++) {
+      const [u, v] = points[i - 1],
+        [x, z] = points[i]
+      const d = distance(points[i - 1], points[i])
+      while (next <= current + d && count < 72) {
+        const q = (next - current) / d,
+          px = u + (x - u) * q,
+          pz = v + (z - v) * q
+        level = footing(px, pz, level)
+        const y = level + 0.069
+        t.position.set(px, y, pz)
+        t.rotation.set(-PI / 2, 0, 0)
+        t.scale.setScalar(size)
+        t.updateMatrix()
+        dots.setMatrixAt(count, t.matrix)
+        t.scale.multiplyScalar(0.64)
+        t.position.y += 0.009
+        t.updateMatrix()
+        centers.setMatrixAt(count, t.matrix)
+        next += spacing
+        count++
+      }
+      current += d
+    }
+    dots.count = centers.count = count
+    dots.instanceMatrix.needsUpdate = centers.instanceMatrix.needsUpdate = true
+    const [x, z] = points.at(-1),
+      factor = clamp(remaining * 0.037, indoor ? 0.36 : 0.56, 2.2)
+    flag.visible = remaining < 95
+    flag.position.set(x, floorAt(x, z) + (indoor ? 1.31 : 1.95), z)
+    flag.scale.set(factor, factor * 1.15, 1)
+  }
+  return {
+    draw,
+    hide: () => {
+      marks.visible = false
+    },
+  }
+}
+function advance(p, path) {
+  const pos = [p.x, p.z]
+  let min = Infinity,
+    first = 1
+  for (let k = 1; k < Math.min(p.plan ? 2 : 9, path.length); k++) {
+    const [u, v] = path[k - 1],
+      [a, b] = path[k],
+      x = a - u,
+      z = b - v,
+      len = x * x + z * z
+    const dot = clamp(((p.x - u) * x + (p.z - v) * z) / (len || 1))
+    const d = Math.hypot(p.x - u - x * dot, p.z - v - z * dot)
+    if (d < min) {
+      min = d
+      first = k
+    }
+  }
+  // Avoid trimming tight corners between angled tables and door jambs.
+  const range = p.plan ? 0.098 : 0.86
+  while (first < path.length - 1 && distance(pos, path[first]) < range) first++
+  if (first > 1) path.splice(0, first - 1)
+  return min
+}
+function connectedPath(g, p, target, stairs) {
+  const current = currentFlight(p)
+  const from = current ? stairPoint(current, p.level, p) : p
+  const line = current && current === stairs ? [[p.x, p.z]] : route(g, from, target)
+  if (current && current !== stairs && line.length) {
+    if (current.turn && onTurn(current, p)) {
+      const back = stairPoint(current, p.level, p, true)
+      line.unshift([back.x, back.z])
+    }
+    line.unshift([p.x, p.z])
+  }
+  if (stairs && line.length) {
+    const out = stairPoint(stairs, p.level, p, true)
+    if (current !== stairs) line.push([target.x, target.z])
+    if (!stairs.turn || current !== stairs || !onTurn(stairs, p)) line.push([out.x, out.z])
+    if (stairs.turn) {
+      const far = stairPoint(stairs, p.level === stairs.bottom ? stairs.top : stairs.bottom, p, true)
+      line.push([far.x, far.z])
+    }
+  }
+  if (
+    current === social &&
+    onSocial(p.x, p.z) &&
+    Math.abs(p.x - social.x) > social.width * 0.49 &&
+    line.length > 1
+  ) {
+    const x = social.x + Math.sign(p.x - social.x) * social.width * 0.243
+    line.splice(1, 0, [x, 82.442])
+    if (p.z > 83 && p.x > -93) line.splice(1, 0, [-92.11, 82.479])
+    else if (p.z < 82.197) line.splice(1, 0, [p.x, 82.442])
+  }
+  return line
+}
+export function guidance(game, atlas, outside) {
+  const { p } = game,
+    markers = trail()
+  let active,
+    activeLevel,
+    activeDoor,
+    selectedLeg,
+    path = [],
+    recheck = 0
+  // Use the connected hall outlines for unloaded floors. Rooms and labels
+  // outside the corridor polygon belong to the main landing by default.
+  function hall(level, point) {
+    const plan = atlas.indoors[level],
+      polys = plan.halls
+    if (polys.length < 2) return polys[0]
+    if (point.room) {
+      const [x, z, a] = point.room.door
+      point = { x: x + Math.sin(a) * 0.61, z: z + Math.cos(a) * 0.61 }
+    }
+    return (
+      polys.find((q) => inPolygon(point.x, point.z, q)) ||
+      polys.find((q) => inPolygon(...plan.spawn, q)) ||
+      polys[0]
+    )
+  }
+  function reset() {
+    markers.hide()
+    active = activeDoor = selectedLeg = null
+    p.path = null
+    path = []
+    recheck = 0
+  }
+  function run(pin) {
+    if (!pin) {
+      if (active) reset()
+      return null
+    }
+    if (active !== pin || activeLevel !== p.level) {
+      reset()
+      active = pin
+      activeLevel = p.level
+    }
+    function prompt(title, act) {
+      p.path = null
+      markers.hide()
+      return { title, act }
+    }
+    let heading = pin.title,
+      target = pin,
+      stairs
+    const position = [p.x, p.z]
+    if (!p.plan && pin.level) {
+      activeDoor ??= atlas.closestDoor(pin.level, p.x, p.z, pin)
+      target = activeDoor || pin
+      heading = pin.code + ' entrance'
+    } else if (p.plan) {
+      if (!pin.level) return prompt('Go outside', 'exit')
+      const split = p.level === 'AQ-04' || p.level === 'SWH-100' || p.level === 'TASC2-9000'
+      if (p.level !== pin.level || (split && hall(p.level, p) !== hall(p.level, pin))) {
+        const name = atlas.index.get('floor/' + pin.level).title
+        selectedLeg ??= towardLevel(p.level, pin.level, p, pin, hall) || false
+        if (!selectedLeg) {
+          if (pin.code !== p.plan.code) return prompt('Go outside', 'exit')
+          return prompt('Switch to ' + name, 'levels')
+        }
+        if (selectedLeg.peer) {
+          if (p.hint?.target === selectedLeg)
+            return prompt('Continue to ' + selectedLeg.peer.code, 'interact')
+          target = selectedLeg.point
+          heading = 'To ' + selectedLeg.peer.name
+        } else {
+          stairs = selectedLeg
+          target = stairPoint(stairs, p.level, p)
+          const goingUp = stairs.bottom === p.level
+          heading =
+            (goingUp ? 'Up' : 'Down') +
+            ' to ' +
+            atlas.indoors[goingUp ? stairs.top : stairs.bottom].level
+        }
+      } else {
+        const wing = wingFor(pin)
+        // Treads are outside the same-floor path grid. Compare the wing at
+        // the next landing while a person is finishing a descent.
+        const flight = currentFlight(p),
+          at = flight ? stairPoint(flight, p.level, p) : p
+        if (wing !== wingAt(at.x, at.z)) return prompt('Switch to ' + wing.title.toLowerCase(), 'levels')
+        if (pin.room) {
+          if (pin.room === p.room) return { arrived: true }
+          const [x, z, a] = pin.room.door
+          target = { x: x - 0.51 * Math.sin(a), z: z - 0.51 * Math.cos(a) }
+        } else if (pin.area) {
+          // A geometric centre can be in a bookshelf, a display case or a pool.
+          target = wing.areas.find((q) => q.area === pin.area) || pin
+        } else target = wing
+      }
+    }
+    const direct = Math.hypot(p.x - target.x, p.z - target.z)
+    const reach = !p.plan && p.mode !== 'fly' ? Math.abs(p.y - floorAt(target.x, target.z)) < 1.84 : true
+    if (reach && !pin.room && (pin.level ?? null) === p.level && direct < (p.plan ? 1.85 : 3.05))
+      return { arrived: true }
+    let next = [target.x, target.z],
+      metres = direct
+    if (p.mode === 'fly') {
+      markers.hide()
+      path = []
+      p.path = null
+    } else {
+      const g = p.plan ? walkGrid : outside
+      const error = path.length > 1 ? advance(p, path) : Infinity
+      if (g && performance.now() > recheck && error > (p.plan ? 0.76 : 2.53)) {
+        path = p.plan ? connectedPath(g, p, target, stairs) : route(g, p, target)
+        recheck = performance.now() + (path.length > 1 ? 560 : 2500)
+      }
+      if (stairs && !path.length) return prompt('Switch to ' + pin.level.split('-')[1], 'levels')
+      if (path.length > 1) {
+        const pts = [position, ...path.slice(1)]
+        metres = 0
+        for (let i = 1; i < pts.length; i++) metres += distance(pts[i - 1], pts[i])
+        next = pts[1]
+        p.path = pts
+        markers.draw(pts, !!p.plan, metres, p.y)
+      } else {
+        p.path = null
+        markers.hide()
+      }
+    }
+    const angle = p.yaw - Math.atan2(p.x - next[0], p.z - next[1])
+    return { title: heading + ' · ' + Math.max(1, Math.ceil(metres)) + ' m', angle, target }
+  }
+  return { run, reset, hide: markers.hide }
+}

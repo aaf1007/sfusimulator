@@ -1,0 +1,15 @@
+node_modules
+.venv
+dist
+ref
+__pycache__
+.DS_Store
+*.log
+test-results/
+
+SFU-Simulator.html
+SFU-Simulator-Source.zip
+SFU-Simulator-Friends.zip
+
+SFU-Simulator-Tour.mp4
+SFU-Rooms.html
