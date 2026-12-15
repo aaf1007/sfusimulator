@@ -83,7 +83,12 @@ try {
   assert.equal(cast.field, 'Terry Fox Field')
   assert.deepEqual(cast.aliases, ['memorial', 'memorial', 'memorial'])
   const projected = async () => {
-    await page.waitForFunction(() => window.qa.frames > 0)
+    // Travel can finish before the renderer updates the camera's world matrix.
+    const previousFrame = await page.evaluate(() => window.qa.frames)
+    await page.waitForFunction(
+      (frame) => window.qa.frames > frame && window.qa.camera.aspect === innerWidth / innerHeight,
+      previousFrame,
+    )
     return page.evaluate(() => {
       const { scene, camera } = window.qa
       const cast = scene.getObjectByName('Terry Fox Statue')
@@ -106,7 +111,6 @@ try {
     [320, 650],
   ]) {
     await page.setViewportSize({ width, height })
-    await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))))
     const frame = await projected()
     assert.ok(frame.every((x) => Math.abs(x) < 1) && frame[1] < -0.036, JSON.stringify({ width, frame }))
   }
