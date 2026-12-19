@@ -1,0 +1,125 @@
+#hud .instructions {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 9px 10px 9px 14px;
+  border-radius: 22px;
+  background: #111e2ae3;
+  width: max-content;
+  max-width: calc(100vw - 32px);
+  animation: soft-in 0.22s ease both;
+}
+.instructions .lesson {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+}
+.lesson > i {
+  flex: none;
+  width: 39px;
+  height: 39px;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle closest-side, #21323f 86%, transparent 90%),
+    conic-gradient(#ff5365 var(--progress), #ffffff26 0);
+}
+.lesson svg {
+  width: 19px;
+  height: 19px;
+}
+.lesson b {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 14px;
+  font-weight: 760;
+}
+.lesson small {
+  color: #c5d2db;
+  font:
+    11px Plex,
+    monospace;
+  letter-spacing: -0.04em;
+  white-space: nowrap;
+}
+.lesson span {
+  display: block;
+  margin-top: 2px;
+  color: #e0e6ec;
+  font-size: 12px;
+  font-weight: 540;
+  line-height: 20px;
+}
+.lesson kbd {
+  height: 20px;
+  font-size: 11px;
+  min-width: 20px;
+}
+.instructions button {
+  border-radius: 14px;
+  background: #ffffff16;
+  padding: 0 13px;
+  min-height: 44px;
+  font-size: 13px;
+}
+.instructions button:is(:hover, :focus-visible) {
+  background: #ffffff32;
+}
+#hud .instructions[data-step='done'] {
+  padding-right: 18px;
+}
+.instructions[data-step='done'] .lesson > i {
+  background: #24745b;
+}
+#hud:has(.instructions[data-step='map']:not([hidden])) .compass,
+#hud:has(.instructions[data-step='move'][data-input='touch']:not([hidden])) #stick {
+  outline: 3px solid #ff5365;
+  outline-offset: 4px;
+}
+@media (pointer: coarse), (max-width: 720px) {
+  #hud .instructions {
+    bottom: calc(var(--bottom) + 133px);
+  }
+}
+@media (max-height: 750px) and (orientation: portrait) {
+  #hud .instructions {
+    top: calc(var(--top) + 103px);
+    bottom: auto;
+  }
+  .playing:has(.walk-party) #hud .instructions {
+    top: calc(var(--top) + 171px);
+  }
+  #ui:has(#message.visible) .instructions {
+    visibility: hidden;
+  }
+}
+@media (max-height: 560px) and (orientation: landscape) {
+  #hud .instructions {
+    bottom: calc(var(--bottom) + 7px);
+    left: calc(50% + 20px);
+    max-width: calc(100vw - 224px);
+  }
+}
+@media (max-width: 355px), (max-height: 560px) and (orientation: landscape) and (max-width: 550px) {
+  .instructions .lesson > i {
+    display: none;
+  }
+  #hud .instructions {
+    gap: 8px;
+  }
+}
+.help .start-tutorial {
+  background: #e8ecea;
+  color: #263e44;
+  width: 100%;
+  padding: 12px 16px;
+  margin-bottom: 16px;
+  font-size: 14px;
+}
+.help .start-tutorial svg:last-child {
+  margin-left: auto;
+  width: 17px;
+}
+.help .start-tutorial:hover {
+  background: #dfe5e0;
+}

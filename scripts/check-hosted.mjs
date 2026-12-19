@@ -187,7 +187,25 @@ try {
   assert.equal(await b.el('.undo-stroke').isDisabled(), true)
   console.log('Moderated nearby chat, cross-floor Meet, shared board and solo restoration passed')
   await a.hit('.cloud-party')
-  await a.btn('Friends')
+  const releaseProfile = Promise.withResolvers()
+  await a.page.route(
+    '**/api/profile',
+    async (route) => {
+      await releaseProfile.promise
+      await route.continue()
+    },
+    { times: 1 },
+  )
+  try {
+    const requested = a.page.waitForRequest('**/api/profile')
+    await a.btn('Friends')
+    await requested
+    const invite = a.page.getByRole('button', { name: 'Invite', exact: true })
+    await invite.waitFor()
+    assert.ok(await invite.isDisabled(), 'A cached invitation must wait for the active refresh')
+  } finally {
+    releaseProfile.resolve()
+  }
   await a.btn('Invite')
   await a.see('.campus-note', 'Invitation sent')
   await b.hit('.dismiss')

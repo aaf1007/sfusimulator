@@ -62,7 +62,10 @@ body{margin:0;background:#18242d;font-family:system-ui,sans-serif;color:#fff}
     <div id="stick"><i></i></div>
     <button class="interact" data-act="interact" hidden><kbd>E</kbd><span></span><i data-i="next"></i></button>
     <div class="movement"><button data-vertical="1" aria-label="Jump or ascend"><i data-i="up"></i></button><button data-vertical="-1" hidden aria-label="Descend"><i data-i="down"></i></button></div>
-    <div class="instructions" hidden><span><kbd>WASD</kbd> Move</span><span><i data-i="mouse"></i> Drag to look</span><span><kbd>M</kbd> Map</span><span><kbd>Esc</kbd> Menu</span></div>
+    <div class="instructions" hidden>
+      <div class="lesson" role="status" aria-atomic="true"></div>
+      <button type="button" data-act="skipTutorial" aria-label="Skip tutorial">Skip</button>
+    </div>
     <button id="pointer" hidden><b></b><span></span></button>
   </div>
   <nav class="tools" aria-label="Game controls">

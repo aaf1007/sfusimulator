@@ -22,7 +22,12 @@ async function handle(request, env) {
   } else if (request.headers.get('Origin') !== url.origin)
     return json({ error: 'Use the campus website.', status: 403 })
   const key = request.headers.get('CF-Connecting-IP') || 'local'
-  const limiter = ['join', 'begin', 'finish'].includes(path) ? env.JOIN_LIMIT : env.API_LIMIT
+  const limiter =
+    path === 'feedback'
+      ? env.FEEDBACK_LIMIT
+      : ['join', 'begin', 'finish'].includes(path)
+        ? env.JOIN_LIMIT
+        : env.API_LIMIT
   if (!(await limiter.limit({ key })).success)
     return json({ error: 'Please wait a moment before retrying.', status: 429 })
   const lobby = env.LOBBY.getByName('directory')
@@ -51,7 +56,12 @@ async function handle(request, env) {
   const body = await request.json().catch(() => null)
   if (!body || typeof body !== 'object' || Array.isArray(body))
     return json({ error: 'Invalid JSON.', status: 400 })
-  return json(await (review ? lobby.review(body) : lobby.api(path, body, secret, url.origin)), secure)
+  return json(
+    await (review
+      ? lobby.review(body)
+      : lobby.api(path, body, path === 'feedback' ? undefined : secret, url.origin)),
+    secure,
+  )
 }
 
 export default {

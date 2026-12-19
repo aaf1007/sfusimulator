@@ -21,6 +21,14 @@ async function unusedPort() {
 
 const port = await unusedPort()
 const secure = process.argv.includes('--https')
+const capacityTest = process.argv.includes('--capacity')
+const loadTest = process.argv.includes('--load')
+// These settings apply only to this isolated, loopback-only fixture.
+const admission = capacityTest
+  ? ['--var', 'MAX_ONLINE_PLAYERS:4', '--var', 'MAX_ACTIVE_ROOMS:2']
+  : loadTest
+    ? ['--var', 'MAX_ONLINE_PLAYERS:1000', '--var', 'MAX_ACTIVE_ROOMS:125']
+    : []
 const protocol = secure ? 'https' : 'http'
 const origin = protocol + '://127.0.0.1:' + port
 const key = crypto.randomUUID()
@@ -30,6 +38,7 @@ const env = { ...process.env, CAMPUS_SITE: origin, MODERATOR_KEY: key, WRANGLER_
 // build and its imports, independent of edits in the working directory.
 for (const source of [
   'server',
+  'src/feedback-schema.mjs',
   'src/party-protocol.mjs',
   'src/pose-stream.mjs',
   'src/walking-grid.mjs',
@@ -60,6 +69,7 @@ const worker = spawn(
     '--show-interactive-dev-session=false',
     '--var',
     'MODERATOR_KEY:' + key,
+    ...admission,
   ],
   { cwd: path, env, stdio: ['ignore', 'inherit', 'inherit'] },
 )
@@ -106,7 +116,9 @@ try {
   await ready()
   if (secure) await check('check-hosted')
   else if (process.argv.includes('--invite')) await check('check-friends', '--online')
-  else if (process.argv.includes('--load')) await check('load-campus')
+  else if (process.argv.includes('--feedback')) await check('check-feedback')
+  else if (capacityTest) await check('check-capacity')
+  else if (loadTest) await check('load-campus')
   else if (process.argv.includes('--webkit')) await check('check-webkit')
   else if (process.argv.includes('--streaming')) await check('check-streaming')
   else if (process.argv.includes('--performance')) await check('check-performance')
@@ -118,6 +130,7 @@ try {
       'check-streaming',
       'check-board-review',
       'check-public',
+      'check-feedback',
     ])
       await check(script)
     await check('check-friends', '--online')

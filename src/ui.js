@@ -1,6 +1,8 @@
 import { visitWhenReady } from './visit.js'
+import { tutorial } from './tutorial.js'
 import { challenges } from './challenges.js'
-import { countEvent } from './online-api.js'
+import { mountFeedback } from './feedback.js'
+import { countEvent, hosted } from './online-api.js'
 import { boardIn } from './boards.js'
 import { boardEditor } from './writing.js'
 import { weatherChoices } from './weather.js'
@@ -44,7 +46,7 @@ export function interfaceUI({
     scrim = $('.scrim'),
     hud = $('#hud'),
     hint = $('.interact')
-  const prompts = $('.instructions')
+  const lesson = tutorial({ p, prefs })
   const message = $('#message'),
     pointer = $('#pointer')
   let kind = null,
@@ -52,7 +54,6 @@ export function interfaceUI({
     photo = false,
     hidden = false,
     notice,
-    introduced = false,
     ticket = 0,
     pin = null,
     transition = false,
@@ -88,7 +89,7 @@ export function interfaceUI({
       pin = item
       guide.reset()
       pointer.hidden = true
-      prompts.hidden = true
+      lesson.hide()
     },
   })
   fillIcons()
@@ -112,13 +113,6 @@ export function interfaceUI({
     hud.hidden = !p.ready
     $('#photo').hidden = !photo
     if (photo || hidden || !p.ready) guide.hide()
-    if (p.ready && !introduced) {
-      introduced = true
-      if (settings.hints) {
-        prompts.hidden = false
-        setTimeout(() => (prompts.hidden = true), 6900)
-      }
-    }
     if (p.ready) chart.radar(p, pin, true)
     update()
   }
@@ -138,7 +132,7 @@ export function interfaceUI({
   function open(name) {
     clearTimeout(notice)
     message.classList.remove('visible')
-    prompts.hidden = true
+    lesson.hide()
     if (!kind) lastFocus = document.activeElement
     if (document.pointerLockElement) document.exitPointerLock()
     release()
@@ -158,6 +152,9 @@ export function interfaceUI({
         board: !!boardIn(p.room)?.surface,
         online: party?.online && (party.connected || party.connecting),
       })
+    } else if (name === 'feedback' && hosted) {
+      panel.className = 'feedback-panel'
+      visible = mountFeedback(panel, close)
     } else if (name === 'friends' && party) {
       visible = party.panel(panel, {
         close,
@@ -186,6 +183,7 @@ export function interfaceUI({
           ),
       })
     } else if (['map', 'room'].includes(name)) {
+      lesson.map()
       visible = directory(panel, {
         game,
         atlas,
@@ -198,7 +196,16 @@ export function interfaceUI({
       })
     } else if (name === 'closet') {
       visible = wardrobe(panel, { game, prefs, toast, close })
-    } else menu(panel, name, { game, atlas, prefs, audio, apply: resize, renderDay })
+    } else
+      menu(panel, name, {
+        game,
+        atlas,
+        prefs,
+        audio,
+        apply: resize,
+        renderDay,
+        resetTutorial: lesson.reset,
+      })
     if (!panel.contains(document.activeElement))
       panel
         .querySelector('button:not([hidden]),input')
@@ -231,7 +238,7 @@ export function interfaceUI({
   }
   async function travel(fn, label) {
     if (transition) return
-    prompts.hidden = true
+    lesson.hide()
     const curtain = $('#curtain')
     curtain.classList.add('in')
     transition = true
@@ -307,7 +314,6 @@ export function interfaceUI({
       b.title = settings.sound ? 'Mute sound (B)' : 'Turn on sound (B)'
       b.setAttribute('aria-label', b.title)
     }
-    if (!settings.hints) prompts.hidden = true
   }
   function cycle(v) {
     settings.day = (settings.day + v + 5) % 5
@@ -436,7 +442,22 @@ export function interfaceUI({
       play()
       return
     }
-    if (name === 'friends' && party) {
+    if (name === 'tutorial') {
+      lesson.enable(true)
+      photo = false
+      if (!p.ready) play()
+      else {
+        close()
+        state()
+      }
+      return
+    }
+    if (name === 'skipTutorial') {
+      lesson.dismiss()
+      canvas.focus({ preventScroll: true })
+      return
+    }
+    if ((name === 'friends' && party) || (name === 'feedback' && hosted)) {
       open(name)
       return
     }
@@ -555,7 +576,7 @@ export function interfaceUI({
   })
   document.addEventListener('keydown', (e) => {
     if (transition || !kind || e.key !== 'Tab') return
-    const buttons = [...panel.querySelectorAll('button,input,select,a')].filter(
+    const buttons = [...panel.querySelectorAll('button,input,select,textarea,a')].filter(
       (b) => !b.disabled && b.offsetWidth > 0,
     )
     if (!buttons.length) return
@@ -592,15 +613,16 @@ export function interfaceUI({
       hud.dataset.mode = p.mode
       hud.classList.toggle('indoors', !!p.plan)
       $('[data-vertical="-1"]').hidden = !fly
-      if (cue) prompts.hidden = true
       hint.hidden = !cue
       if (cue) hint.querySelector('span').textContent = cue.text
     }
+    lesson.update(cue || hidden || transition || pin)
     const q = waypoint()
     chart.radar(p, q)
   }
   return {
     active,
+    tutorial: lesson,
     games: hub,
     tick: hub.tick,
     act,

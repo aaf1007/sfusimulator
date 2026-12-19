@@ -18,7 +18,7 @@ def package(suffix, files):
 
 
 source = [root / s for s in [
-    '.gitignore', 'package.json', 'package-lock.json', 'index.html',
+    '.gitignore', 'package.json', 'package-lock.json', 'index.html', 'feedback.html',
     'vite.config.js', 'wrangler.jsonc', 'README.md', 'DATA.md', 'FRIENDS.md', 'Room-footprints.csv'
 ]]
 for directory in ['src', 'server', 'tests', 'public', 'scripts', 'docs']:

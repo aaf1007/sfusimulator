@@ -2,6 +2,7 @@ import { names } from '../src/party-protocol.mjs'
 
 export const capacity = names.length
 export const privateLifetime = 24 * 3600_000
+export const seatLifetime = 90000
 export const sessionLifetime = 7 * 24 * 3600_000
 export const token = () => crypto.randomUUID().replaceAll('-', '')
 export const validToken = (value) => typeof value === 'string' && /^[a-f0-9]{32}$/.test(value)

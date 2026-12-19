@@ -25,6 +25,7 @@ export default defineConfig(async ({ mode }) => {
       // Keep the renderer cacheable across game updates on the hosted site.
       rolldownOptions: hosted
         ? {
+            input: ['index.html', 'feedback.html'],
             output: {
               codeSplitting: { groups: [{ name: 'three', test: /node_modules[\\/]three[\\/]/ }] },
             },

@@ -15,6 +15,8 @@
     "deploy": "npm run build && wrangler deploy",
     "test:server": "node --test tests/*.test.mjs",
     "test:load": "npm run build && node scripts/test-online.mjs --load",
+    "test:capacity": "npm run build && node scripts/test-online.mjs --capacity",
+    "test:feedback": "npm run build && node scripts/test-online.mjs --feedback",
     "test:streaming": "npm run build && node scripts/test-online.mjs --streaming",
     "test:performance": "npm run build && node scripts/test-online.mjs --performance",
     "test:https": "npm run build && node scripts/test-online.mjs --https",

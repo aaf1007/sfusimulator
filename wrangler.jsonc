@@ -6,6 +6,11 @@
   "compatibility_flags": ["nodejs_compat"],
   "workers_dev": true,
   "preview_urls": false,
+  // Zero on either limit pauses new seats while existing rooms keep running.
+  "vars": {
+    "MAX_ONLINE_PLAYERS": "128",
+    "MAX_ACTIVE_ROOMS": "32"
+  },
   "assets": {
     "directory": "./dist-online",
     "run_worker_first": ["/api/*"]
@@ -19,6 +24,7 @@
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Lobby", "Campus"] }],
   "ratelimits": [
     { "name": "JOIN_LIMIT", "namespace_id": "3101", "simple": { "limit": 120, "period": 10 } },
+    { "name": "FEEDBACK_LIMIT", "namespace_id": "3103", "simple": { "limit": 30, "period": 60 } },
     { "name": "API_LIMIT", "namespace_id": "3102", "simple": { "limit": 240, "period": 10 } }
   ]
 }

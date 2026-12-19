@@ -15,6 +15,7 @@ export function onlineCampus(view) {
   const state = {
     invite: roomCode(location.hash),
     request: null,
+    refused: null,
     me: null,
     count: 0,
     roster: [],
@@ -108,6 +109,7 @@ export function onlineCampus(view) {
   function leave(message) {
     disconnect()
     state.request = null
+    state.refused = null
     state.status = 'Online'
     state.error = message || ''
     state.tab = 'campus'
@@ -250,6 +252,7 @@ export function onlineCampus(view) {
     disconnect()
     const version = generation
     state.request = request
+    state.refused = null
     state.status = attempt ? 'Reconnecting' : 'Joining'
     state.tab = 'campus'
     state.error = state.notice = ''
@@ -281,6 +284,23 @@ export function onlineCampus(view) {
       }
     } catch (error) {
       if (version !== generation) return
+      // A full campus needs an explicit retry. Automatic reconnects would
+      // add traffic during the rush and could lose a pasted invitation.
+      if (error instanceof CampusError && ['online_capacity', 'room_full'].includes(error.code)) {
+        countEvent('fallback')
+        leave()
+        state.refused = { request, message: error.message }
+        if (refresh) update()
+        else if (
+          !attempt &&
+          p.ready &&
+          !actions.busy() &&
+          !document.body.classList.contains('menu-visible')
+        )
+          actions.open('friends')
+        else notify(error.message + ' Open Online to retry.', 6200)
+        return
+      }
       if (error instanceof CampusError && error.status < 500) {
         countEvent('fallback')
         leave(error.message)

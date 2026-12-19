@@ -49,9 +49,18 @@ export function onlinePanel(node, service, { close, travel, play, open }) {
     note.hidden = !text
     note.textContent = text || ''
   }
+  // A cached friend list can appear before the refresh has finished. Never
+  // present an enabled action that the in-flight request would ignore.
+  function setLoading(busy) {
+    loading = busy
+    body.setAttribute('aria-busy', String(busy))
+    for (const tab of tabs.querySelectorAll('button')) tab.disabled = busy
+    if (state.tab === 'friends')
+      for (const control of body.querySelectorAll('button, input')) control.disabled = busy
+  }
   async function run(fn) {
     if (loading) return
-    loading = true
+    setLoading(true)
     message('')
     try {
       await fn()
@@ -65,7 +74,7 @@ export function onlinePanel(node, service, { close, travel, play, open }) {
               : 'Connection interrupted. Try again or play solo.',
         )
     } finally {
-      loading = false
+      if (current) setLoading(false)
     }
   }
   const loadServers = () =>
@@ -125,7 +134,7 @@ export function onlinePanel(node, service, { close, travel, play, open }) {
       return
     }
     if (!serverList.rooms.length)
-      hint(body, 'Be the first to explore. A campus opens as soon as you join.')
+      hint(body, 'No public campuses are open. Join to start one if space is available.')
     button(body, 'Join next available', () => join({ mode: 'public' }), 'accent campus-wide', 'friends')
     for (const server of serverList.rooms) {
       const line = row(body)
@@ -146,6 +155,25 @@ export function onlinePanel(node, service, { close, travel, play, open }) {
       button(body, 'Stay solo', () => leave(), 'campus-wide')
       return
     }
+    if (state.refused) {
+      const { request, message } = state.refused
+      const party = request.mode !== 'public'
+      add(body, 'h3', '', party ? 'Private party unavailable' : 'Public campus unavailable')
+      const explanation = hint(body, message)
+      explanation.setAttribute('role', 'status')
+      button(body, 'Continue solo', close, 'campus-wide accent')
+      button(body, 'Try again', () => join(request), 'campus-wide', 'rotate')
+      button(
+        body,
+        'Other options',
+        () => {
+          state.refused = null
+          render()
+        },
+        'campus-link',
+      )
+      return
+    }
     if (state.invite) {
       add(body, 'h3', '', 'You’re invited to a private party')
       button(
@@ -163,7 +191,7 @@ export function onlinePanel(node, service, { close, travel, play, open }) {
       state.invite ? 'campus-wide' : 'campus-wide accent',
       'friends',
     )
-    hint(body, 'Join up to seven other players. When a campus fills up, another opens automatically.')
+    hint(body, 'Join up to seven other players. If online play fills up, you can keep exploring solo.')
     add(body, 'h3', '', 'Play with friends')
     button(body, 'Create private party', () => join({ mode: 'create' }), 'campus-wide', 'plus')
     const box = row(body)
@@ -486,6 +514,7 @@ export function onlinePanel(node, service, { close, travel, play, open }) {
     else if (state.tab === 'chat') chat()
     else if (state.me) active()
     else start()
+    if (loading) setLoading(true)
     body.scrollTop = pos
     showNotice()
   }

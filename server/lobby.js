@@ -1,7 +1,8 @@
 import { DurableObject } from 'cloudflare:workers'
 import { Directory } from './directory.js'
+import { Feedback } from './feedback.js'
 import { People } from './people.js'
-import { failure, validToken } from './rules.js'
+import { failure, validToken, token, seatLifetime } from './rules.js'
 
 const day = 86400000
 const events = new Set([
@@ -24,7 +25,11 @@ export class Lobby extends DurableObject {
   constructor(ctx, env) {
     super(ctx, env)
     this.query = (sql, ...args) => ctx.storage.sql.exec(sql, ...args).toArray()
-    this.rooms = new Directory(this.query)
+    this.rooms = new Directory(this.query, {
+      maxPlayers: env.MAX_ONLINE_PLAYERS,
+      maxRooms: env.MAX_ACTIVE_ROOMS,
+    })
+    this.feedback = new Feedback(this.query)
     this.people = new People(this.query)
     this.query(
       'CREATE TABLE IF NOT EXISTS reports (id INTEGER PRIMARY KEY AUTOINCREMENT, created INTEGER, reporter TEXT, subject TEXT, reason TEXT, evidence TEXT)',
@@ -42,11 +47,12 @@ export class Lobby extends DurableObject {
     const now = Date.now()
     this.rooms.cleanup(now)
     this.people.cleanup(now)
+    this.feedback.cleanup(now)
     this.query('DELETE FROM reports WHERE created<?', now - 14 * day)
     this.query('DELETE FROM metrics WHERE day<?', Math.floor(now / day) - 29)
     if (
       this.query(
-        'SELECT 1 FROM sessions UNION ALL SELECT 1 FROM reports UNION ALL SELECT 1 FROM metrics LIMIT 1',
+        'SELECT 1 FROM sessions UNION ALL SELECT 1 FROM reports UNION ALL SELECT 1 FROM metrics UNION ALL SELECT 1 FROM feedback LIMIT 1',
       ).length
     ) {
       this.nextSweep = now + 3600000
@@ -59,6 +65,7 @@ export class Lobby extends DurableObject {
       this.nextSweep = now + 3600000
       this.ctx.waitUntil(this.ctx.storage.setAlarm(this.nextSweep))
     }
+    if (path === 'feedback') return this.feedback.submit(body, now)
     if (path === 'events') {
       if (!Array.isArray(body.events) || body.events.length > events.size)
         return failure('Invalid events.')
@@ -77,8 +84,15 @@ export class Lobby extends DurableObject {
       return failure('Unknown route.', 404)
     let user = this.people.lookup(secret, now)
     let cookie
+    // Refused visitors should leave no profile or session rows behind.
+    if (!user && path === 'join') {
+      const id = token()
+      const grant = this.rooms.reserve({ id }, body, now)
+      if (grant.error) return grant
+      return { cookie: this.people.guest(now, id).cookie, ...grant }
+    }
     if (!user) {
-      if (!['profile', 'begin', 'join'].includes(path)) return failure('Session expired.', 401)
+      if (!['profile', 'begin'].includes(path)) return failure('Session expired.', 401)
       const guest = this.people.guest(now)
       user = guest.user
       secret = cookie = guest.cookie
@@ -125,7 +139,8 @@ export class Lobby extends DurableObject {
     return {
       id: user.id,
       name: user.name,
-      expires: user.expires,
+      expires: Math.min(user.expires, now + seatLifetime),
+      sessionExpires: user.expires,
       blocked,
       room,
       lease,
@@ -134,7 +149,8 @@ export class Lobby extends DurableObject {
     }
   }
   keep(room, leases) {
-    this.rooms.keep(room, leases, Date.now())
+    const now = Date.now()
+    return { leases: this.rooms.keep(room, leases, now), expires: now + seatLifetime }
   }
   release(room, id, lease) {
     this.rooms.release(room, id, lease)
@@ -161,6 +177,9 @@ export class Lobby extends DurableObject {
     return this.forEachRoom(id, (room) => room.kick(id))
   }
   async review(body) {
+    if (body.action === 'feedback') return this.feedback.list(body.before)
+    if (body.action === 'remove-feedback') return this.feedback.remove(body.id)
+    if (body.action === 'capacity') return { rows: [this.rooms.capacityReport(Date.now())] }
     if (body.action === 'metrics')
       return { rows: this.query('SELECT * FROM metrics ORDER BY day DESC,event') }
     if (body.action === 'reports')

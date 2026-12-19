@@ -1,4 +1,5 @@
 import { hosted } from './online-api.js'
+import { canTeach } from './tutorial.js'
 import { weatherChoices } from './weather.js'
 import { icon } from './icons.js'
 import { times } from './sky.js'
@@ -57,6 +58,7 @@ export function menu(panel, name, props) {
   let content = ''
   if (name === 'help') {
     content = `
+      ${canTeach(props.game.p) ? '<button class="start-tutorial" data-act="tutorial">' + icon('walk') + 'Play tutorial' + icon('next') + '</button>' : ''}
       <p class="hint-p">Click and drag to look around. Use the scroll wheel to adjust camera distance in third person. Press E at a marked door to enter or continue into the next building. Teal arrows on the map open the adjoining floor plan. Use Q for floors and separate wings, or find a stair or elevator sign.</p>
       <div class="binding-table">${keys.map(([label, key]) => `<div><span>${label}</span><kbd>${key}</kbd></div>`).join('')}</div>
       <h3>On a touch screen</h3>
@@ -70,7 +72,7 @@ export function menu(panel, name, props) {
       ${tick('adaptive', 'Adjust resolution for smoother play')}
       ${range('fov', 'Field of view', 48, 90, 1, '°')}
       ${range('sensitivity', 'Look sensitivity', 0.3, 2.4, 0.1, '×')}
-      ${tick('invert', 'Invert vertical look')}${tick('motion', 'Camera motion')}${tick('people', 'Campus pedestrians')}${tick('hints', 'Show tips at start')}
+      ${tick('invert', 'Invert vertical look')}${tick('motion', 'Camera motion')}${tick('people', 'Campus pedestrians')}${tick('tutorial', 'Show beginner tutorial')}
       <h3>Audio</h3>${tick('sound', 'Sound effects')}${tick('music', 'Ambient music')}${range('volume', 'Volume', 0, 1, 0.05)}
       <div class="linkrow">${button('help', 'Controls', 'keys')}${button('about', 'Credits', 'info')} ${document.fullscreenEnabled ? button('full', document.fullscreenElement ? 'Exit full screen' : 'Full screen', document.fullscreenElement ? 'collapse' : 'expand') : ''}</div>`
   } else if (name === 'about') {
@@ -86,7 +88,7 @@ export function menu(panel, name, props) {
       <p>Surrounding terrain from ${link('https://github.com/tilezen/joerd/blob/master/docs/attribution.md', 'Mapzen Terrain Tiles')}.</p>
       <p>Regional land cover © ${link('https://doi.org/10.5281/zenodo.7254221', 'ESA WorldCover project 2021')} / Contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium. The regional layer uses resampled classes under ${link('https://creativecommons.org/licenses/by/4.0/', 'CC BY 4.0')}.</p>
       <p>Graphics built with Three.js and Earcut. Icons by Lucide. Typefaces are Archivo, Manrope, and IBM Plex Mono. <a id="licenses" download="SFU-Simulator-licenses.txt">Software licences ${icon('open')}</a></p>
-      <h3>Privacy</h3><p>The game keeps your preferences and visits on this device. No sign-in or location access is required. ${hosted ? 'Online play shares game location, outfit and gestures. Passkey profiles allow friends, nearby chat and opt-in shared drawings. Session cookies last seven days. Reports expire after 14 days. Anonymous activity counts and error categories are kept for 30 days. Enable Do Not Track or Global Privacy Control to opt out of activity counts.' : 'In a local group walk, players share their virtual position, outfit and gestures through the local host. Drawings stay in this tab.'}</p>`
+      <h3>Privacy</h3><p>The game keeps your preferences and visits on this device. No sign-in or location access is required. ${hosted ? 'Online play shares game location, outfit and gestures. Passkey profiles allow friends, nearby chat and opt-in shared drawings. Session cookies last seven days. Reports and optional feedback expire after 14 days. Feedback is sent without your session cookie. Anonymous activity counts and error categories are kept for 30 days. Enable Do Not Track or Global Privacy Control to opt out of activity counts.' : 'In a local group walk, players share their virtual position, outfit and gestures through the local host. Drawings stay in this tab.'}</p>`
   }
   panel.innerHTML = `<header><h2 id="panel-title">${heading[name]}</h2><button data-act="close" class="dismiss" aria-label="Close">${icon('x')}</button></header><section class="scrollbody scroller">${content}</section>`
   const a = panel.querySelector('#map-data')
@@ -112,6 +114,7 @@ export function menu(panel, name, props) {
       if (key === 'music' || key === 'sound') audio.mode(options.sound)
       if (key === 'volume') audio.volume()
       if (key === 'quality' || key === 'adaptive') apply()
+      if (key === 'tutorial') props.resetTutorial()
       prefs.save()
       renderDay()
     }
@@ -160,6 +163,7 @@ export function pauseMenu(panel, game, { seats, board, online }) {
     <div>
     ${row('settings', 'Settings', 'settings')}
     ${row('help', 'Controls', 'keys', '?')}
+    ${hosted ? row('feedback', 'Give feedback', 'notes') : ''}
     </div>
     <div>
     ${p.challenge ? '' : row('reset', 'Return to pond', 'undo', 'R')}

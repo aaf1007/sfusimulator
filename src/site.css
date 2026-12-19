@@ -51,6 +51,12 @@ body {
     -apple-system,
     sans-serif;
 }
+#loading a {
+  color: white;
+  padding: 12px;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
 body {
   font-size: 15px;
   letter-spacing: -0.022em;
@@ -481,40 +487,6 @@ body:not(.playing) .open-menu,
   box-shadow: var(--shadow);
   border-radius: 30px;
 }
-.instructions {
-  display: flex;
-  align-items: center;
-  gap: 20px;
-  padding: 11px 20px;
-  font-weight: 550;
-  font-size: 12px;
-  white-space: nowrap;
-  animation: tips 6.8s ease both;
-}
-@keyframes tips {
-  0%,
-  100% {
-    opacity: 0;
-  }
-  8%,
-  88% {
-    opacity: 1;
-  }
-}
-.instructions span {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-.instructions svg {
-  width: 16px;
-  height: 16px;
-}
-.instructions kbd {
-  font-size: 11px;
-  height: 20px;
-  min-width: 20px;
-}
 .interact {
   max-width: 86vw;
   padding: 11px 16px;
@@ -644,7 +616,6 @@ body:not(.playing) .open-menu,
   .tools {
     right: max(14px, env(safe-area-inset-right));
   }
-  .instructions,
   .interact kbd {
     display: none !important;
   }
@@ -842,9 +813,6 @@ body:not(.playing) .open-menu,
   *:after {
     animation-duration: 0.01ms !important;
     transition-duration: 0.01ms !important;
-  }
-  .instructions {
-    animation: none !important;
   }
 }
 

@@ -61,6 +61,10 @@ export function controls(canvas, game, settings, actions) {
     }
   }
   window.addEventListener('blur', release)
+  window.addEventListener('pointerdown', (e) => {
+    const coarse = e.pointerType === 'touch' || matchMedia('(pointer: coarse)').matches
+    actions.tutorial.input(coarse ? 'touch' : 'keys')
+  })
   window.addEventListener('keydown', (e) => {
     if (e.target.closest?.('.building-wait')) return
     if (e.ctrlKey || e.metaKey || e.altKey) return
@@ -79,6 +83,7 @@ export function controls(canvas, game, settings, actions) {
     )
       return
     if (e.repeat) return
+    actions.tutorial.input('keys')
     if (actions.tourKey(e.code)) {
       e.preventDefault()
       return
@@ -127,7 +132,11 @@ export function controls(canvas, game, settings, actions) {
   })
   function turn(x, y, touch) {
     const n = settings.sensitivity * (touch ? 2.66 / Math.min(840, innerHeight) : 0.00356)
-    game.look(x * n, y * n)
+    look(x * n, y * n)
+  }
+  function look(x, y) {
+    game.look(x, y)
+    if (settings.tutorial) actions.tutorial.look(Math.hypot(x, y))
   }
   document.addEventListener('mousemove', (e) => {
     if (actions.active() && document.pointerLockElement === canvas) turn(e.movementX, e.movementY, false)
@@ -226,6 +235,10 @@ export function controls(canvas, game, settings, actions) {
     if (pad) {
       const axis = (i) => (Math.abs(pad.axes[i] || 0) > 0.145 ? pad.axes[i] : 0)
       const button = (i) => pad.buttons[i]?.pressed
+      if (settings.tutorial) {
+        if (axis(0) || axis(1) || axis(2) || axis(3) || button(9)) actions.tutorial.input('pad')
+        if (button(1) && !lastPad[1]) actions.tutorial.dismiss()
+      }
       x += axis(0)
       z -= axis(1)
       hx += axis(2)
@@ -238,7 +251,8 @@ export function controls(canvas, game, settings, actions) {
       v += Number(!!button(0)) - Number(!!button(1))
       lastPad = pad.buttons.map((b) => b.pressed)
     }
-    if (hx || hy) game.look(hx * dt * 2.36 * settings.sensitivity, hy * dt * 1.64 * settings.sensitivity)
+    if (hx || hy) look(hx * dt * 2.36 * settings.sensitivity, hy * dt * 1.64 * settings.sensitivity)
+    if (settings.tutorial && (x || z)) actions.tutorial.move(game.p.speed * dt)
     const n = Math.max(1, Math.hypot(x, z))
     return { x: x / n, z: z / n, rise: clamp(v, -1, 1), fast }
   }

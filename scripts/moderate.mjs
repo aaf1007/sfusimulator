@@ -9,9 +9,33 @@ if (
   !(site.protocol === 'http:' && ['127.0.0.1', 'localhost'].includes(site.hostname))
 )
   throw Error('Use HTTPS or a local Worker.')
-if (!['reports', 'metrics', 'board', 'suspend', 'restore', 'dismiss'].includes(action))
-  throw Error('Choose reports, metrics, board, suspend, restore or dismiss.')
+if (
+  ![
+    'capacity',
+    'feedback',
+    'remove-feedback',
+    'reports',
+    'metrics',
+    'board',
+    'suspend',
+    'restore',
+    'dismiss',
+  ].includes(action)
+)
+  throw Error(
+    'Choose capacity, feedback, remove-feedback, reports, metrics, board, suspend, restore or dismiss.',
+  )
 const body = { action }
+if (action === 'feedback' && number !== undefined) {
+  if (!/^[1-9]\d*$/.test(number) || !Number.isSafeInteger(+number))
+    throw Error('Provide a valid nextBefore value.')
+  body.before = Number(number)
+}
+if (action === 'remove-feedback') {
+  if (!/^[1-9]\d*$/.test(number) || !Number.isSafeInteger(+number))
+    throw Error('Provide a feedback number.')
+  body.id = Number(number)
+}
 if (['board', 'suspend', 'restore', 'dismiss'].includes(action)) {
   if (!/^[1-9]\d*$/.test(number) || !Number.isSafeInteger(+number))
     throw Error('Provide a report number.')
@@ -24,7 +48,7 @@ const res = await fetch(new URL('/api/review', site.origin), {
   headers: { Authorization: 'Bearer ' + key, 'Content-Type': 'application/json' },
   body: JSON.stringify(body),
 })
-if (!res.ok) throw Error('Review failed (' + res.status + '). Check the site, key and report number.')
+if (!res.ok) throw Error('Review failed (' + res.status + '). Check the site, key and request.')
 const data = await res.json()
 if (action === 'board') {
   const { renderEvidence } = await import('./render-evidence.mjs')

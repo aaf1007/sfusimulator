@@ -4,13 +4,13 @@ import { DatabaseSync } from 'node:sqlite'
 import { Directory } from '../server/directory.js'
 import { privateLifetime, token } from '../server/rules.js'
 
-function directory() {
+function directory(limits) {
   const db = new DatabaseSync(':memory:')
-  return new Directory((query, ...args) => db.prepare(query).all(...args))
+  return new Directory((query, ...args) => db.prepare(query).all(...args), limits)
 }
 
 test('Allocate 1,000 simultaneous players without overfilling public campuses', () => {
-  const d = directory()
+  const d = directory({ maxPlayers: 1000, maxRooms: 125 })
   const now = 1000
   for (let i = 0; i < 1000; i++) {
     const id = token()

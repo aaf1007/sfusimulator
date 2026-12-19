@@ -3,9 +3,10 @@ export const hosted =
 export const roomCode = (text) => /^(?:.*#room=)?([0-9a-f]{32})$/i.exec(text.trim())?.[1]?.toLowerCase()
 
 export class CampusError extends Error {
-  constructor(message, status) {
+  constructor(message, status, code) {
     super(message)
     this.status = status
+    this.code = code
   }
 }
 export async function api(route, data = {}) {
@@ -18,8 +19,16 @@ export async function api(route, data = {}) {
     keepalive: route === 'events',
     credentials: route === 'events' ? 'omit' : 'same-origin',
   })
+  // Players on campus Wi-Fi can hit a shared join limit. An upstream
+  // throttle may send plain text, so handle it before parsing the body.
+  if (route === 'join' && r.status === 429)
+    throw new CampusError(
+      'Too many players are joining. Try again shortly or explore solo.',
+      429,
+      'online_capacity',
+    )
   const result = await r.json()
-  if (!r.ok) throw new CampusError(result.error || 'Could not reach campus.', r.status)
+  if (!r.ok) throw new CampusError(result.error || 'Could not reach campus.', r.status, result.code)
   return result
 }
 

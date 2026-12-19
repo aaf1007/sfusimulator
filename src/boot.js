@@ -1,4 +1,4 @@
-import { countEvent } from './online-api.js'
+import { countEvent, hosted } from './online-api.js'
 import './panels.css'
 import './site.css'
 import './tour.css'
@@ -19,5 +19,12 @@ import('./main.js')
         ? 'This campus needs WebGL 2. Enable hardware acceleration or try a current browser.'
         : 'The campus could not load. Please reopen this file or reload the page.',
     )
-    document.getElementById('loading').hidden = false
+    const loading = document.getElementById('loading')
+    loading.hidden = false
+    if (hosted) {
+      const link = document.createElement('a')
+      link.href = '/feedback'
+      link.textContent = 'Report a loading problem'
+      loading.append(link)
+    }
   })

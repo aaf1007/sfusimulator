@@ -31,8 +31,7 @@ export class People {
       now,
     )[0]
   }
-  guest(now) {
-    const id = token()
+  guest(now, id = token()) {
     this.query('INSERT INTO profiles(id,lastSeen) VALUES(?,?)', id, now)
     return this.session(id, now)
   }

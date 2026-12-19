@@ -7,6 +7,7 @@ import { resolve } from 'node:path'
 
 const checks = [
   'check-development',
+  'check-tutorial',
   'check-rooms',
   'check-levels',
   'check-seats',

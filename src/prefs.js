@@ -28,7 +28,8 @@ export function preferences() {
     sound: bool('sound', false),
     music: bool('music', false),
     people: bool('people', true),
-    hints: bool('hints', true),
+    // Existing explorers can opt into the new steps from Controls.
+    tutorial: bool('tutorial', opts.hints !== false && !raw.visits?.length),
     weather: weatherChoices.includes(opts.weather) ? opts.weather : 'Clear',
     day: Math.floor(num('day', 0, 0, 4)),
   }

@@ -41,6 +41,7 @@ export class Campus extends DurableObject {
       this.background(this.directory().release(this.room, grant.id, grant.lease))
       close(4004, 'Campus full')
     } else {
+      p.sessionExpires = grant.sessionExpires
       socket.addEventListener('message', (event) => this.walk.receive(p, event.data, Date.now()))
       const leave = () => this.walk.leave(p, 'Disconnected')
       socket.addEventListener('close', leave)
@@ -53,6 +54,19 @@ export class Campus extends DurableObject {
       headers: { 'Sec-WebSocket-Protocol': 'campus-v1' },
     })
   }
+  async renew() {
+    // Only confirmed leases extend a socket's deadline. If the directory
+    // goes away, Walk times out the socket and the client can reconnect.
+    const players = [...this.walk.players.values()]
+    const renewed = await this.directory().keep(
+      this.room,
+      players.map((p) => p.lease),
+    )
+    for (const p of players) {
+      if (!renewed.leases.includes(p.lease)) this.walk.leave(p, 'Seat closed', 4001)
+      else p.expires = Math.max(p.expires, Math.min(p.sessionExpires, renewed.expires))
+    }
+  }
   tick() {
     const now = Date.now()
     this.walk.tick(now)
@@ -61,12 +75,7 @@ export class Campus extends DurableObject {
       this.timer = null
     } else if (now >= this.heartbeat) {
       this.heartbeat = now + 40000
-      this.background(
-        this.directory().keep(
-          this.room,
-          Array.from(this.walk.players.values(), (p) => p.lease),
-        ),
-      )
+      this.background(this.renew())
     }
   }
 }
