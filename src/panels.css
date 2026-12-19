@@ -1146,8 +1146,8 @@
   width: min(91vw, 815px);
   display: grid;
   grid-template-columns: 42fr 58fr;
-  grid-template-rows: minmax(0, auto);
-  max-height: 90dvh;
+  grid-template-rows: minmax(0, 1fr);
+  height: min(90dvh, 620px);
 }
 .tub {
   position: relative;
@@ -1193,6 +1193,8 @@
   stroke-width: 1.97;
 }
 .dressing {
+  display: flex;
+  flex-direction: column;
   padding: 30px 34px 29px;
   min-width: 0;
   min-height: 0;
@@ -1201,9 +1203,37 @@
   margin-bottom: 24px;
   font-size: 30px;
 }
+.style-groups {
+  background: #1722290c;
+  display: flex;
+  padding: 4px;
+  gap: 4px;
+  border-radius: 14px;
+  margin-bottom: 16px;
+}
+.style-groups button {
+  flex: 1;
+  min-height: 36px;
+  font-size: 14px;
+  padding-inline: 7px;
+  color: #516266;
+}
+.style-groups button[aria-pressed='true'] {
+  background: white;
+  color: #a8132b;
+  box-shadow: 0 1px 3px #1324341a;
+}
 .samples {
   display: grid;
+  align-content: start;
+  min-height: 0;
+  flex: 1;
+  padding: 5px;
+  margin-inline: -5px;
   gap: 15px;
+}
+.samples[hidden] {
+  display: none;
 }
 .samples b {
   font-size: 14px;
@@ -1335,10 +1365,10 @@
 }
 @media (max-width: 620px) and (orientation: portrait) {
   #panel.wardrobe {
-    max-height: 94dvh;
+    height: min(94dvh, 780px);
     width: 94vw;
     grid-template-columns: 1fr;
-    grid-template-rows: minmax(145px, 32dvh) minmax(0, 1fr);
+    grid-template-rows: clamp(145px, 32dvh, 298px) minmax(0, 1fr);
   }
   .dressing {
     padding: 17px 22px 20px;
@@ -1410,6 +1440,39 @@
   }
 }
 @media (max-height: 560px) and (orientation: landscape) {
+  .dressing {
+    padding: 12px 20px;
+  }
+  #panel .dressing h2 {
+    position: absolute;
+    clip-path: inset(100%);
+    margin: 0;
+  }
+  .style-groups {
+    margin: 0 34px 7px 0;
+  }
+  .style-groups button {
+    min-height: 29px;
+    font-size: 13px;
+  }
+  #panel.wardrobe .dismiss {
+    width: 29px;
+    right: 14px;
+    top: 16px;
+  }
+  .dressing footer {
+    margin-top: 7px;
+    padding-top: 7px;
+  }
+  #panel .dressing .accent {
+    min-height: 36px;
+    padding: 7px 12px;
+    font-size: 13px;
+  }
+  .spin {
+    bottom: 7px;
+    font-size: 10px;
+  }
   #panel.wardrobe {
     height: 94dvh;
     grid-template-rows: minmax(0, 1fr);

@@ -1,3 +1,5 @@
+import { challenges } from './challenges.js'
+import { countEvent } from './online-api.js'
 import { boardIn } from './boards.js'
 import { boardEditor } from './writing.js'
 import { weatherChoices } from './weather.js'
@@ -55,8 +57,30 @@ export function interfaceUI({
     transition = false,
     lastFocus
   const active = () => p.ready && !kind && !transition
+  const hub = challenges({
+    game,
+    party,
+    settings,
+    atlas,
+    chart,
+    play,
+    close,
+    open,
+    toast,
+    draw,
+    canvas,
+    camera,
+    release,
+    getPin: () => pin,
+    setPin(item) {
+      pin = item
+      guide.reset()
+      pointer.hidden = true
+      prompts.hidden = true
+    },
+  })
   fillIcons()
-  party?.bind(toast)
+  party?.bind(toast, { open, close, play, release, busy: () => !!p.challenge, projectile: hub.receive })
   function show() {
     ui.hidden = false
     renderDay()
@@ -115,19 +139,27 @@ export function interfaceUI({
     document.body.classList.remove('hide-ui')
     document.body.classList.add('menu-visible')
     for (let node of ui.children) node.inert = node !== scrim
-    if (name === 'pause') {
-      pauseMenu(panel, game, { seats: hasSeats(p.room), board: !!boardIn(p.room)?.surface })
+    if (name === 'games') visible = hub.panel(panel)
+    else if (name === 'pause') {
+      pauseMenu(panel, game, {
+        seats: hasSeats(p.room),
+        board: !!boardIn(p.room)?.surface,
+        online: party?.online && (party.connected || party.connecting),
+      })
     } else if (name === 'friends' && party) {
       visible = party.panel(panel, {
         close,
+        play,
+        open,
         travel: (fn, label) => {
+          party?.cancelRound?.()
           guide.reset()
           pin = null
           travel(fn, label)
         },
       })
     } else if (name === 'board') {
-      visible = boardEditor(panel, p.room, close, audio)
+      visible = boardEditor(panel, p.room, close, audio, party?.board?.editor())
     } else if (name === 'seats') {
       visible = seatPicker(panel, game, close, audio)
     } else if (name === 'levels') {
@@ -160,16 +192,22 @@ export function interfaceUI({
     if (kind) close()
     release()
     game.start()
+    countEvent('play')
     state()
     audio.start()
     audio.tap(true)
     canvas.focus({ preventScroll: true })
   }
   function home() {
+    clearTimeout(notice)
+    message.classList.remove('visible')
+    hub.exit()
+    hub.endFree()
     if (kind) close()
     if (p.plan) game.exit()
     guide.reset()
     release()
+    party?.leave()
     p.ready = false
     photo = hidden = false
     pin = null
@@ -197,7 +235,9 @@ export function interfaceUI({
     }
   }
   function go(item) {
+    if (hub.blocks('go')) return toast('End the challenge before using fast travel.')
     if (!item || transition) return
+    party?.cancelRound?.()
     pin = null
     guide.reset()
     travel(() => {
@@ -206,6 +246,7 @@ export function interfaceUI({
     }, item.title)
   }
   function mark(item) {
+    if (hub.blocks('mark')) return toast('End the challenge before changing the route.')
     pin = item
     guide.reset()
     if (kind) close()
@@ -217,7 +258,7 @@ export function interfaceUI({
     const result = guide.run(pin)
     if (hidden) guide.hide()
     if (!result || result.arrived) {
-      if (result?.arrived) {
+      if (result?.arrived && !p.challenge) {
         toast('Arrived · ' + pin.title)
         guide.reset()
         pin = null
@@ -302,6 +343,34 @@ export function interfaceUI({
       tour.act(name, go)
       return
     }
+    if (hub.blocks(name)) {
+      toast('Finish or end the challenge first.')
+      return
+    }
+    if (name === 'games' || name === 'run') {
+      if (photo) {
+        photo = false
+        state()
+      }
+      if (kind === 'games' && name === 'games') close()
+      else hub.show(name === 'run' ? 'run' : null)
+      return
+    }
+    if (name === 'leaveOnline' && party?.online) {
+      party.leave()
+      close()
+      toast('Playing solo')
+      return
+    }
+    if (name === 'endFree') {
+      hub.endFree()
+      close()
+      return
+    }
+    if (name === 'endGame') {
+      hub.quit()
+      return
+    }
     if (name === 'tour' && !kind && !p.ready) {
       release()
       tour.start()
@@ -352,12 +421,26 @@ export function interfaceUI({
       open(name)
       return
     }
-    if (name === 'wave' && party && p.ready && !kind) {
-      party.wave()
+    if (name === 'chat' && p.ready && party?.online && !kind) {
+      party.chat()
+      return
+    }
+    if (name === 'board' && party?.board?.active && !party.board.ready) {
+      toast('Waiting for the classroom board…')
+      return
+    }
+    if (name === 'wave' && p.ready && !kind) {
+      p.emote = 0
+      p.wave = 1.72
+      party?.wave()
       return
     }
     if (name === 'reset' && p.ready) {
       go(atlas.scenes[0])
+      return
+    }
+    if (name === 'board' && party?.board?.active && !party.board.editor()) {
+      toast('Sign in to share, or leave the shared board to draw privately.')
       return
     }
     if (name === 'board' && (!p.ready || !boardIn(p.room)?.surface)) return false
@@ -384,6 +467,7 @@ export function interfaceUI({
       return
     }
     if (name === 'weather') {
+      if (p.sport === 'snow') hub.endFree()
       settings.weather =
         weatherChoices[(weatherChoices.indexOf(settings.weather) + 1) % weatherChoices.length]
       prefs.save()
@@ -397,7 +481,11 @@ export function interfaceUI({
     if (!p.ready) return false
     switch (name) {
       case 'interact':
-        if (p.hint?.type === 'board') open('board')
+        if (hub.interact()) return
+        if (p.hint?.type === 'rent') {
+          if (game.act()) toast('Pedal forward · Steer left or right · Back to brake', 3400)
+          else toast('Step clear of the rack before mounting.')
+        } else if (p.hint?.type === 'board') act('board')
         else if (p.hint?.type === 'shop') open('closet')
         else if (p.hint?.type === 'levels') open('levels')
         else if (['door', 'bus', 'exit', 'passage'].includes(p.hint?.type)) travel(() => game.act(pin))
@@ -408,6 +496,7 @@ export function interfaceUI({
         toast(p.mode === 'first' ? 'First person' : 'Third person')
         break
       case 'fly':
+        party?.cancelRound?.()
         if (game.flight()) toast(p.mode === 'fly' ? 'Flight · Space to rise, Z to descend' : 'On foot')
         else toast('Go outside to fly')
         break
@@ -472,7 +561,7 @@ export function interfaceUI({
       }
     }
     const fly = p.mode === 'fly',
-      cue = p.hint
+      cue = hub.cue() || (hub.blocks('interact') ? null : p.hint)
     const id = p.mode + (p.level || '') + (p.room?.id || '') + (cue?.text || '')
     if (id !== status) {
       status = id
@@ -488,6 +577,8 @@ export function interfaceUI({
   }
   return {
     active,
+    games: hub,
+    tick: hub.tick,
     act,
     show,
     tourKey: tour.key,

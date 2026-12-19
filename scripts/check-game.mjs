@@ -56,6 +56,21 @@ async function desktop() {
       () => window.qa === undefined && window.__CAMPUS__?.['walking.bin']?.startsWith('data:'),
     ),
   )
+  assert.equal(await el('.online-start,.campus-panel').count(), 0)
+  await click('.home-games')
+  assert.equal(await el('.course-card').count(), 14)
+  assert.ok(
+    await el('.course-cover')
+      .first()
+      .evaluate((q) => getComputedStyle(q).backgroundImage.includes('data:image/webp;base64,')),
+  )
+  await click('[data-game=run]')
+  await click('.start-course')
+  await el('.course-hud').waitFor()
+  await key('Escape')
+  await click('[data-act=endGame]')
+  await key('Escape')
+  await click('[data-act=home]')
   await act('closet')
   await click('[data-pref=hoodie][data-n="2"]')
   await click('#save-look')

@@ -91,6 +91,7 @@ export function directory(panel, { game, atlas, chart, go, mark, pin, initial, v
     if (seats) metric = seats + (seats === 1 ? ' seat' : ' seats') + ' in game'
     card.innerHTML = `<div><b>${safe(a.title)}</b><span>${safe(metric)}</span></div>
       ${p.ready ? `<button id="mark" aria-label="${pin?.id === a.id ? 'Remove destination' : 'Pin destination'}" title="${pin?.id === a.id ? 'Remove destination' : 'Pin destination'}" class="${pin?.id === a.id ? 'marked' : ''}">${icon('flag')}</button>` : ''}
+      ${a.key === 'pond' && !p.challenge ? `<button class="map-run" data-act="run" title="AQ Speedrun" aria-label="AQ Speedrun">${icon('games')}<span>AQ Speedrun</span></button>` : ''}
       <button id="map-go" class="accent">${place ? 'Go here' : a.room ? 'Enter room' : 'Enter'} ${icon('arrow')}</button>
       <button id="unselect" aria-label="Clear selection">${icon('x')}</button>`
     $('#map-go').onclick = () => go(selected)

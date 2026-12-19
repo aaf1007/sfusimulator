@@ -1,5 +1,7 @@
 # Walk together on Burnaby Mountain
 
+This guide covers the local network edition. The [online edition](docs/online.md) supports public campuses, private parties across different networks, tag, hide-and-seek, friends, shared boards and proximity chat.
+
 Open **SFU-Simulator.html** directly for the offline game. To share a walk with friends, one computer runs a small host. Each person needs a WebGL 2 browser. Only the host computer needs Node.js. The Friends download includes the built game and host. If you cloned the repository, run `npm ci` and `npm run build` first.
 
 ## Host a walk
@@ -19,6 +21,8 @@ For a same-computer walk in two browser windows, omit `--lan`. A link containing
 ## Find each other
 
 Use **W A S D** or the touch controls to walk. Use **M** to search the campus. Select the group button near the top of the screen to see each player's assigned name and location. **Meet** takes you near a player outdoors or onto their floor or into their room. Choose **Wave** there or press **N**. Try looking for **AQ 3182** and choosing different seats with **J**. Use **C** to change your outfit, **V** for first person and **X** to exit a building.
+
+Press **I** for campus games, gestures and rides. Bicycles, skateboards and gestures are visible to others. Challenges and sports are local in this edition.
 
 The walk supports eight players, including the host. Friends can see your avatar, virtual location, seat and movement. The host assigns names such as Maple and Cedar. The game sends no physical location, microphone, camera, board drawings or typed chat. Weather, lighting, ambient students, seat choices and classroom boards are local to each player. Players can overlap if they pick the same seat.
 

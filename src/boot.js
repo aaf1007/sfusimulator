@@ -1,3 +1,4 @@
+import { countEvent } from './online-api.js'
 import './panels.css'
 import './site.css'
 import './tour.css'
@@ -8,7 +9,9 @@ const progress = (value, title) => {
 progress(19, 'Loading Burnaby Mountain…')
 import('./main.js')
   .then((m) => m.boot(progress))
+  .then(() => countEvent('ready'))
   .catch((error) => {
+    countEvent(error.message?.toLowerCase().includes('webgl') ? 'webgl' : 'boot')
     console.error(error)
     progress(
       100,

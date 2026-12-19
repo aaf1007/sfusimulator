@@ -1,4 +1,12 @@
 import {
+  Gamepad2,
+  PawPrint,
+  Flame,
+  Bus,
+  Snowflake,
+  Bike,
+  MoveHorizontal,
+  Volleyball,
   Menu,
   Users,
   Hand,
@@ -64,6 +72,14 @@ import {
   ChevronsUp,
 } from 'lucide'
 const icons = {
+  games: Gamepad2,
+  paw: PawPrint,
+  flame: Flame,
+  bus: Bus,
+  snow: Snowflake,
+  bike: Bike,
+  skate: MoveHorizontal,
+  ball: Volleyball,
   menu: Menu,
   friends: Users,
   wave: Hand,

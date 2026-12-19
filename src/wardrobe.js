@@ -17,14 +17,33 @@ export function wardrobe(panel, { prefs, game, close, toast }) {
     `<div class="custom-row stepper"><b>${label}</b><div><button data-pref="${type}" data-offset="-1" aria-label="Previous ${label.toLowerCase()}">${icon('prev')}</button><span id="pref-${type}"></span><button data-pref="${type}" data-offset="1" aria-label="Next ${label.toLowerCase()}">${icon('next')}</button></div></div>`
   panel.innerHTML = `<div class="tub"><canvas id="mirror" aria-label="Drag to turn your character"></canvas><div class="spin">${icon('rotate')} Drag to rotate</div></div>
     <button data-act="close" class="dismiss" aria-label="Cancel">${icon('x')}</button>
-    <div class="dressing scroller">
+    <div class="dressing">
       <h2 id="panel-title">${game.p.hint?.type === 'shop' ? 'Spirit Shop' : 'Customize'}</h2>
-      <div class="samples">
-        ${colors('hoodie', 'Hoodie')}${colors('skin', 'Skin tone')}${colors('hair', 'Hair color')}
-        ${stepper('style', 'Hairstyle')}${stepper('pack', 'Backpack')}${stepper('glasses', 'Glasses')}
+      <div class="style-groups" role="group" aria-label="Customization categories">
+        <button aria-pressed="true" aria-controls="clothes">Outfit</button>
+        <button aria-pressed="false" aria-controls="appearance">Appearance</button>
+      </div>
+      <div class="samples scroller" id="clothes">
+        ${colors('hoodie', 'Hoodie')}${colors('pants', 'Pants')}${colors('shoes', 'Sneakers')}
+        ${stepper('pack', 'Backpack')}${stepper('scarf', 'Scarf')}
+      </div>
+      <div class="samples scroller" id="appearance" hidden>
+        ${colors('skin', 'Skin tone')}${colors('hair', 'Hair color')}
+        ${stepper('style', 'Hairstyle')}${stepper('glasses', 'Glasses')}${stepper('headphones', 'Headphones')}
       </div>
       <footer><button class="reset">${icon('undo')} Reset</button><button class="accent" id="save-look">Save look ${icon('check')}</button></footer>
     </div>`
+  const categories = panel.querySelectorAll('.style-groups button')
+  for (const tab of categories) {
+    tab.onclick = () => {
+      for (const item of categories) {
+        const group = panel.querySelector('#' + item.getAttribute('aria-controls'))
+        group.hidden = item !== tab
+        item.setAttribute('aria-pressed', String(item === tab))
+      }
+      turn = PI + 0.38
+    }
+  }
   const canvas = panel.querySelector('#mirror')
   const renderer = new T.WebGLRenderer({
     canvas,
@@ -49,13 +68,13 @@ export function wardrobe(panel, { prefs, game, close, toast }) {
     renderer.setSize(w, h, false)
     camera.aspect = w / h
     camera.updateProjectionMatrix()
-    camera.position.set(0, 1.24, Math.max(3.93, 1.71 / camera.aspect))
-    camera.lookAt(0, 0.87, 0)
+    camera.position.set(0, 1.24, Math.max(4.12, 1.71 / camera.aspect))
+    camera.lookAt(0, 0.905, 0)
   }
   function sync() {
     for (let b of panel.querySelectorAll('[data-n]'))
       b.setAttribute('aria-pressed', String(+b.dataset.n === value[b.dataset.pref]))
-    for (let k of ['style', 'pack', 'glasses'])
+    for (let k of ['style', 'pack', 'glasses', 'headphones', 'scarf'])
       panel.querySelector('#pref-' + k).textContent = outfits[k][value[k]]
     avatar?.dispose()
     avatar = student(value)
@@ -68,7 +87,8 @@ export function wardrobe(panel, { prefs, game, close, toast }) {
       value[k] =
         btn.dataset.n != null ? Number(btn.dataset.n) : (value[k] + n + Number(btn.dataset.offset)) % n
       if (k === 'pack') turn = 0.51
-      else if (['style', 'glasses'].includes(k)) turn = PI + 0.22
+      else if (k === 'headphones') turn = PI + 0.71
+      else if (['style', 'glasses', 'scarf'].includes(k)) turn = PI + 0.22
       sync()
     }
   panel.querySelector('.reset').onclick = () => {

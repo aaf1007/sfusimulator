@@ -1,3 +1,4 @@
+import { bikeRacks } from './riding.js'
 import * as T from 'three'
 import {
   box,
@@ -25,6 +26,7 @@ const rim = new T.TorusGeometry(0.345, 0.026, 5, 18)
 const hoop = new T.TorusGeometry(0.314, 0.018, 5, 16, PI)
 const bikes = [0xa42930, 0x126d6e, 0x46628a, 0xb48542, 0x202829]
 export function racks(x, y, z, yaw, n = 3, variant = 1) {
+  bikeRacks.push({ x, y, z, yaw, reach: Math.max(2.56, n * 0.46 + 1.53) })
   const c = Math.cos(yaw),
     s = Math.sin(yaw)
   const point = (i, h, f) => [x + c * i + s * f, y + h, z + c * f - s * i]

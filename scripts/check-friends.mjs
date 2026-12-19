@@ -1,18 +1,27 @@
-// Exercise the optional local host and two independently loaded copies
-// of the packaged game. No user account or internet access is needed.
+// The default checks use the LAN edition. --online checks a private guest
+// walk on the selected Worker without joining a public lobby or signing up.
 import { strict as assert } from 'node:assert'
 import { startWalk } from './friends.mjs'
 import { launch } from './browser.mjs'
 
-const host = await startWalk({ timeout: 12000 })
-const { origin, invite } = host,
-  key = invite.split('=')[1]
+const online = process.argv.includes('--online')
+const host = online ? null : await startWalk({ timeout: 12000 })
+const origin = online ? process.env.CAMPUS_SITE || 'http://127.0.0.1:8792' : host.origin
+const site = new URL(origin)
+if (
+  site.origin !== origin ||
+  (site.protocol !== 'https:' &&
+    !(site.protocol === 'http:' && ['127.0.0.1', 'localhost'].includes(site.hostname)))
+)
+  throw Error('Set CAMPUS_SITE to the exact HTTPS origin without a trailing slash.')
+const invite = host?.invite
 const errors = [],
   requests = []
 let browser
 const timeout = process.env.SOFTWARE ? 90000 : 17000
 const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 async function protocol() {
+  const key = invite.split('=')[1]
   const pose = {
     x: 1,
     y: 2,
@@ -54,14 +63,31 @@ async function protocol() {
   assert(status.every((s) => s.status === 204))
   console.log('Invite, roster limit, packet checks and leave passed')
 }
-async function visit(touch, group = true) {
-  const context = await browser.newContext({
-    viewport: touch ? { width: 390, height: 844 } : { width: 1088, height: 646 },
-    isMobile: touch,
-    hasTouch: touch,
-  })
+async function visit(touch, { url = invite, reuse } = {}) {
+  const context =
+    reuse ||
+    (await browser.newContext({
+      viewport: touch ? { width: 390, height: 844 } : { width: 1088, height: 646 },
+      isMobile: touch,
+      hasTouch: touch,
+    }))
   const page = await context.newPage()
-  page.setDefaultTimeout(timeout)
+  page.setDefaultTimeout(online ? Math.max(30000, timeout) : timeout)
+  if (online) {
+    await page.addInitScript(() =>
+      Object.defineProperty(navigator, 'globalPrivacyControl', { value: true }),
+    )
+    if (touch) {
+      const network = await context.newCDPSession(page)
+      await network.send('Network.enable')
+      await network.send('Network.emulateNetworkConditions', {
+        offline: false,
+        latency: 140,
+        downloadThroughput: 1200000,
+        uploadThroughput: 280000,
+      })
+    }
+  }
   page.on('pageerror', (e) => {
     errors.push(e.message)
     console.log('error', e.message.slice(0, 180))
@@ -75,10 +101,11 @@ async function visit(touch, group = true) {
   page.on('request', (r) => {
     if (/^https?:/.test(r.url())) {
       assert.equal(new URL(r.url()).origin, origin)
-      if (r.method() === 'POST') requests.push([touch, r.postDataJSON()])
+      if (online && r.url().endsWith('/api/events')) errors.push('Diagnostics sent despite opt-out')
+      if (!online && r.method() === 'POST') requests.push([touch, r.postDataJSON()])
     }
   })
-  await page.goto(group ? invite : origin, { waitUntil: 'domcontentloaded' })
+  await page.goto(url, { waitUntil: 'domcontentloaded' })
   await page.waitForFunction(() => window.ready, null, { timeout: 65000 })
   await page.locator('#loading').waitFor({ state: 'hidden' })
   const el = (s) => page.locator(s)
@@ -86,11 +113,69 @@ async function visit(touch, group = true) {
   const act = (s) => hit('[data-act="' + s + '"]:visible')
   const expect = (s, text) => el(s).filter({ hasText: text }).first().waitFor({ state: 'visible' })
   const shot = (name) => page.screenshot({ path: 'ref/party-' + name + '.jpg', quality: 91 })
-  return { context, page, hit, act, el, expect, shot, key: (s) => page.keyboard.press(s) }
+  const button = (name) => {
+    const target = page.getByRole('button', { name, exact: true }).first()
+    return touch ? target.tap() : target.click()
+  }
+  return { context, page, hit, act, el, expect, shot, button, key: (s) => page.keyboard.press(s) }
 }
-try {
-  await protocol()
-  browser = await launch()
+async function classroom(a) {
+  await a.act('map')
+  await a.el('#finder').fill('AQ 3182')
+  await a.el('[data-pick="0"]').waitFor()
+  await a.el('#finder').press('Enter')
+  await a.expect('#spot', 'AQ 3182')
+  await a.key('j')
+  await a.el('.seat-plot canvas').waitFor()
+  await a.key('Enter')
+  await a.expect('.interact', 'Stand up')
+}
+async function checkOnline() {
+  const a = await visit(false, { url: origin })
+  await a.hit('.online-start')
+  await a.button('Create private party')
+  await a.expect('.cloud-party', '1 / 8')
+  await a.hit('.cloud-party')
+  const url = await a.el('input[readonly]').inputValue()
+  assert.ok(url.startsWith(origin + '/#room=') && /^#room=[0-9a-f]{32}$/.test(new URL(url).hash))
+  await a.hit('.dismiss')
+  const join = async (reuse) => {
+    const guest = await visit(true, { url, reuse })
+    await guest.hit('.online-start')
+    await guest.button('Join friends')
+    await guest.expect('.cloud-party', '2 / 8')
+    await a.expect('.cloud-party', '2 / 8')
+    return guest
+  }
+  const b = await join()
+  await b.el('.companion').waitFor()
+  await a.key('n')
+  await b.el('.companion.waved').waitFor()
+  await classroom(a)
+  await b.hit('.cloud-party')
+  await b.expect('.campus-person', '3182')
+  await b.hit('.campus-person')
+  await b.button('Meet')
+  await b.expect('#spot', 'AQ 3182')
+  // Opening the same invitation in a second tab transfers one seat. This
+  // exercises cookie and upgrade handling through the deployed origin.
+  const second = await join(b.context)
+  await b.expect('.cloud-party', 'Online')
+  await b.el('.companion').waitFor({ state: 'detached' })
+  await second.hit('.cloud-party')
+  await second.expect('.campus-person', '3182')
+  assert.equal(await second.el('.campus-person').count(), 1)
+  await second.button('Leave')
+  await second.button('Continue solo')
+  await second.expect('.cloud-party', 'Online')
+  await a.expect('.cloud-party', '1 / 8')
+  await a.hit('.cloud-party')
+  await a.button('Leave')
+  await a.button('Continue solo')
+  await a.expect('.cloud-party', 'Online')
+  console.log('Private guest invite, wave, mobile Meet, second-tab rejoin and departure passed')
+}
+async function checkLan() {
   const a = await visit(false)
   await a.expect('.play', 'Join walk')
   await a.shot('home')
@@ -125,15 +210,7 @@ try {
   console.log('Outfit updated on the other player’s screen')
   await b.page.waitForFunction(() => document.querySelector('.companion.waved'))
   await b.shot('wave')
-  await a.act('map')
-  await a.el('#finder').fill('AQ 3182')
-  await a.el('[data-pick="0"]').waitFor()
-  await a.el('#finder').press('Enter')
-  await a.expect('#spot', 'AQ 3182')
-  await a.key('j')
-  await a.el('.seat-plot canvas').waitFor()
-  await a.key('Enter')
-  await a.expect('.interact', 'Stand up')
+  await classroom(a)
   await b.act('friends')
   await b.expect('.walk-roster', '3182')
   assert(requests.some(([phone, v]) => !phone && v.pose?.mode === 2))
@@ -209,8 +286,14 @@ try {
   console.log('Two players, outfit, wave, indoor and outdoor Meet, seat and departure passed')
   await b.context.close()
   await a.context.close()
+}
+try {
+  if (!online) await protocol()
+  browser = await launch()
+  if (online) await checkOnline()
+  else await checkLan()
   assert.deepEqual(errors, [])
 } finally {
   await browser?.close()
-  await host.close()
+  await host?.close()
 }

@@ -57,7 +57,7 @@
   background: #a5122b;
 }
 .companion.waved::after {
-  content: 'waved';
+  content: attr(data-gesture);
   font-weight: 550;
 }
 .walk-roster {

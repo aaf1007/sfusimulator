@@ -1,0 +1,243 @@
+import * as T from 'three'
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import { clamp, footing, solid } from './space.js'
+
+export const bikeRacks = []
+export function rackNearby(p) {
+  return bikeRacks.find((r) => Math.abs(p.y - r.y) < 0.76 && Math.hypot(p.x - r.x, p.z - r.z) < r.reach)
+}
+// Some racks face a building or a kerb. Aim the front wheel along an
+// open side of the rack so pressing forward works on the first try.
+function departure(p, rack) {
+  const away = Math.atan2(rack.x - p.x, rack.z - p.z)
+  let best,
+    range = 0.44
+  for (const offset of [0, 1, -1, 2, -2, 3, -3, 4, -4, 5, -5]) {
+    const body = away + (offset * Math.PI) / 8
+    const trial = { ride: 1, body, y: p.y }
+    for (let step = 0; step <= 54; step++) {
+      const d = step * 0.15
+      const x = p.x - Math.sin(body) * d,
+        z = p.z - Math.cos(body) * d
+      const y = footing(x, z, trial.y)
+      if (solid(x, y, z, 0.28) || !rollsThrough(trial, x, y, z)) break
+      trial.y = y
+      if (d > range) {
+        best = body
+        range = d
+      }
+    }
+    if (range >= 8) break
+  }
+  return best
+}
+export function rentalSpot(p) {
+  const sorted = bikeRacks
+    .slice()
+    .sort((a, b) => Math.hypot(p.x - a.x, p.z - a.z) - Math.hypot(p.x - b.x, p.z - b.z))
+  for (const r of sorted)
+    for (const side of [1, -1]) {
+      const yaw = r.yaw + (side < 0 ? Math.PI : 0)
+      const x = r.x + 2 * Math.sin(yaw),
+        z = r.z + 2 * Math.cos(yaw)
+      const y = footing(x, z, r.y)
+      if (Math.abs(r.y - y) < 0.67 && !solid(x, y, z, 0.56) && departure({ x, y, z }, r) !== undefined)
+        return { x, z, yaw, title: 'Bike rack', kind: 'point' }
+    }
+}
+export function mount(p, mode) {
+  if (
+    mode &&
+    (p.plan || p.mode === 'fly' || p.seat || !p.grounded || p.held || p.challenge || p.competing)
+  )
+    return false
+  if (mode === 1) {
+    const rack = rackNearby(p)
+    if (!rack) return false
+    const heading = departure(p, rack)
+    if (heading === undefined) return false
+    p.yaw = heading
+  }
+  p.ride = mode
+  p.body = p.yaw
+  p.rideSpeed = p.speed = p.vx = p.vz = p.tilt = p.phase = 0
+  return true
+}
+function grade(p, distance) {
+  return footing(p.x - Math.sin(p.body) * distance, p.z - Math.cos(p.body) * distance, p.y) - p.y
+}
+export function steer(p, dt, input) {
+  const bike = p.ride === 1
+  const turn = -input.x * (bike ? 1.94 : 2.28) * dt
+  p.yaw += turn
+  const delta = p.yaw - p.body
+  const rotation = clamp(Math.atan2(Math.sin(delta), Math.cos(delta)), -dt * 2.8, dt * 2.8)
+  p.body += rotation
+  const brake = input.z < -0.1 || input.rise > 0
+  const acceleration = bike ? 5.4 : 3.8
+  const limit = (bike ? 9.1 : 6.6) * (input.fast ? 1.33 : 1)
+  const slope = clamp(grade(p, 0.56) / 0.56, -0.32, 0.32)
+  const thrust = Math.max(0, input.z) * acceleration
+  const loss = brake ? 14 : 1.1 + 0.008 * p.rideSpeed ** 2 + 5 * slope
+  p.rideSpeed = clamp(p.rideSpeed + (thrust - loss) * dt, 0, Math.max(limit, p.rideSpeed - 4 * dt))
+  p.vx = -Math.sin(p.body) * p.rideSpeed
+  p.vz = -Math.cos(p.body) * p.rideSpeed
+  p.tilt +=
+    (clamp((-rotation / Math.max(0.001, dt)) * p.rideSpeed * 0.075, -1, 1) - p.tilt) *
+    (1 - Math.exp(-dt * 8))
+}
+
+// Check both wheel contacts before a move. An abrupt riser is impassable
+// even where a walking avatar can step over it.
+export function rollsThrough(p, x, y, z) {
+  if (Math.abs(y - p.y) > 0.084) return false
+  const wheelbase = p.ride === 1 ? 0.55 : 0.29
+  for (const d of [-wheelbase, wheelbase]) {
+    const u = x - d * Math.sin(p.body),
+      v = z - d * Math.cos(p.body)
+    const h = footing(u, v, y)
+    const mid = footing((u + x) / 2, (v + z) / 2, y)
+    if (
+      Math.abs(h - y) > wheelbase * 0.39 ||
+      Math.abs((y + h) * 0.5 - mid) > 0.047 ||
+      solid(u, h, v, 0.16, 1.1)
+    )
+      return false
+  }
+  return true
+}
+
+const material = new T.MeshLambertMaterial({ vertexColors: true })
+const steel = 0xbfc8cd,
+  ink = 0x242931,
+  paint = 0xc42439
+const up = new T.Vector3(0, 1, 0)
+function assembly(build) {
+  const geos = []
+  function shape(g, colour, x, y, z) {
+    const tint = new T.Color(colour)
+    const colors = new Float32Array(g.attributes.position.count * 3)
+    for (let i = 0; i < colors.length; i += 3) tint.toArray(colors, i)
+    g.setAttribute('color', new T.BufferAttribute(colors, 3))
+    geos.push(g.translate(x, y, z))
+  }
+  const box = (x, y, z, w, h, d, c) => shape(new T.BoxGeometry(w, h, d), c, x, y, z)
+  function tube(a, b, r, c) {
+    const v = new T.Vector3(...b).sub(new T.Vector3(...a))
+    const g = new T.CylinderGeometry(r, r, v.length(), 7)
+    g.applyQuaternion(new T.Quaternion().setFromUnitVectors(up, v.normalize()))
+    shape(g, c, ...a.map((n, i) => (n + b[i]) / 2))
+  }
+  build({ shape, box, tube })
+  const mesh = new T.Mesh(mergeGeometries(geos), material)
+  geos.forEach((g) => g.dispose())
+  mesh.castShadow = mesh.receiveShadow = true
+  return mesh
+}
+
+function wheel(bike) {
+  return assembly(({ shape, tube }) => {
+    if (bike) {
+      shape(new T.TorusGeometry(0.318, 0.027, 7, 30).rotateY(Math.PI / 2), ink, 0, 0, 0)
+      shape(new T.TorusGeometry(0.293, 0.009, 5, 30).rotateY(Math.PI / 2), steel, 0, 0, 0)
+      for (let i = 0; i < 10; i++) {
+        const a = (i * Math.PI) / 5
+        tube([0, 0, 0], [0, Math.sin(a) * 0.295, Math.cos(a) * 0.295], 0.004, steel)
+      }
+      tube([0, 0, 0], [0, 0.295, 0], 0.012, 0xf2b34b)
+    } else {
+      for (const s of [-1, 1]) tube([s * 0.083, 0, 0], [s * 0.12, 0, 0], 0.038, 0xe6b550)
+    }
+    tube([-0.08, 0, 0], [0.08, 0, 0], 0.019, ink)
+  })
+}
+function frame({ box, tube }) {
+  const crank = [0, 0.34, -0.105],
+    seat = [0, 0.845, 0.111],
+    front = [0, 0.778, -0.439]
+  for (const [a, b] of [
+    [crank, seat],
+    [seat, front],
+    [front, crank],
+  ])
+    tube(a, b, 0.025, paint)
+  for (const side of [-1, 1]) {
+    const rear = [side * 0.055, 0.345, 0.55]
+    tube(rear, seat, 0.013, paint)
+    tube(rear, crank, 0.017, paint)
+    tube(front, [side * 0.055, 0.345, -0.55], 0.018, ink)
+  }
+  tube([0, 0.8, 0.096], [0, 0.919, 0.133], 0.019, steel)
+  box(0, 0.931, 0.102, 0.168, 0.061, 0.243, ink)
+  tube(front, [0, 1.054, -0.495], 0.023, steel)
+  tube([-0.28, 1.054, -0.495], [0.28, 1.054, -0.495], 0.021, ink)
+  tube([-0.041, 0.34, -0.105], [0.041, 0.34, -0.105], 0.095, ink)
+  box(0, 0.786, -0.476, 0.069, 0.049, 0.034, 0xffecb3)
+  box(0, 0.861, 0.145, 0.061, 0.047, 0.042, 0xff3c38)
+}
+function deck({ box, tube }) {
+  box(0, 0.09, 0, 0.236, 0.034, 0.87, 0x176b70)
+  box(0, 0.111, 0, 0.229, 0.01, 0.842, ink)
+  for (const s of [-1, 1]) {
+    box(0, 0.08, s * 0.284, 0.086, 0.049, 0.074, steel)
+    tube([-0.109, 0.105, s * 0.43], [0.109, 0.105, s * 0.43], 0.021, 0xf2bd61)
+  }
+}
+
+const vehicles = new Map()
+function vehicle(mode) {
+  if (!vehicles.has(mode)) {
+    const bike = mode === 1,
+      root = new T.Group()
+    root.name = bike ? 'Campus bicycle' : 'Longboard'
+    root.add(assembly(bike ? frame : deck))
+    const rim = wheel(bike)
+    for (const side of [-1, 1]) {
+      const w = rim.clone()
+      w.position.set(0, bike ? 0.345 : 0.038, side * (bike ? 0.55 : 0.284))
+      root.add(w)
+    }
+    if (bike) {
+      root.add(assembly(({ tube }) => tube([0, -0.153, 0], [0, 0.153, 0], 0.016, steel)))
+      for (const side of [-1, 1])
+        root.add(assembly(({ box }) => box(side * 0.086, 0, 0, 0.143, 0.024, 0.104, ink)))
+    }
+    vehicles.set(mode, root)
+  }
+  return vehicles.get(mode).clone()
+}
+
+export function rider(root) {
+  let active,
+    kind = 0
+  return function ride(mode, phase, speed, turn, ground) {
+    if (mode !== kind) {
+      active?.removeFromParent()
+      active = mode ? vehicle(mode) : null
+      if (active) root.add(active)
+      kind = mode
+      root.rotation.x = root.rotation.z = 0
+    }
+    if (!active) return
+    const bike = mode === 1
+    const angle = phase * Math.PI * 2
+    const { x, y, z } = root.position,
+      yaw = root.rotation.y
+    if (ground) {
+      const h = (d) => ground(x - d * Math.sin(yaw), z - d * Math.cos(yaw), y)
+      const d = bike ? 0.55 : 0.284
+      root.rotation.set(clamp(Math.atan2(h(d) - h(-d), 2 * d), -0.33, 0.33), yaw, -turn * 0.105, 'YXZ')
+    }
+    const [, rear, front, crank, left, right] = active.children
+    rear.rotation.x = front.rotation.x = -angle * (bike ? 2 : 10)
+    if (bike) {
+      crank.position.set(0, 0.34, -0.105)
+      crank.rotation.x = -angle
+      for (const [part, s] of [
+        [left, -1],
+        [right, 1],
+      ])
+        part.position.set(0, 0.34 + s * 0.153 * Math.cos(angle), -0.105 - s * 0.153 * Math.sin(angle))
+    }
+  }
+}

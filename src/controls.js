@@ -1,6 +1,8 @@
 import { clamp } from './space.js'
 const commands = {
+  KeyI: 'games',
   KeyN: 'wave',
+  KeyU: 'chat',
   KeyM: 'map',
   KeyF: 'fly',
   KeyV: 'view',

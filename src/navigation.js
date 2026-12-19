@@ -1,3 +1,4 @@
+import { walkingGrid, openCorner } from './walking-grid.mjs'
 import { bridgeCells, inPassage } from './underpasses.js'
 import { levelsAt, social } from './flights.js'
 import { solid, floorAt, elevations, insidePlanBounds } from './space.js'
@@ -200,8 +201,8 @@ export function component(g, x, z, r = 0.18) {
 export async function readPaths(bytes) {
   const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))
   const data = new Uint8Array(await new Response(stream).arrayBuffer())
-  if (data.length !== 4269 * 2303) throw Error('Walking map size mismatch')
-  const grid = { x: -1200.5, z: -415.5, width: 4269, height: 2303, step: 0.5, data, bridges: new Map() }
+  if (data.length !== walkingGrid.width * walkingGrid.height) throw Error('Walking map size mismatch')
+  const grid = { ...walkingGrid, data, bridges: new Map() }
   const links = bridgeCells((x, z) => sample(grid, x, z))
   for (const [a, b] of links) if (data[a] && data[b]) grid.bridges.set(a, b)
   return grid
@@ -215,13 +216,7 @@ function openDiagonal(data, idx, width, d) {
     j = (i + 1) % 4
   const a = idx + sx[i] + sz[i] * width,
     b = idx + sx[j] + sz[j] * width
-  return (
-    data[a] &&
-    data[b] &&
-    !(data[idx] & ((16 << i) | (16 << j))) &&
-    !(data[a] & (16 << j)) &&
-    !(data[b] & (16 << i))
-  )
+  return openCorner(data[idx], data[a], data[b], 16 << i, 16 << j)
 }
 // A weighted A* search. Use a compact local window before expanding to campus size.
 function search(g, start, goal, margin) {

@@ -1,0 +1,237 @@
+import assert from 'node:assert/strict'
+import { launch, site } from './browser.mjs'
+
+const browser = await launch()
+const errors = []
+try {
+  const page = await browser.newPage({
+    viewport: { width: 390, height: 844 },
+    hasTouch: true,
+    isMobile: true,
+    deviceScaleFactor: 2,
+  })
+  const tap = (s) => page.locator(s).tap()
+  page.on('pageerror', (e) => errors.push(e.message))
+  await page.goto(site)
+  await page.waitForFunction(() => window.qa?.game, null, { timeout: 90000 })
+  await page.evaluate(() => {
+    qa.manual = true
+    qa.step = (n = 1, values = {}) => {
+      for (let i = 0; i < n; i++) {
+        qa.game.update(1 / 60, i / 60, { x: 0, z: 0, rise: 0, fast: false, ...values })
+        qa.ui.tick(1 / 60)
+      }
+      qa.ui.update()
+    }
+  })
+  const update = () =>
+    page.evaluate(() => {
+      qa.step()
+      qa.draw()
+    })
+  await tap('.home-games')
+  await tap('[data-game=bike]')
+  await update()
+  assert.equal(await page.locator('.interact').innerText(), 'Dismount bike')
+  await tap('.interact')
+  await update()
+  assert.match(await page.locator('.interact').innerText(), /Ride a bicycle/)
+  await tap('.interact')
+  await update()
+  await page.keyboard.press('v')
+  const racks = await page.evaluate(async () => {
+    const { game, atlas, space, step, input } = qa
+    const { p } = game
+    const { rentalSpot, bikeRacks, rackNearby, rollsThrough } = await import('/src/riding.js')
+    const ensure = (ok, message) => {
+      if (!ok) throw Error(message)
+    }
+    ensure(p.ride === 1 && p.mode === 'first', 'First person on a bicycle')
+    step(60, { z: 1 })
+    const velocity = p.rideSpeed
+    ensure(velocity > 3, 'No acceleration')
+    step(10)
+    ensure(p.rideSpeed > 0 && p.rideSpeed < velocity, 'No coasting')
+    step(40, { z: -1 })
+    ensure(!p.rideSpeed, 'No braking')
+    game.toggleView()
+    step(1)
+    ensure(qa.scene.getObjectByName('Campus bicycle')?.parent?.visible, 'Missing bike model')
+    game.flight()
+    step()
+    ensure(p.mode === 'fly' && !p.ride, 'Ride persisted in flight')
+    game.flight()
+    // Each rack should offer the action and a usable departure heading.
+    for (const rack of bikeRacks) {
+      const spot = rentalSpot(rack)
+      game.go(spot)
+      step()
+      ensure(p.hint?.type === 'rent', 'Missing rack prompt')
+      game.act()
+      step(92, { z: 1, fast: true })
+      ensure(p.ride === 1 && Math.hypot(p.x - spot.x, p.z - spot.z) > 1.45, 'Stuck at a rack')
+      game.mount(0)
+      ensure(!space.solid(p.x, p.y, p.z, 0.244), 'Dismounted inside an obstacle')
+    }
+    // Actual descending road between two groups of bicycle stands. Follow
+    // it with only the same forward, turn, sprint and brake axes as a pad.
+    const near = (x, z) => bikeRacks.find((q) => Math.hypot(q.x - x, q.z - z) < 0.1)
+    const start = rentalSpot(near(552.71, -126.05))
+    const end = rentalSpot(near(545.83, -44.31))
+    game.go(start)
+    step()
+    const height = p.y
+    const pad = { axes: [0, 0, 0, 0], buttons: [{}, {}, { pressed: true }] }
+    Object.defineProperty(navigator, 'getGamepads', { value: () => [pad], configurable: true })
+    input.read(1 / 60)
+    pad.buttons[2].pressed = false
+    input.read(1 / 60)
+    ensure(p.ride === 1, 'Controller failed to mount')
+    let braked = false
+    for (let frame = 0; frame < 900; frame++) {
+      const dx = p.x - end.x,
+        dz = p.z - end.z
+      const distance = Math.hypot(dx, dz)
+      if (distance < 1) break
+      if (!braked && height - p.y > 1.5 && p.rideSpeed > 7) {
+        step(37, { z: -1 })
+        ensure(p.rideSpeed < 4, 'Downhill braking failed')
+        braked = true
+      }
+      const angle = Math.atan2(dx, dz) - p.yaw
+      const diff = Math.atan2(Math.sin(angle), Math.cos(angle))
+      step(1, { x: Math.min(1, Math.max(-1, -diff * 10)), z: Math.abs(diff) < 0.45 ? 1 : 0, fast: true })
+      ensure(!space.solid(p.x, p.y, p.z, 0.235), 'Rode through wall')
+    }
+    ensure(braked && height - p.y > 4 && rackNearby(p), 'Did not reach the lower rack')
+    pad.buttons[2].pressed = true
+    input.read(1 / 60)
+    delete navigator.getGamepads
+    ensure(!p.ride, 'Controller failed to dismount')
+    ensure(game.mount(1), 'Could not borrow at second rack')
+    ensure(!rollsThrough(p, p.x, p.y + 0.18, p.z), 'Bicycle climbed a stair')
+    game.go(atlas.search('AQ 3182')[0])
+    step()
+    ensure(!p.ride && !game.mount(2) && !game.mount(1), 'Rode inside')
+    return bikeRacks.length
+  })
+  console.log(
+    racks,
+    'rack departures, first/third person, touch and controller prompts, downhill braking, indoor reset passed',
+  )
+  await page.keyboard.press('i')
+  await tap('[data-game=skate]')
+  await page.evaluate(() => qa.step(42, { z: 1 }))
+  assert.ok(
+    await page.evaluate(
+      () => qa.game.p.ride === 2 && qa.game.p.rideSpeed > 1 && !!qa.scene.getObjectByName('Longboard'),
+    ),
+  )
+  await tap('.interact')
+  await page.keyboard.press('c')
+  for (const type of ['shoes', 'pants']) await tap(`[data-pref=${type}][data-n="3"]`)
+  for (const [width, height] of [
+    [320, 568],
+    [568, 320],
+    [390, 844],
+  ]) {
+    await page.setViewportSize({ width, height })
+    const visible = await page.evaluate(() => {
+      const panel = document.querySelector('#panel').getBoundingClientRect()
+      const targets = ['#mirror', '#save-look', '.style-groups', '.dismiss']
+      return targets.every((sel) => {
+        const rect = document.querySelector(sel).getBoundingClientRect()
+        return (
+          rect.height > 0 &&
+          rect.top >= panel.top - 1 &&
+          rect.bottom <= panel.bottom + 1 &&
+          rect.left >= panel.left - 1 &&
+          rect.right <= panel.right + 1
+        )
+      })
+    })
+    assert.ok(visible, 'Wardrobe cropped at ' + width + ' × ' + height)
+  }
+  await tap('[aria-label="Previous scarf"]')
+  await tap('[aria-controls="appearance"]')
+  await tap('[aria-label="Next headphones"]')
+  await tap('#save-look')
+  const { outfit } = await page.evaluate(() => JSON.parse(localStorage.getItem('burnaby.v1')))
+  assert.equal(outfit.pants, 3)
+  assert.equal(outfit.shoes, 3)
+  assert.equal(outfit.headphones, 1)
+  assert.equal(outfit.scarf, 3)
+  for (let i = 0; i < 5; i++) {
+    await page.keyboard.press('i')
+    await tap(`[data-gesture="${i}"]`)
+    assert.equal(
+      await page.evaluate(() => {
+        qa.step()
+        return qa.game.p.wave > 1 && qa.game.p.emote
+      }),
+      i,
+    )
+  }
+  await page.keyboard.press('i')
+  await tap('[data-game=ball]')
+  await update()
+  await tap('.interact')
+  await update()
+  for (const [width, height] of [
+    [390, 844],
+    [320, 568],
+    [568, 320],
+    [844, 390],
+  ]) {
+    await page.setViewportSize({ width, height })
+    const bounds = await page.evaluate(() => {
+      qa.step()
+      const { bottom } = document.querySelector('.shot-meter').getBoundingClientRect()
+      const { top } = document.querySelector('.interact').getBoundingClientRect()
+      return { top, bottom }
+    })
+    assert.ok(bounds.bottom <= bounds.top, `Shot meter covers the action at ${width} x ${height}`)
+  }
+  const totals = await page.evaluate(() => {
+    const { ui } = qa,
+      hub = ui.games
+    hub.endFree()
+    hub.free('ball')
+    const now = performance.now.bind(performance)
+    let time = now()
+    performance.now = () => time
+    const results = []
+    for (const timing of [483, 200, 483]) {
+      ui.act('interact')
+      time += timing
+      ui.act('interact')
+      for (let i = 0; i < 140; i++) {
+        time += 1000 / 60
+        hub.tick(1 / 60)
+      }
+      results.push(document.querySelector('.shot-meter b').textContent)
+    }
+    performance.now = now
+    return results
+  })
+  assert.deepEqual(totals, ['Hoops · 1 / 1', 'Hoops · 1 / 2', 'Hoops · 2 / 3'])
+  await page.keyboard.press('i')
+  await tap('[data-game=snowball]')
+  const snow = await page.evaluate(() => {
+    const { game, ui, scene } = qa
+    qa.step()
+    const before = scene.children.length
+    const mode = game.p.snowDay
+    ui.act('interact')
+    const launched = scene.children.length > before
+    for (let i = 0; i < 360; i++) ui.tick(1 / 60)
+    const clear = scene.children.length === before
+    ui.act('weather')
+    return [mode, launched, clear, !game.p.sport && !game.p.snowDay]
+  })
+  assert.deepEqual(snow, [true, true, true, true])
+  assert.deepEqual(errors, [])
+  console.log('Skateboard, outfit and gestures, basketball timing, snowballs and mobile layouts passed')
+} finally {
+  await browser.close()
+}

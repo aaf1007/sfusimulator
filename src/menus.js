@@ -1,3 +1,4 @@
+import { hosted } from './online-api.js'
 import { weatherChoices } from './weather.js'
 import { icon } from './icons.js'
 import { times } from './sky.js'
@@ -5,6 +6,13 @@ import { times } from './sky.js'
 export const dayIcons = ['morning', 'sun', 'golden', 'dusk', 'moon']
 const keys = [
   ['Move', 'W A S D'],
+  ['Games, rides and gestures', 'I'],
+  ...(hosted
+    ? [
+        ['Nearby chat', 'U'],
+        ['Wave', 'N'],
+      ]
+    : []),
   ['Look around', 'Drag / arrows'],
   ['Run', 'Shift'],
   ['Jump', 'Space'],
@@ -59,6 +67,7 @@ export function menu(panel, name, props) {
       ${select('weather', 'Weather', weatherChoices)}
       <h3>View &amp; movement</h3>
       ${select('quality', 'Graphics', ['Performance', 'Balanced', 'High'])}
+      ${tick('adaptive', 'Adjust resolution for smoother play')}
       ${range('fov', 'Field of view', 48, 90, 1, '°')}
       ${range('sensitivity', 'Look sensitivity', 0.3, 2.4, 0.1, '×')}
       ${tick('invert', 'Invert vertical look')}${tick('motion', 'Camera motion')}${tick('people', 'Campus pedestrians')}${tick('hints', 'Show tips at start')}
@@ -77,7 +86,7 @@ export function menu(panel, name, props) {
       <p>Surrounding terrain from ${link('https://github.com/tilezen/joerd/blob/master/docs/attribution.md', 'Mapzen Terrain Tiles')}.</p>
       <p>Regional land cover © ${link('https://doi.org/10.5281/zenodo.7254221', 'ESA WorldCover project 2021')} / Contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium. The regional layer uses resampled classes under ${link('https://creativecommons.org/licenses/by/4.0/', 'CC BY 4.0')}.</p>
       <p>Graphics built with Three.js and Earcut. Icons by Lucide. Typefaces are Archivo, Manrope, and IBM Plex Mono. <a id="licenses" download="SFU-Simulator-licenses.txt">Software licences ${icon('open')}</a></p>
-      <h3>Privacy</h3><p>The game keeps your preferences and visits on this device. No sign-in or location access is required. In an invited group walk, players share their virtual position, outfit and gestures through the local host. Drawings stay in this tab.</p>`
+      <h3>Privacy</h3><p>The game keeps your preferences and visits on this device. No sign-in or location access is required. ${hosted ? 'Online play shares game location, outfit and gestures. Passkey profiles allow friends, nearby chat and opt-in shared drawings. Session cookies last seven days. Reports expire after 14 days. Anonymous activity counts and error categories are kept for 30 days. Enable Do Not Track or Global Privacy Control to opt out of activity counts.' : 'In a local group walk, players share their virtual position, outfit and gestures through the local host. Drawings stay in this tab.'}</p>`
   }
   panel.innerHTML = `<header><h2 id="panel-title">${heading[name]}</h2><button data-act="close" class="dismiss" aria-label="Close">${icon('x')}</button></header><section class="scrollbody scroller">${content}</section>`
   const a = panel.querySelector('#map-data')
@@ -102,7 +111,7 @@ export function menu(panel, name, props) {
       }
       if (key === 'music' || key === 'sound') audio.mode(options.sound)
       if (key === 'volume') audio.volume()
-      if (key === 'quality') apply()
+      if (key === 'quality' || key === 'adaptive') apply()
       prefs.save()
       renderDay()
     }
@@ -118,17 +127,18 @@ export function menu(panel, name, props) {
 
 // Show room tools only when a player can use them. Keyboard bindings stay
 // available while walking, even when the menu has never been opened.
-export function pauseMenu(panel, game, { seats, board }) {
+export function pauseMenu(panel, game, { seats, board, online }) {
   const { p } = game
-  const [name, area] = game.place()
+  const mystery = ['room', 'guess'].includes(p.challenge)
+  const [name, area] = mystery ? ['Challenge in progress', 'Look around for clues'] : game.place()
   const row = (act, label, symbol, key = '') =>
     `<button data-act="${act}">${icon(symbol)}${label}${key ? `<kbd>${key}</kbd>` : ''}</button>`
   const indoors = p.plan
     ? `<div class="floor-actions">
     ${seats ? row('seats', 'Choose a seat', 'seat', 'J') : ''}
     ${board ? row('board', 'Classroom board', 'notes', 'K') : ''}
-    ${row('levels', 'Change floor', 'layers', 'Q')}
-    ${row('exit', 'Go outside', 'exit', 'X')}
+    ${p.challenge ? '' : row('levels', 'Change floor', 'layers', 'Q')}
+    ${p.challenge ? '' : row('exit', 'Go outside', 'exit', 'X')}
   </div>`
     : ''
   panel.className = 'pause'
@@ -137,18 +147,22 @@ export function pauseMenu(panel, game, { seats, board }) {
     <section class="scroller">
     ${indoors}
     <div>
-    ${row('map', 'Campus map', 'map', 'M')}
+    ${p.challenge ? row('endGame', 'End challenge', 'flag') : row('games', 'Campus games', 'games', 'I')}
+    ${p.sport || p.ride ? row('endFree', p.ride ? 'Step off' : p.sport === 'snow' ? 'Stop throwing snowballs' : 'Leave basketball', 'exit') : ''}
+    ${hosted && !p.challenge ? row('friends', 'Online campus', 'friends') : ''}
+    ${online && p.challenge ? row('leaveOnline', 'Leave online campus', 'exit') : ''}
+    ${mystery ? '' : row('map', 'Campus map', 'map', 'M')}
     ${row('closet', 'Customize', 'shirt', 'C')}
-    ${row('photo', 'Photo mode', 'camera', 'P')}
+    ${p.challenge ? '' : row('photo', 'Photo mode', 'camera', 'P')}
     ${p.seat || p.mode === 'fly' ? '' : row('view', p.mode === 'first' ? 'Third person' : 'First person', 'eye', 'V')}
-    ${p.plan ? '' : row('fly', p.mode === 'fly' ? 'Land' : 'Fly', 'fly', 'F')}
+    ${p.plan || p.challenge ? '' : row('fly', p.mode === 'fly' ? 'Land' : 'Fly', 'fly', 'F')}
     </div>
     <div>
     ${row('settings', 'Settings', 'settings')}
     ${row('help', 'Controls', 'keys', '?')}
     </div>
     <div>
-    ${row('reset', 'Return to pond', 'undo', 'R')}
+    ${p.challenge ? '' : row('reset', 'Return to pond', 'undo', 'R')}
     ${row('home', 'Title screen', 'home')}
     </div>
     </section>
@@ -156,6 +170,10 @@ export function pauseMenu(panel, game, { seats, board }) {
   panel.querySelector('h2').textContent = name
   panel.querySelector('small').textContent = area
   const copy = panel.querySelector('.copy-place')
+  if (mystery) {
+    copy.closest('footer').remove()
+    return
+  }
   copy.onclick = async () => {
     // Only virtual coordinates. No URL, invite key or player data.
     const text = [

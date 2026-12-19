@@ -1,3 +1,4 @@
+import { rider } from './riding.js'
 import { gait } from './gait.js'
 import * as T from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
@@ -12,8 +13,23 @@ export const outfits = {
   style: ['Waves', 'Bob', 'Curls', 'Bun', 'Cap', 'Toque'],
   pack: ['Ink', 'Sand', 'Forest', 'None'],
   glasses: ['Off', 'On'],
+  headphones: ['Off', 'Graphite', 'Ivory', 'Crimson'],
+  scarf: ['None', 'Varsity', 'Frost', 'Pine'],
+  pants: ['#333848', '#665843', '#677e98', '#2f554c', '#1c1d21'],
+  shoes: ['#faf2df', '#252a2f', '#b82032', '#2c647a', '#edb446'],
 }
-export const defaults = { hoodie: 0, skin: 1, hair: 0, style: 0, pack: 0, glasses: 0 }
+export const defaults = {
+  hoodie: 0,
+  skin: 1,
+  hair: 0,
+  style: 0,
+  pack: 0,
+  glasses: 0,
+  pants: 0,
+  shoes: 0,
+  headphones: 0,
+  scarf: 0,
+}
 export function clothing(raw) {
   const r = { ...defaults }
   if (raw) for (const k in r) if (Number.isInteger(raw[k]) && outfits[k][raw[k]] != null) r[k] = raw[k]
@@ -103,12 +119,12 @@ function build(simplified) {
     parent.add(m)
     return m
   }
-  return { ball, soft, rod, hoop, surface, bone }
+  return { ball, soft, rod, hoop, surface, bone, mesh }
 }
 
 export function student(options = defaults, simplified = false) {
   const opt = clothing(options),
-    { ball, soft, rod, hoop, surface, bone } = build(simplified),
+    { ball, soft, rod, hoop, surface, bone, mesh } = build(simplified),
     root = new T.Group()
   const shade = (color, v) => C(color).multiplyScalar(v)
   const { style, glasses } = opt,
@@ -118,8 +134,8 @@ export function student(options = defaults, simplified = false) {
     trim = shade(coat, 0.61),
     stitch = shade(coat, 1.22)
   const dark = 0x191e2a,
-    pants = 0x333848,
-    cuff = 0x242735,
+    pants = outfits.pants[opt.pants],
+    cuff = shade(pants, 0.55),
     sole = 0xd8cdb7,
     white = 0xfaf2df,
     black = 0x16131b,
@@ -227,6 +243,45 @@ export function student(options = defaults, simplified = false) {
         soft(i * 0.023, 0.224, 0.309, 0.013, 0.003, 0.006, 0, shade(stripe, 1.33))
     }
   }
+  if (opt.scarf) {
+    const knit = [null, 0xac1533, 0x8ab7d1, 0x1a5a4c][opt.scarf]
+    const border = opt.scarf === 2 ? 0x223855 : white
+    // Use the hood as the back of the loop. The long end follows the torso
+    // when leaning over the handlebars or gesturing.
+    soft(-0.085, 0.335, -0.156, 0.093, 0.268, 0.035, 0.012, knit, -0.076, -0.06)
+    for (const y of [0.225, 0.248]) soft(-0.091, y, -0.181, 0.094, 0.01, 0.004, 0.001, border, -0.076)
+    for (let i = -3; i <= 3; i++)
+      rod(
+        [-0.093 + i * 0.013, 0.212, -0.163],
+        [-0.093 + i * 0.013, 0.18 + 0.003 * (i % 2), -0.167],
+        0.004,
+        knit,
+      )
+    surface(
+      [
+        [0.412, 0.14, 0.143, -0.015],
+        [0.437, 0.185, 0.169, -0.011],
+        [0.473, 0.179, 0.168, -0.01],
+      ],
+      knit,
+    )
+    surface(
+      [
+        [0.457, 0.17, 0.16, -0.009],
+        [0.478, 0.19, 0.164, -0.008],
+        [0.492, 0.184, 0.156, -0.009],
+      ],
+      border,
+    )
+    surface(
+      [
+        [0.49, 0.181, 0.15, -0.006],
+        [0.516, 0.167, 0.143, -0.004],
+        [0.535, 0.123, 0.115, -0.005],
+      ],
+      knit,
+    )
+  }
   const torso = bone(hips, 0, 0.004, 0, 'torso')
   surface(
     [
@@ -329,6 +384,19 @@ export function student(options = defaults, simplified = false) {
     ball(0, 0.368, 0.017, 0.045, 0.044, 0.047, trim)
     soft(0, 0.178, -0.152, 0.054, 0.035, 0.003, 0.001, white)
   }
+  if (opt.headphones) {
+    const shell = [null, 0x323b49, white, 0xbe183b][opt.headphones]
+    const arch = new T.TorusGeometry(0.176, 0.012, 6, 22, PI)
+    arch.scale(1, style === 5 ? 1.42 : style === 4 ? 1.2 : 1.296, 1.9)
+    mesh(arch, shell, 0, 0.132, 0.006)
+    for (const s of [-1, 1]) {
+      rod([s * 0.177, 0.154, 0], [s * 0.177, 0.091, 0], 0.012, steel)
+      ball(s * 0.145, 0.099, 0, 0.03, 0.064, 0.06, dark)
+      rod([s * 0.161, 0.099, 0], [s * 0.19, 0.099, 0], 0.06, shell, 0.052, 18)
+      rod([s * 0.188, 0.099, 0], [s * 0.193, 0.099, 0], 0.041, steel, 0.04, 18)
+      rod([s * 0.192, 0.099, 0], [s * 0.198, 0.099, 0], 0.035, shell, 0.031, 18)
+    }
+  }
   const head = bone(torso, 0, 0.513, -0.009, 'head')
   let eyes
   if (!simplified) {
@@ -375,8 +443,8 @@ export function student(options = defaults, simplified = false) {
     rod([0, -0.452, 0], [0, -0.389, 0], 0.047, white)
     const shin = bone(upper, 0, -0.435, 0, 'shin')
     soft(0, -0.061, -0.052, 0.148, 0.053, 0.278, 0.023, sole)
-    soft(0, -0.018, -0.051, 0.143, 0.084, 0.259, 0.037, white)
-    soft(0, 0.01, 0.001, 0.139, 0.078, 0.16, 0.028, 0xddd8cc)
+    soft(0, -0.018, -0.051, 0.143, 0.084, 0.259, 0.037, outfits.shoes[opt.shoes])
+    soft(0, 0.01, 0.001, 0.139, 0.078, 0.16, 0.028, shade(outfits.shoes[opt.shoes], 0.79))
     soft(s * 0.069, -0.008, -0.044, 0.009, 0.026, 0.126, 0.004, trim, 0, -0.18)
     if (!simplified)
       for (let j = 0; j < 4; j++)
@@ -429,6 +497,7 @@ export function student(options = defaults, simplified = false) {
     if (m.isMesh) meshes.push(m)
   })
   const step = gait(root, hips, legs)
+  const vehicle = rider(root)
   function pose(
     t,
     phase = 0,
@@ -440,6 +509,8 @@ export function student(options = defaults, simplified = false) {
     seated = false,
     ground = null,
     wave = 0,
+    ride = 0,
+    emote = 0,
   ) {
     const m = clamp(speed / 1.295),
       r = clamp(running) * m,
@@ -448,7 +519,8 @@ export function student(options = defaults, simplified = false) {
       const tick = (t + 0.182 * Math.sin(t * 0.65) + 0.11 * Math.sin(t * 1.12) + 1.479) % 3.861
       eyes.scale.y = 1 - 0.92 * clamp(1 - Math.abs(tick - 0.085) / 0.075)
     }
-    step(t, phase, speed, running, air, seated, ground)
+    vehicle(ride, phase, speed, turn, ground)
+    step(t, phase, speed, running, air, seated, ground, ride)
     torso.position.y = 0.004 + Math.sin(t * 2.59) * 0.004
     torso.rotation.set(
       -0.027 - 0.079 * m - 0.18 * r - 0.083 * air,
@@ -462,6 +534,15 @@ export function student(options = defaults, simplified = false) {
       turn * 0.045 + 0.026 * swing,
       'YXZ',
     )
+    const gesture = ride || seated ? 0 : clamp(Math.min(wave, 1.72 - wave) * 4.55)
+    if (ride) {
+      torso.rotation.set(ride === 1 ? -0.404 : -0.16, ride === 1 ? 0 : 0.58, -turn * 0.08)
+      head.rotation.set(ride === 1 ? 0.35 : 0.1, ride === 1 ? look : look - 0.59, 0)
+    } else if (emote === 2 && gesture) {
+      torso.rotation.y += gesture * Math.sin(wave * 8) * 0.45
+      torso.rotation.z += gesture * Math.cos(wave * 8) * 0.24
+      head.rotation.x += gesture * Math.sin(wave * 16) * 0.18
+    }
     for (const { s, shoulder, elbow } of arms) {
       shoulder.rotation.x = seated
         ? 0.34
@@ -474,12 +555,34 @@ export function student(options = defaults, simplified = false) {
         ? 1.09
         : 0.264 + m * 0.174 + r * 0.904 + air * 0.23 + 0.091 * m * s * Math.cos(TAU * (phase - 0.093))
       elbow.rotation.z = -s * 0.178
-      if (wave > 0 && s > 0) {
-        const blend = clamp(Math.min(wave, 1.72 - wave) * 4.55)
-        shoulder.rotation.z += (1.968 - shoulder.rotation.z) * blend
-        shoulder.rotation.x += (0.258 - shoulder.rotation.x) * blend
-        elbow.rotation.z += (0.66 + Math.sin(wave * 14.05) * 0.433 - elbow.rotation.z) * blend
-        elbow.rotation.x += (0.202 - elbow.rotation.x) * blend
+      if (ride === 1) {
+        // A pitched torso puts the shoulders over the crank. Solve the
+        // sleeve and forearm to the grips in the bike's sagittal plane.
+        const dy = hips.position.y + torso.position.y + 0.386 * Math.cos(0.404) - 1.054
+        const dz = 0.495 + hips.position.z - 0.386 * Math.sin(0.404)
+        const bend = Math.acos(
+          clamp((dy * dy + dz * dz - 0.302 ** 2 - 0.322 ** 2) / (2 * 0.302 * 0.322), -1, 1),
+        )
+        const upper =
+          Math.atan2(dz, dy) - Math.atan2(0.322 * Math.sin(bend), 0.302 + 0.322 * Math.cos(bend))
+        shoulder.rotation.set(upper + 0.404, 0, 0)
+        elbow.rotation.set(bend, 0, 0)
+      } else if (ride === 2) {
+        shoulder.rotation.set(0.18 * s, 0, s * (0.68 + 0.22 * turn))
+        elbow.rotation.set(0.45, 0, 0)
+      } else if (gesture) {
+        let reach
+        if (emote === 0 && s > 0) reach = [0.258, 1.968, 0.202, 0.66 + Math.sin(wave * 14.05) * 0.433]
+        if (emote === 1) reach = [0.24, s * 2.53, 0.37, s * (0.35 + 0.17 * Math.cos(wave * 14))]
+        if (emote === 2) reach = [0.82 + 0.73 * s * Math.sin(wave * 8), s * 1.25, 1.04, s * 0.32]
+        if (emote === 3 && s > 0) reach = [1.495, 0.095, 0.12, 0]
+        if (emote === 4) reach = [0.76, s * 0.055, 1.41, -s * (0.454 + 0.365 * Math.cos(19 * wave))]
+        if (reach) {
+          shoulder.rotation.x += (reach[0] - shoulder.rotation.x) * gesture
+          shoulder.rotation.z += (reach[1] - shoulder.rotation.z) * gesture
+          elbow.rotation.x += (reach[2] - elbow.rotation.x) * gesture
+          elbow.rotation.z += (reach[3] - elbow.rotation.z) * gesture
+        }
       }
     }
     shadow.visible = air < 0.49 && !seated

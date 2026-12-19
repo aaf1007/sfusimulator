@@ -19,6 +19,7 @@ export function preferences() {
       : mobile
         ? 'Performance'
         : 'Balanced',
+    adaptive: bool('adaptive', true),
     sensitivity: num('sensitivity', 1, 0.3, 2.4),
     volume: num('volume', 0.48, 0, 1),
     fov: num('fov', 64, 48, 90),

@@ -1,0 +1,280 @@
+import { cleanPose, names } from '../src/party-protocol.mjs'
+import { allow, capacity, drawing, moderated, nearby, token } from './rules.js'
+import { answer, challenge, checkMove, finish, tickRound } from './chase.js'
+
+const boardKey = (p) => (p?.level && p.room ? p.level + '/' + p.room : null)
+const publicPlayer = (p) => ({
+  id: p.id,
+  slot: p.slot,
+  serial: p.serial,
+  name: p.name,
+  member: p.member,
+})
+const reasons = ['Harassment', 'Unsafe chat', 'Inappropriate board', 'Disruptive play', 'Other']
+
+export class Walk {
+  constructor({ release, report }) {
+    this.release = release
+    this.report = report
+    this.players = new Map()
+    this.boards = new Map()
+    this.serial = 0
+    this.dirty = false
+  }
+  join(grant, send, close, now) {
+    const old = this.players.get(grant.id)
+    if (old) this.leave(old, 'Rejoined on another connection', 4001)
+    if (this.players.size >= capacity) return null
+    const slots = new Set(Array.from(this.players.values(), (p) => p.slot))
+    const slot = names.findIndex((_, i) => !slots.has(i))
+    const p = {
+      id: grant.id,
+      slot,
+      serial: ++this.serial,
+      lease: grant.lease,
+      name: grant.name || names[slot],
+      member: !!grant.name,
+      blocked: new Set(grant.blocked),
+      expires: grant.expires,
+      pose: null,
+      revision: 0,
+      moved: now,
+      last: now,
+      next: new Map(),
+      messages: [],
+      count: 0,
+      window: now,
+      send,
+      close,
+      notice: (text) => send({ type: 'notice', text }),
+      canSee: (other) => !!other && !p.blocked.has(other.id) && !other.blocked.has(p.id),
+    }
+    this.players.set(p.id, p)
+    p.send({
+      type: 'welcome',
+      ...publicPlayer(p),
+      number: grant.number,
+      private: grant.private,
+      capacity,
+    })
+    this.roster()
+    return p
+  }
+  leave(p, reason, code = 1000) {
+    if (!p || this.players.get(p.id) !== p) return
+    this.players.delete(p.id)
+    finish(p.round, 'Player left')
+    for (const other of this.players.values()) if (other.invite?.from === p) other.invite = null
+    p.close(code, reason)
+    this.release(p)
+    if (!this.players.size) this.boards.clear()
+    this.roster()
+  }
+  roster() {
+    const players = [...this.players.values()]
+    for (const p of players)
+      p.send({
+        type: 'roster',
+        count: players.length,
+        players: players.filter((q) => q !== p && p.canSee(q)).map(publicPlayer),
+      })
+    this.dirty = true
+  }
+  blocks(id, ids) {
+    const p = this.players.get(id)
+    if (!p) return
+    p.blocked = new Set(ids)
+    for (const item of this.boards.values()) {
+      if (item.packet.id === id) item.blocked = p.blocked
+    }
+    if (p.round && (!p.canSee(p.round.runner) || !p.canSee(p.round.chaser)))
+      finish(p.round, 'Round ended')
+    for (const other of this.players.values()) {
+      if (other.invite && !other.canSee(other.invite.from)) other.invite = null
+      const board = this.boards.get(other.watching)
+      if (board && (board.packet.id === id || other === p)) this.snapshot(other, other.watching)
+    }
+    this.roster()
+  }
+  receive(p, raw, now) {
+    if (!p || this.players.get(p.id) !== p) return
+    if (typeof raw !== 'string' || raw.length > 48000) return this.leave(p, 'Invalid packet', 1009)
+    if (now - p.window >= 1000) {
+      p.window = now
+      p.count = 0
+    }
+    if (++p.count > 35) return this.leave(p, 'Slow down', 1008)
+    let m
+    try {
+      m = JSON.parse(raw)
+    } catch {
+      return
+    }
+    if (!m || typeof m !== 'object' || (m.type !== 'board' && raw.length > 1500)) return
+    p.last = now
+    if (m.type === 'pose') {
+      if (!allow(p, 'pose', now, 45)) return
+      const v = cleanPose(m.pose)
+      if (!v) return
+      if (p.pose && p.pose.wear.join() !== v.wear.join() && !allow(p, 'dress', now, 600))
+        v.wear = p.pose.wear
+      checkMove(p, v, now)
+      p.moved = now
+      if (p.watching !== boardKey(v)) p.watching = null
+      p.pose = v
+      p.revision++
+      this.dirty = true
+      return
+    }
+    if (m.type === 'leave') return this.leave(p, 'Left campus')
+    if (m.type === 'ping') return p.send({ type: 'pong' })
+    if (!p.pose) return
+    const target = this.players.get(m.peer)
+    switch (m.type) {
+      case 'challenge':
+        if (p.canSee(target)) challenge(p, target, m.kind, now)
+        break
+      case 'answer':
+        answer(p, m.accept === true, now)
+        break
+      case 'cancel':
+        finish(p.round, 'Round cancelled')
+        break
+      case 'chat':
+        this.chat(p, m, now)
+        break
+      case 'watch':
+      case 'board':
+        this.board(p, m, now)
+        break
+      case 'throw':
+        this.projectile(p, m, now)
+        break
+      case 'report': {
+        if (!target || target === p || !reasons.includes(m.reason)) return
+        if (!allow(p, 'report', now, 15000)) return p.notice('Please wait before reporting again.')
+        const evidence = p.messages.filter((q) => q.id === target.id && now - q.at < 300000).slice(-4)
+        const board = this.boards.get(p.watching)?.packet
+        const record = { messages: evidence }
+        if (m.reason === 'Inappropriate board' && board?.id === target.id && p.canSee(target))
+          record.board = { key: board.key, at: board.at, strokes: board.strokes, aspect: board.aspect }
+        Promise.resolve(this.report(p.id, target.id, m.reason, JSON.stringify(record))).then(
+          () => p.notice('Report sent for review.'),
+          () => p.notice('Report could not be saved. Block this player and try again.'),
+        )
+        break
+      }
+    }
+  }
+  chat(p, m, now) {
+    if (!p.member) return p.notice('Sign in to send messages.')
+    if (!allow(p, 'chat', now, 1200)) return p.notice('Give everyone a moment to reply.')
+    const text = moderated(m.text)
+    if (!text)
+      return p.notice('Message not sent. Keep it friendly and leave out links and contact details.')
+    if (
+      p.messages.some(
+        (q) => q.id === p.id && now - q.at < 10000 && q.text.toLowerCase() === text.toLowerCase(),
+      )
+    )
+      return p.notice('Please avoid repeating the same message.')
+    const packet = { type: 'chat', id: p.id, name: p.name, text, at: now }
+    for (const q of this.players.values()) {
+      if (!q.canSee(p) || !nearby(p.pose, q.pose, 18)) continue
+      q.messages.push(packet)
+      if (q.messages.length > 24) q.messages.shift()
+      q.send(packet)
+    }
+  }
+  snapshot(viewer, key) {
+    // Keep the author's block list separate from the public drawing. It
+    // applies even after they leave or another viewer opens this board.
+    const board = this.boards.get(key)
+    const visible = board && !viewer.blocked.has(board.packet.id) && !board.blocked.has(viewer.id)
+    viewer.send(
+      visible
+        ? board.packet
+        : { type: 'board', key, revision: board?.packet.revision ?? null, strokes: [] },
+    )
+  }
+  removeBoard(key) {
+    this.boards.delete(key)
+    for (const viewer of this.players.values()) if (viewer.watching === key) this.snapshot(viewer, key)
+  }
+  board(p, m, now) {
+    const key = boardKey(p.pose)
+    if (!key || m.key !== key) return
+    const previous = this.boards.get(key)?.packet
+    if (m.type === 'watch') {
+      if (!allow(p, 'watch', now, 250)) return
+      p.watching = m.on ? key : null
+      if (m.on) this.snapshot(p, key)
+      return
+    }
+    if (!p.member || p.watching !== key) return p.notice('Sign in and join the classroom board first.')
+    if (!allow(p, 'board', now, 1000)) return p.notice('Wait a moment before sharing again.')
+    if ((previous?.revision ?? null) !== m.revision) {
+      this.snapshot(p, key)
+      return p.notice('Board changed. Reopen it before sharing.')
+    }
+    const strokes = drawing(m.strokes)
+    if (!strokes) return p.notice('Board not shared. Try fewer lines and keep text appropriate.')
+    const packet = {
+      type: 'board',
+      id: p.id,
+      name: p.name,
+      key,
+      at: now,
+      revision: token(),
+      strokes,
+      raised: !!m.raised,
+      aspect: Number.isFinite(m.aspect) && m.aspect >= 1 && m.aspect <= 8 ? m.aspect : 2.5,
+    }
+    this.boards.delete(key)
+    this.boards.set(key, { packet, blocked: p.blocked })
+    if (this.boards.size > 32) this.removeBoard(this.boards.keys().next().value)
+    for (const q of this.players.values())
+      if (q.watching === key && boardKey(q.pose) === key) this.snapshot(q, key)
+  }
+  projectile(p, m, now) {
+    if (!['snow', 'ball'].includes(m.kind) || !allow(p, 'throw', now, 550)) return
+    if (
+      !Array.isArray(m.velocity) ||
+      m.velocity.length !== 3 ||
+      !m.velocity.every(Number.isFinite) ||
+      Math.hypot(...m.velocity) > 27
+    )
+      return
+    for (const q of this.players.values()) {
+      if (q !== p && q.canSee(p) && nearby(q.pose, p.pose, 45))
+        q.send({
+          type: 'throw',
+          kind: m.kind,
+          id: p.id,
+          velocity: m.velocity,
+          origin: [p.pose.x, p.pose.y + 1.55, p.pose.z],
+        })
+    }
+  }
+  tick(now) {
+    for (const p of this.players.values()) {
+      if (now > p.expires || now - p.last > 24000) {
+        this.leave(p, 'Session timed out', 4002)
+        continue
+      }
+      if (p.round?.chaser === p) tickRound(p.round, now)
+    }
+    for (const [key, board] of this.boards) if (now - board.packet.at > 900000) this.removeBoard(key)
+    if (!this.dirty) return
+    this.dirty = false
+    const active = [...this.players.values()].filter((p) => p.pose)
+    for (const p of this.players.values()) {
+      // Never transmit a hider's coordinates to the seeker during the head start.
+      const blind = p.round?.chaser === p && p.round.kind === 'hide' && now < p.round.release
+      const peers = active
+        .filter((q) => q !== p && p.canSee(q) && !(blind && q === p.round.runner))
+        .map((q) => ({ slot: q.slot, serial: q.serial, revision: q.revision, pose: q.pose }))
+      p.send({ type: 'frame', peers })
+    }
+  }
+}

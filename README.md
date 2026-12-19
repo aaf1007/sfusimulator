@@ -2,13 +2,13 @@
 
 Explore Simon Fraser University’s Burnaby campus in a 3D browser game built with Three.js. Walk from the reflecting pond to Convocation Mall, find a classroom by number, or fly over the Academic Quadrangle at sunset.
 
-[Quick start](#quick-start) · [Controls](#controls) · [Walk with friends](FRIENDS.md) · [Campus data](DATA.md) · [Developer guide](docs/development.md)
+[Quick start](#quick-start) · [Controls](#controls) · [Campus games](docs/games.md) · [Online play](docs/online.md) · [LAN walks](FRIENDS.md) · [Campus data](DATA.md) · [Developer guide](docs/development.md)
 
 https://github.com/user-attachments/assets/439c1b09-4a77-4b26-b0bf-83ba7fe1ba2e
 
 ## Quick start
 
-Use Node.js 22.12 or newer, npm, and a browser with WebGL 2 and hardware acceleration enabled.
+Use Node.js 22.19 or newer, npm, and a browser with WebGL 2 and hardware acceleration enabled.
 
 ```sh
 git clone https://github.com/aaf1007/sfusimulator.git
@@ -19,7 +19,19 @@ npm run dev
 
 Open the local URL printed by Vite and choose **Play**. Drag to look around and use **W A S D** to walk. Press **M** to search for a room or landmark, such as **Terry Fox Statue**.
 
+For public or invite-only multiplayer, use `npm run online` and visit `http://localhost:8792/`. See [online setup and deployment](docs/online.md) to host a public URL. Vite starts the solo edition.
+
 For a guided visit, choose **Campus tour** on the title screen. Use the arrow keys to move between 21 stops, press **Space** to pause, or choose **Walk here** to take over.
+
+## Campus games
+
+Pick **Campus games** from the title screen or press **I** while walking. Race from the bus loop to a lecture, hunt for raccoons, spot a mystery location on the map or jump across Convocation Mall as the floor turns to lava. All [ten campus challenges](docs/games.md) work offline and save personal bests on this device.
+
+Borrow a bike at a rack, ride a skateboard, shoot hoops in a gym or start a snowball fight. In the online edition, open **Campus** to invite a nearby player to tag or hide-and-seek in the AQ garden.
+
+| Pick a campus challenge | Meet a friend at the Reflecting Pond |
+| :--- | :--- |
+| ![Campus games menu showing ten challenges and free play](docs/images/campus-games.jpg) | ![A player waves to a friend beside the pond in the Academic Quadrangle](docs/images/campus-walk.jpg) |
 
 ## Try the demo route
 
@@ -39,6 +51,7 @@ For a longer walk, start in **AQ 3149** and pin **BLU 10031**. Follow the dots t
 | --- | --- |
 | Move | <kbd>W A S D</kbd> walk · Hold <kbd>Shift</kbd> to run · <kbd>Space</kbd> jump |
 | Look around | Drag or use the arrow keys · Scroll to zoom in third person |
+| Games | <kbd>I</kbd> challenges, rides, sports and gestures · <kbd>N</kbd> wave · <kbd>U</kbd> nearby chat online |
 | Camera | <kbd>V</kbd> switch first and third person · <kbd>L</kbd> lock the pointer |
 | Interact | <kbd>E</kbd> use a door, sit, stand, or follow a nearby prompt |
 | Navigate | <kbd>M</kbd> map · <kbd>G</kbd> clear pin · <kbd>Q</kbd> choose floor · <kbd>X</kbd> exit building |
@@ -60,7 +73,9 @@ npm run build
 
 **Offline** · Open `SFU-Simulator.html` directly in a desktop browser. The build bundles the campus, maps, fonts, and sound into one file. You can copy it to another computer and play without a server or internet connection.
 
-**Shared walk** · After building, run `npm run friends -- --lan` on one computer. Share the full invite link with up to seven friends on the same trusted network. Use **Meet** to find each other and **N** to wave. See the [hosting guide](FRIENDS.md) for setup and troubleshooting.
+**Online** · Choose **Play online** to join a public campus, browse available servers or create a private party for up to eight players. Guests can play without registering. Use a passkey profile for friends, moderated nearby chat and editing opt-in classroom boards. [Online guide](docs/online.md)
+
+**LAN walk** · After building, run `npm run friends -- --lan` on one computer. Share the full invite link with up to seven friends on the same trusted network. Use **Meet** to find each other and **N** to wave. See the [hosting guide](FRIENDS.md) for setup and troubleshooting.
 
 ## How the campus is modeled
 
@@ -72,7 +87,7 @@ Some doors, stairs, furnishings, and connections are estimates. See the [coverag
 
 ## Development
 
-Run `npm test` to build the game and run the browser checks. The [developer guide](docs/development.md) covers targeted tests, the offline room guide, recording the campus tour, and rebuilding navigation and lighting.
+Run `npm test` to build the game and run the browser checks. Use `npm run test:online` for an isolated local Cloudflare Worker and `npm run test:load` for 1,000 simulated connections. The [developer guide](docs/development.md) covers targeted tests, the offline room guide, recording the campus tour, and rebuilding navigation and lighting.
 
 ---
 

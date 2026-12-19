@@ -1,3 +1,4 @@
+import { mount, rackNearby, steer, rollsThrough } from './riding.js'
 import { boardIn } from './boards.js'
 import { strideLength } from './gait.js'
 import { nearPassage } from './passages.js'
@@ -210,6 +211,7 @@ export function explorer({ camera, atlas, data, setFloor, outfit, settings, audi
     return [spawn.x, spawn.z]
   }
   function locate(x, z, yaw, pitch, mode) {
+    p.ride = p.rideSpeed = p.wave = p.emote = 0
     p.x = x
     p.z = z
     p.y = floorAt(x, z)
@@ -231,6 +233,7 @@ export function explorer({ camera, atlas, data, setFloor, outfit, settings, audi
   }
   function exit(door = galleryDoor()) {
     if (!p.plan) return
+    p.travel = (p.travel || 0) + 1
     const place = door ? { x: door.x, z: door.z, yaw: door.yaw + PI } : exitPosition
     p.plan = null
     p.level = null
@@ -242,6 +245,7 @@ export function explorer({ camera, atlas, data, setFloor, outfit, settings, audi
   }
   function go(item, fromDoor = null, guide = null) {
     if (!item) return
+    p.travel = (p.travel || 0) + 1
     const { level, room } = item,
       old = p.plan
     if (!level) {
@@ -430,6 +434,7 @@ export function explorer({ camera, atlas, data, setFloor, outfit, settings, audi
   }
   function flight() {
     if (p.plan) return false
+    if (p.ride) mount(p, 0)
     if (p.seat) stand()
     if (p.mode === 'fly') {
       const [x, z] = landing(p.x, p.z)
@@ -488,6 +493,9 @@ export function explorer({ camera, atlas, data, setFloor, outfit, settings, audi
   function act(guide) {
     if (!p.hint) return false
     const { type, target } = p.hint
+    if (type === 'rent') return mount(p, 1)
+    if (type === 'dismount') return mount(p, 0)
+    if (['door', 'exit', 'passage'].includes(type)) p.footTransfers = (p.footTransfers || 0) + 1
     if (type === 'stand') stand()
     if (type === 'exit') exit(target)
     if (type === 'seat') sit(target)
@@ -571,7 +579,12 @@ export function explorer({ camera, atlas, data, setFloor, outfit, settings, audi
         p.hint = { type: 'seat', text: 'Take a seat', target: seat }
       return
     }
+    if (p.ride) {
+      p.hint = { type: 'dismount', text: p.ride === 1 ? 'Dismount bike' : 'Step off board' }
+      return
+    }
     p.hint = outdoorInteraction(p)
+    if (!p.challenge && !p.competing && rackNearby(p)) p.hint = { type: 'rent', text: 'Ride a bicycle' }
   }
   function move(x, z) {
     if (x < west || x > east || z < north || z > south) return false
@@ -579,9 +592,10 @@ export function explorer({ camera, atlas, data, setFloor, outfit, settings, audi
     // When traversing the midpoint of a returning stair, the far half
     // has its height expressed relative to the destination floor.
     const transfer = p.plan && crossFlight(p.level, x, z, p.x, p.z)
-    const floor = transfer?.landing ?? footing(x, z, p.y),
+    const floor = transfer?.landing ?? p.surface?.(x, z) ?? footing(x, z, p.y),
       step = floor - p.y
     if (step > 0.274 || (step < -1.61 && p.grounded)) return false
+    if (p.ride && !rollsThrough(p, x, floor, z)) return false
     if (solid(x, Math.max(floor, p.y), z, p.plan ? 0.244 : 0.264)) return false
     p.x = x
     p.z = z
@@ -596,13 +610,17 @@ export function explorer({ camera, atlas, data, setFloor, outfit, settings, audi
         z = p.z,
         dx = p.vx * sub,
         dz = p.vz * sub
-      if (jump > 0 && p.grounded) {
+      if (jump > 0 && p.grounded && !p.ride) {
         p.vy = 4.57
         p.grounded = false
         jump = 0
         audio?.step('jump')
       }
       if ((dx || dz) && !move(x + dx, z + dz)) {
+        if (p.ride) {
+          p.vx = p.vz = p.rideSpeed = 0
+          break
+        }
         if (dx && !move(x + dx, z)) p.vx *= 0.47
         if (dz && !move(p.x, z + dz)) p.vz *= 0.47
       }
@@ -619,7 +637,7 @@ export function explorer({ camera, atlas, data, setFloor, outfit, settings, audi
           p.hint = null
         }
       }
-      const floor = footing(p.x, p.z)
+      const floor = p.surface?.(p.x, p.z) ?? footing(p.x, p.z)
       const dist = Math.hypot(p.x - x, p.z - z)
       if (p.grounded && floor > p.y - 0.31) {
         p.y = floor
@@ -635,7 +653,9 @@ export function explorer({ camera, atlas, data, setFloor, outfit, settings, audi
           p.grounded = true
         }
       }
-      if (p.grounded) {
+      if (p.ride) {
+        p.phase += dist / (TAU * (p.ride === 1 ? 0.69 : 0.38))
+      } else if (p.grounded) {
         const stride = strideLength(Math.hypot(p.vx, p.vz), running)
         p.phase += dist / stride
         if (p.phase >= step) {
@@ -662,7 +682,11 @@ export function explorer({ camera, atlas, data, setFloor, outfit, settings, audi
           ? p.y
           : camY +
               eye +
-              (settings.motion ? Math.sin(p.phase * TAU * 2) * 0.019 * clamp(p.speed / 2) : 0),
+              (p.ride
+                ? 0.045
+                : settings.motion
+                  ? Math.sin(p.phase * TAU * 2) * 0.019 * clamp(p.speed / 2)
+                  : 0),
         p.z,
       )
       if (p.plan) fov = Math.max(73, fov)
@@ -690,6 +714,7 @@ export function explorer({ camera, atlas, data, setFloor, outfit, settings, audi
   }
   function update(dt, t, input) {
     if (p.wave > 0) p.wave = Math.max(0, p.wave - dt)
+    if (p.held || p.courseHold) input = { x: 0, z: 0, rise: 0, fast: false }
     const { x, z, rise, fast } = input
     const mag = Math.min(1, Math.hypot(x, z))
     p.arrival = Math.max(0, p.arrival - dt)
@@ -702,6 +727,7 @@ export function explorer({ camera, atlas, data, setFloor, outfit, settings, audi
     p.vx = ease(p.vx, ux * velocity, k, dt)
     p.vz = ease(p.vz, uz * velocity, k, dt)
     if (mag < 0.005 && Math.hypot(p.vx, p.vz) < 0.021) p.vx = p.vz = 0
+    if (p.ride) steer(p, dt, input)
     const startX = p.x,
       startZ = p.z
     if (flight) {
@@ -716,13 +742,13 @@ export function explorer({ camera, atlas, data, setFloor, outfit, settings, audi
       const actual = Math.hypot(p.x - startX, p.z - startZ) / Math.max(0.001, dt)
       p.speed = ease(p.speed, actual, 15, dt)
       let turn = 0
-      if (mag > 0.062 || p.mode === 'first') {
+      if (!p.ride && (mag > 0.062 || p.mode === 'first')) {
         const target = p.mode === 'first' ? p.yaw : Math.atan2(-ux, -uz)
         turn = delta(target, p.body)
         p.body += turn * (1 - Math.exp(-dt * 14))
       }
       p.air = ease(p.air, p.grounded ? 0 : 1, p.grounded ? 18 : 10, dt)
-      p.tilt = ease(p.tilt, clamp(turn, -1, 1), 12, dt)
+      if (!p.ride) p.tilt = ease(p.tilt, clamp(turn, -1, 1), 12, dt)
       model.root.position.set(p.x, p.y, p.z)
       model.root.rotation.y = p.body
       if (p.mode === 'third')
@@ -737,6 +763,8 @@ export function explorer({ camera, atlas, data, setFloor, outfit, settings, audi
           false,
           footing,
           p.wave,
+          p.ride,
+          p.emote,
         )
     }
     p.room = p.plan ? roomAt(p.x, p.z, p.plan) : null
@@ -815,6 +843,7 @@ export function explorer({ camera, atlas, data, setFloor, outfit, settings, audi
     model.root.rotation.y = p.body
   }
   function jumpNow() {
+    if (p.held || p.courseHold || p.ride) return
     if (p.mode !== 'fly' && !p.seat) jump = 0.128
   }
   return {
@@ -829,6 +858,7 @@ export function explorer({ camera, atlas, data, setFloor, outfit, settings, audi
     previewSeat,
     exit,
     toggleView,
+    mount: (mode) => mount(p, mode),
     flight,
     update,
     cameraHome,

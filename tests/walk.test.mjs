@@ -1,0 +1,257 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { Walk } from '../server/walk.js'
+import { clearPath } from '../server/chase.js'
+import { token } from '../server/rules.js'
+const at = (x = 2, z = 0) => ({
+  x,
+  y: 0,
+  z,
+  a: 0,
+  look: 0,
+  stride: 0,
+  speed: 0,
+  tilt: 0,
+  air: 0,
+  level: '',
+  room: '',
+  mode: 0,
+  wear: [0, 0, 0, 0, 0, 0],
+  wave: 0,
+})
+function campus() {
+  const reports = []
+  const walk = new Walk({ release: () => {}, report: (...r) => reports.push(r) })
+  function join(name, pose) {
+    const events = []
+    const id = token(),
+      user = walk.join(
+        { name, id, expires: Infinity },
+        (m) => events.push(m),
+        () => {},
+        0,
+      )
+    function send(m, now = 100) {
+      walk.receive(user, JSON.stringify(m), now)
+    }
+    function move(pose, now) {
+      send({ type: 'pose', pose }, now)
+    }
+    move(pose, 0)
+    return { id, user, send, move, events, last: (type) => events.findLast((e) => e.type === type) }
+  }
+  const a = join('PlayerA', at(0)),
+    b = join('PlayerB', at(1)),
+    c = join(null, at(5))
+  function start(kind = 'tag') {
+    a.send({ type: 'challenge', kind, peer: b.id }, 100)
+    b.send({ type: 'answer', accept: true }, 200)
+    return b.last('round')
+  }
+  return { a, b, c, start, walk, reports }
+}
+test('A tag cannot cross a wall, a level, an indoor doorway or a high ledge', () => {
+  assert.ok(clearPath(at(0), at(1)))
+  assert.ok(!clearPath(at(2.5, -23.5), at(3.5, -23.5)))
+  // All four adjacent cells are walkable, but the two far edges are blocked.
+  assert.ok(!clearPath(at(23.5, 10), at(24, 10.5)))
+  assert.ok(!clearPath(at(24, 10.5), at(23.5, 10)))
+  for (const q of [{ level: 'AQ-03' }, { room: '3182' }, { y: 2 }])
+    assert.ok(!clearPath(at(0), { ...at(1), ...q }))
+})
+test('Tag observes the head start, checks geometry and only includes the two players', () => {
+  const { a, b, c, start, walk } = campus()
+  const { release } = start()
+  assert.ok(a.last('round').chasing)
+  a.move(at(0), release - 10)
+  b.move(at(1), release - 10)
+  walk.tick(release - 1)
+  assert.equal(a.last('result'), undefined)
+  walk.tick(release)
+  assert.equal(a.last('result').winner, a.id)
+  assert.deepEqual(a.last('result'), b.last('result'))
+  assert.equal(c.last('result'), undefined)
+})
+test('Seekers get no hider position until the round opens, timeout goes to the hider', () => {
+  const { a, b, c, start, walk } = campus()
+  const { release, end } = start('hide')
+  walk.tick(3000)
+  assert.deepEqual(
+    a.last('frame').peers.map((p) => p.slot),
+    [c.user.slot],
+  )
+  a.move(at(0), release)
+  b.move(at(8), release)
+  walk.tick(release)
+  assert.equal(a.last('frame').peers.length, 2)
+  a.move(at(0), end)
+  b.move(at(8), end)
+  walk.tick(end)
+  assert.equal(a.last('result').winner, b.id)
+})
+for (const reason of ['flight', 'ride', 'teleport', 'disconnect', 'blocked', 'indoors']) {
+  test(reason + ' ends a chase without a winner', () => {
+    const { a, b, start, walk } = campus()
+    start()
+    if (reason === 'disconnect') walk.leave(a.user, 'test')
+    else if (reason === 'blocked') walk.blocks(a.id, [b.id])
+    else
+      a.move(
+        {
+          ...at(0),
+          ...{
+            flight: { mode: 1 },
+            ride: { ride: 1 },
+            teleport: { x: 25 },
+            indoors: { level: 'AQ-03' },
+          }[reason],
+        },
+        400,
+      )
+    assert.equal(b.last('result').winner, null)
+    assert.equal(b.user.round, null)
+  })
+}
+test('Declining a challenge suppresses a repeat prompt', () => {
+  const { a, b } = campus()
+  const m = { type: 'challenge', kind: 'tag', peer: b.id }
+  a.send(m)
+  b.send({ type: 'answer', accept: false })
+  a.send(m, 500)
+  assert.equal(b.events.filter((q) => q.type === 'challenge').length, 1)
+  assert.ok(!a.user.round)
+})
+test('Chat ignores forged identity and enforces proximity, cooldowns, blocking and report evidence', () => {
+  const { a, b, c, walk, reports } = campus()
+  c.move(at(28), 200)
+  const message = { type: 'chat', id: c.id, name: 'fake', text: 'See you at the pond' }
+  a.send(message, 300)
+  a.send(message, 301)
+  assert.equal(b.last('chat').id, a.id)
+  assert.equal(b.last('chat').name, 'PlayerA')
+  assert.equal(b.events.filter((m) => m.type === 'chat').length, 1)
+  assert.ok(!c.last('chat'))
+  b.send({ type: 'report', peer: a.id, reason: 'Unsafe chat' }, 1500)
+  assert.equal(JSON.parse(reports[0][3]).messages[0].text, message.text)
+  walk.blocks(b.id, [a.id])
+  a.send({ ...message, text: 'hello' }, 2000)
+  assert.equal(b.last('chat').text, message.text)
+})
+test('An opt-in board checks exact room, profile, revision and payload bounds', () => {
+  const { a, b, c } = campus()
+  const pose = { ...at(3), room: '3182', level: 'AQ-03' }
+  const key = 'AQ-03/3182'
+  for (const player of [a, b, c]) {
+    player.move(pose, 200)
+    player.send({ type: 'watch', key, on: true }, 300)
+  }
+  const strokes = [{ points: [0.1, 0.2], text: 'Welcome', colour: '#222222', size: 0.12 }]
+  const edit = { type: 'board', key, revision: null, strokes }
+  c.send(edit, 500)
+  assert.equal(a.last('board').revision, null)
+  a.send(edit, 1000)
+  const revision = b.last('board').revision
+  assert.ok(revision)
+  b.send(edit, 2000)
+  assert.equal(b.last('board').revision, revision)
+  b.move({ ...pose, room: '3020' }, 3000)
+  b.send({ ...edit, revision }, 4000)
+  assert.equal(a.last('board').revision, revision)
+  a.send({ ...edit, revision, strokes: [{ points: [] }] }, 5000)
+  assert.equal(a.last('board').revision, revision)
+})
+
+test('Reports gain drawing evidence only for an opted-in viewer on this board', () => {
+  const { a, b, c, reports } = campus()
+  const key = 'AQ-03/3182',
+    pose = { ...at(3), room: '3182', level: 'AQ-03' }
+  for (const player of [a, b, c]) player.move(pose, 200)
+  for (const player of [a, b]) player.send({ type: 'watch', key, on: true }, 300)
+  const strokes = [{ points: [0.1, 0.2], colour: '#222222', size: 0.12 }]
+  a.send({ type: 'board', key, strokes, revision: null }, 600)
+  for (const player of [b, c])
+    player.send({ type: 'report', peer: a.id, reason: 'Inappropriate board' }, 1000)
+  assert.deepEqual(JSON.parse(reports[0][3]).board.strokes, strokes)
+  assert.equal(JSON.parse(reports[1][3]).board, undefined)
+  b.move(at(4), 1300)
+  assert.equal(b.user.watching, null)
+})
+test('A block also affects later opt-ins to a drawing and duplicate messages are suppressed', () => {
+  const { a, b, walk } = campus()
+  const key = 'AQ-03/3182',
+    pose = { ...at(3), room: '3182', level: 'AQ-03' }
+  for (const player of [a, b]) player.move(pose, 200)
+  a.send({ type: 'chat', text: 'Meet in the AQ' }, 250)
+  a.send({ type: 'chat', text: 'Meet in THE AQ' }, 1550)
+  assert.equal(b.events.filter((m) => m.type === 'chat').length, 1)
+  a.send({ type: 'watch', key, on: true }, 1600)
+  a.send(
+    {
+      type: 'board',
+      key,
+      strokes: [{ points: [0.1, 0.2], colour: '#222222', size: 0.12 }],
+      revision: null,
+    },
+    1700,
+  )
+  walk.blocks(a.id, [b.id])
+  b.send({ type: 'watch', key, on: true }, 1800)
+  assert.deepEqual(b.last('board').strokes, [])
+  assert.equal(b.last('board').name, undefined)
+})
+test('Guests can throw nearby, with bounds on rate, speed, location and audience', () => {
+  const { a, b, c } = campus()
+  const snow = { type: 'throw', kind: 'snow', velocity: [1, 2, 10], origin: [99, 99, 99] }
+  b.move({ ...at(2), level: 'AQ-03' }, 200)
+  c.send(snow, 300)
+  assert.equal(b.last('throw'), undefined)
+  assert.deepEqual(a.last('throw').origin, [5, 1.55, 0])
+  c.send(snow, 301)
+  c.send({ ...snow, kind: 'unknown' }, 1200)
+  c.send({ ...snow, velocity: [2, 3, 128] }, 1900)
+  assert.equal(a.events.filter((m) => m.type === 'throw').length, 1)
+})
+
+test('Small repeated steps cannot escape the pre-race hold or accumulate teleport distance', () => {
+  for (const early of [true, false]) {
+    const { a, b, start } = campus()
+    const { release } = start()
+    for (let i = 1; i <= 8; i++) a.move(at(-i * (early ? 0.22 : 0.78)), (early ? 500 : release) + i * 60)
+    assert.equal(a.last('result').winner, null)
+    assert.equal(
+      b.last('result').reason,
+      early ? 'Moved before the start' : 'Fast travel interrupted the round',
+    )
+  }
+})
+test('A sprint with unevenly spaced packets stays in play', () => {
+  const { a, start } = campus()
+  const { release } = start()
+  for (let i = 1; i <= 45; i++) a.move(at(-i * 0.672), release + i * 100 + (i % 2 ? 40 : 0))
+  assert.ok(a.user.round)
+  assert.equal(a.last('result'), undefined)
+})
+
+test('Blocking removes a live drawing and prevents redisplay after the artist leaves', () => {
+  const { a, b, c, walk } = campus()
+  const key = 'AQ-03/3182',
+    pose = { ...at(3), room: '3182', level: 'AQ-03' }
+  for (const player of [a, b, c]) {
+    player.move(pose, 200)
+    player.send({ type: 'watch', key, on: true }, 300)
+  }
+  const strokes = [{ points: [0.12, 0.4], colour: '#ff0000', size: 0.025 }]
+  a.send({ type: 'board', key, strokes, revision: null }, 600)
+  assert.deepEqual(b.last('board').strokes, strokes)
+  walk.blocks(a.id, [b.id])
+  assert.deepEqual(b.last('board').strokes, [])
+  walk.leave(a.user, 'done')
+  b.send({ type: 'watch', key, on: true }, 1300)
+  assert.deepEqual(b.last('board').strokes, [])
+  assert.deepEqual(c.last('board').strokes, strokes)
+  assert.ok(!JSON.stringify(c.last('board')).includes(b.id))
+  for (const player of [b, c]) player.move(pose, 900998)
+  walk.tick(901000)
+  assert.equal(c.last('board').revision, null)
+  assert.deepEqual(c.last('board').strokes, [])
+})

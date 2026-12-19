@@ -1,5 +1,6 @@
 // Bake a walkable half-metre grid from the live geometry. High bits encode blocked
 // edges at cliffs and retaining walls. Low bits are the routing preference.
+import { walkingGrid } from '../src/walking-grid.mjs'
 import { launch, testSite } from './browser.mjs'
 import { writeFileSync } from 'node:fs'
 import { gzipSync } from 'node:zlib'
@@ -9,15 +10,10 @@ try {
   page.on('pageerror', (e) => console.error(e.stack))
   await page.goto(testSite)
   await page.waitForFunction(() => window.ready)
-  const res = await page.evaluate(async () => {
+  const res = await page.evaluate(async ({ x: x0, z: z0, width, height, step }) => {
     const { floorAt, solid, terrain } = window.qa.space
     const { paths } = await (await fetch('/campus.json')).json()
-    const step = 0.5,
-      x0 = -1200.5,
-      z0 = -415.5,
-      width = 4269,
-      height = 2303,
-      length = width * height
+    const length = width * height
     const canvas = document.createElement('canvas')
     canvas.width = width
     canvas.height = height
@@ -106,7 +102,7 @@ try {
     }
     window.navBytes = data
     return { length, end }
-  })
+  }, walkingGrid)
   console.log('Connected square metres', res.end / 4)
   const arrays = []
   for (let start = 0; start < res.length; start += 1000000) {

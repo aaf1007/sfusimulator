@@ -29,6 +29,8 @@ const checks = [
   'check-tour',
   'check-game',
   'check-playthrough',
+  'check-courses',
+  'check-activities',
   'check-friends',
 ]
 const selected = process.argv.slice(2)

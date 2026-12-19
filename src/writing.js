@@ -1,11 +1,12 @@
-import { paperSize, trace, setBoard, boardIn } from './boards.js'
+import { trace } from './board-ink.js'
+import { paperSize, setBoard, boardIn } from './boards.js'
 import { roomName } from './inside.js'
 import { icon } from './icons.js'
 import { clamp } from './space.js'
 import './writing.css'
 
 // Draw on a temporary canvas. Only Done changes the room.
-export function boardEditor(panel, room, close, audio) {
+export function boardEditor(panel, room, close, audio, share) {
   const target = boardIn(room)
   const { white, width, height, display } = target.surface
   const { canRaise, notes } = target
@@ -37,8 +38,8 @@ export function boardEditor(panel, room, close, audio) {
     <div class="type-box" hidden><input type="text" autocomplete="off" spellcheck="false" aria-label="Board text" placeholder="Type here, then tap the board" maxlength="90"><button>Add text ${icon('enter')}</button></div>
     <div class="paper"><canvas aria-label="${label} for ${roomName(room)}" class="${white ? 'white' : display ? 'slide' : 'chalk'}"></canvas></div>
     <footer>
-      ${canRaise ? `<button class="lift" aria-label="Raise projection screen"></button>` : `<p>Visible in this visit only</p>`}
-      <button class="accent apply-marks">${icon('check')} Done</button>
+      ${canRaise ? `<button class="lift" aria-label="Raise projection screen"></button>` : `<p>${share ? 'Shared classroom' : 'Visible in this visit only'}</p>`}
+      <button class="accent apply-marks">${icon('check')} ${share ? 'Share' : 'Done'}</button>
     </footer>`
   const find = (s) => panel.querySelector(s),
     canvas = find('canvas')
@@ -160,7 +161,8 @@ export function boardEditor(panel, room, close, audio) {
   function done() {
     if (!textBox.hidden) letter()
     const start = strokes.findLastIndex((s) => s.clear) + 1
-    setBoard(target, strokes.slice(start), raised)
+    if (share) share(strokes.slice(start), raised)
+    else setBoard(target, strokes.slice(start), raised)
     audio.tap(true)
     close()
   }

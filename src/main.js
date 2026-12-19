@@ -1,3 +1,5 @@
+import { adaptiveResolution, pixelRatio } from './resolution.js'
+import { countEvent } from './online-api.js'
 import { tourController } from './tour.js'
 import { passageGlass } from './passage-doors.js'
 import { entryViews } from './thresholds.js'
@@ -73,17 +75,18 @@ export async function boot(progress) {
   const camera = new T.PerspectiveCamera(58, 1, 0.055, 2250)
   let ui, game, tour
   const performanceMode = () => settings.quality === 'Performance'
+  const resolution = adaptiveResolution()
+  let density = 1
   function resize() {
     const w = innerWidth,
       h = innerHeight
     camera.aspect = w / h
     camera.updateProjectionMatrix()
-    const high = settings.quality === 'High',
-      low = performanceMode()
-    const pixels = low ? 920000 : high ? 4200000 : 2140000
-    renderer.setPixelRatio(
-      test ? 1 : Math.min(high ? 2 : low ? 1.25 : 1.5, devicePixelRatio, Math.sqrt(pixels / (w * h))),
-    )
+    resolution.reset()
+    density = test
+      ? 1
+      : pixelRatio({ width: w, height: h, quality: settings.quality, density: devicePixelRatio })
+    renderer.setPixelRatio(density)
     renderer.setSize(w, h)
     ui?.resize()
   }
@@ -119,6 +122,7 @@ export async function boot(progress) {
     canopy,
     seating,
     hallViews,
+    walking,
   ] = await Promise.all([
     get('campus.json'),
     get('height.bin', 'arrayBuffer'),
@@ -137,6 +141,11 @@ export async function boot(progress) {
     texture('canopy.webp'),
     get('chairs.json'),
     test && params.has('hallViews') ? null : texture('passages.webp'),
+    test
+      ? null
+      : get('walking.bin', 'arrayBuffer')
+          .then(readPaths)
+          .catch(() => null),
     field,
   ])
   progress(57, 'Building the quadrangle…')
@@ -279,9 +288,6 @@ export async function boot(progress) {
   }
   const atlas = createAtlas(indoors),
     audio = sound(settings)
-  const walking = await get('walking.bin', 'arrayBuffer')
-    .then(readPaths)
-    .catch(() => null)
   game = explorer({ camera, atlas, data, setFloor, outfit, settings, audio })
   tour = tourController({ atlas, camera, game, setFloor, settings })
   const party = sharedWalk({ game, atlas, camera, prefs })
@@ -330,7 +336,11 @@ export async function boot(progress) {
     const previous = priorTour
     priorTour = tour.active
     transition(
-      tour.active ? tour.shot.weather || 'Clear' : settings.weather,
+      tour.active
+        ? tour.shot.weather || 'Clear'
+        : game.p.snowDay || game.p.challenge === 'snow'
+          ? 'Snow'
+          : settings.weather,
       tour.active || previous ? 0 : dt,
     )
     const inside = enclosed()
@@ -344,8 +354,16 @@ export async function boot(progress) {
       if (!game.p.ready) game.cameraHome(clock)
       else if (ui.active()) game.update(dt, clock, input.read(dt))
     }
+    ui.tick(dt)
     party?.draw(clock)
-    people(clock, tour.active ? tour.viewer : game.p, camera, settings.people, performanceMode(), party)
+    people(
+      clock,
+      tour.active ? tour.viewer : game.p,
+      camera,
+      settings.people && game.p.challenge !== 'lava',
+      performanceMode(),
+      party,
+    )
     if (clock - lastSound > 0.22) {
       audio.update(
         inside,
@@ -384,18 +402,35 @@ export async function boot(progress) {
       game,
       atlas,
       walking,
+      resolution,
       renderer,
       camera,
       space,
       entrances,
       ui,
+      party,
       settings,
       update,
+      draw,
+      input,
     }
   window.ready = true
+  let lost = false
+  canvas.addEventListener('webglcontextlost', (e) => {
+    e.preventDefault()
+    lost = true
+    input.release()
+    countEvent('webgl')
+    ui.toast('Graphics interrupted. Waiting for the browser to recover…', 30000)
+  })
+  canvas.addEventListener('webglcontextrestored', () => {
+    lost = false
+    resize()
+    ui.toast('Graphics restored')
+  })
   function loop(now) {
     requestAnimationFrame(loop)
-    if (document.hidden || (import.meta.env.DEV && window.qa?.manual)) {
+    if (lost || document.hidden || (import.meta.env.DEV && window.qa?.manual)) {
       last = now
       return
     }
@@ -403,6 +438,9 @@ export async function boot(progress) {
     if (frame < Math.max(0, (ui.paused() ? 1000 / 22 : !game.p.ready ? 1000 / 40 : 1000 / 90) - 1))
       return
     last = now
+    if (settings.adaptive && ui.active() && !tour.active && resolution.sample(frame)) {
+      renderer.setPixelRatio(density * resolution.scale)
+    }
     update(Math.min(frame * 0.001, 0.1))
   }
   last = performance.now()

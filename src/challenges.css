@@ -1,0 +1,634 @@
+#panel.campus-games {
+  --pad: clamp(16px, 3.2vw, 28px);
+  background: #f5f5f1;
+  width: min(92vw, 780px);
+  max-height: min(89dvh, 826px);
+  display: flex;
+  flex-direction: column;
+  text-align: left;
+}
+#panel.campus-games:is(.detail, .active, .result) {
+  width: min(93vw, 522px);
+}
+.campus-games header {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  padding: 20px var(--pad) 17px;
+  gap: 14px;
+  border-bottom: 1px solid var(--line);
+}
+.campus-games header h2 {
+  margin: 0 auto 0 0;
+}
+#panel.campus-games .dismiss {
+  position: static;
+}
+.campus-games .course-back {
+  background: white;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  flex: none;
+}
+.campus-games svg {
+  width: 19px;
+  height: 19px;
+  flex-shrink: 0;
+}
+.campus-games .scroller {
+  min-height: 0;
+  touch-action: pan-y;
+}
+.game-list {
+  padding: 0 var(--pad) var(--pad);
+}
+#panel .game-list h3 {
+  margin: 26px 0 12px;
+}
+#panel .game-list h3:first-child {
+  margin-top: 19px;
+}
+.course-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 12px;
+}
+.course-card,
+.pair-games {
+  border-radius: 14px;
+  background: white;
+  box-shadow:
+    0 1px 3px #20334310,
+    inset 0 0 0 1px #27344d0e;
+  min-width: 0;
+  justify-content: flex-start;
+  gap: 13px;
+  padding: 8px 12px 8px 8px;
+  white-space: normal;
+  text-align: left;
+}
+.course-cover {
+  background-image: var(--course-image);
+  background-size: 400% 400%;
+  background-color: #d9e0d8;
+  display: block;
+  aspect-ratio: 16/9;
+  flex: none;
+}
+.course-card .course-cover {
+  width: 29%;
+  border-radius: 8px;
+}
+.course-name {
+  display: block;
+  min-width: 0;
+  flex: 1;
+}
+.course-name b {
+  display: block;
+  font:
+    710 16px/1.17 Archivo,
+    sans-serif;
+  letter-spacing: -0.033em;
+}
+.course-name small,
+.pair-games small {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  color: #556571;
+  margin-top: 5px;
+  font-size: 12px;
+  font-weight: 580;
+  line-height: 1.33;
+}
+.course-name small svg {
+  height: 14px;
+  width: 14px;
+  color: var(--red);
+}
+.course-card > svg,
+.pair-games > svg:last-child {
+  width: 15px;
+  color: #82909a;
+}
+.pair-games {
+  width: 100%;
+  padding: 16px 18px;
+}
+.pair-games > span {
+  flex: 1;
+}
+.pair-games > svg:first-child {
+  color: var(--red);
+}
+.game-gestures {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.game-gestures button,
+.course-controls button:not(.accent) {
+  background: #e7e9e7;
+  padding: 0 17px;
+  font-size: 14px;
+  min-height: 43px;
+}
+.game-gestures button {
+  background: white;
+}
+.campus-games
+  :is(
+    .course-back,
+    .course-card,
+    .pair-games,
+    .game-gestures button,
+    .guess-stage button,
+    .course-controls button:not(.accent)
+  ):hover {
+  background: #e6efed;
+  box-shadow: inset 0 0 0 1px #31696540;
+}
+.course-detail .course-cover {
+  width: 100%;
+}
+.course-brief {
+  padding: var(--pad);
+}
+.course-brief > small {
+  display: flex;
+  align-items: center;
+  font-weight: 760;
+  gap: 7px;
+  color: var(--red);
+  font-size: 14px;
+}
+.course-brief h3 {
+  margin-top: 16px;
+}
+.course-brief p,
+.course-brief ol {
+  font-size: 15px;
+  font-weight: 510;
+  line-height: 1.55;
+  color: #3c4a52;
+  margin: 10px 0 0;
+}
+.course-brief p:first-child {
+  margin-top: 0;
+}
+.course-brief ol {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px 10px;
+  padding: 0;
+  font-size: 13px;
+}
+.course-brief li {
+  list-style-position: inside;
+}
+.course-brief li::marker {
+  color: var(--red);
+  font-weight: bold;
+}
+.course-brief strong {
+  display: block;
+  margin: 14px 0 0;
+  font-size: 14px;
+  color: #167460;
+}
+.course-controls {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin-top: 22px;
+}
+.course-controls .accent {
+  flex: 1;
+}
+.prints:not(:empty) {
+  display: flex;
+  gap: 8px;
+  margin-top: 15px;
+}
+.prints a {
+  flex: 1;
+  display: block;
+  color: var(--ink);
+  text-decoration: none;
+  font-size: 13px;
+  font-weight: 730;
+}
+.prints img {
+  display: block;
+  width: 100%;
+  border-radius: 8px;
+  margin-bottom: 6px;
+}
+.prints svg {
+  height: 14px;
+  width: 14px;
+  vertical-align: middle;
+}
+#panel.guessing {
+  width: min(94vw, 1050px);
+  height: min(90dvh, 696px);
+}
+.guess-stage {
+  flex: 1;
+  position: relative;
+  min-height: 0;
+}
+.guess-stage canvas {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  inset: 0;
+  cursor: crosshair;
+  touch-action: none;
+}
+.guess-stage canvas:focus-visible {
+  outline: 3px solid #1a6aa2;
+  outline-offset: -4px;
+}
+.guess-stage > div {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.guess-stage button {
+  width: 42px;
+  height: 42px;
+  background: white;
+  box-shadow: 0 1px 4px #0b213637;
+}
+.guessing footer {
+  padding: 17px var(--pad);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.guess-readout {
+  font-size: 14px;
+  color: var(--dim);
+  margin: 2px 0 0;
+  line-height: 1.26;
+}
+.map-run {
+  background: #f7e5e7;
+  padding: 8px;
+  min-height: 40px;
+  color: var(--red);
+  font-size: 13px;
+}
+.map-run svg {
+  width: 18px;
+  height: 18px;
+}
+.selected-place .map-run span {
+  color: inherit;
+  font-size: inherit;
+}
+@media (max-width: 1080px) {
+  .selected-place .map-run span {
+    display: none;
+  }
+}
+.in-course :is(.walk-party, .match-banner, .instructions),
+.course-room .locator,
+.course-guess :is(.locator, #stick, .movement, .companion) {
+  display: none;
+}
+#hud .course-hud,
+.shot-meter {
+  position: absolute;
+  display: flex;
+  align-items: flex-start;
+  flex-direction: column;
+  gap: 3px;
+  left: var(--edge);
+  top: calc(var(--top) + clamp(82px, min(8.05vw, 12vh), 126px) + 20px);
+  padding: 13px 18px;
+  text-align: left;
+  background: rgba(16, 28, 34, 0.8);
+  box-shadow: var(--shadow);
+  backdrop-filter: var(--blur);
+  border-radius: 15px;
+  max-width: min(314px, 36vw);
+  overflow: hidden;
+  white-space: normal;
+  letter-spacing: -0.02em;
+}
+#hud .course-hud {
+  min-width: 186px;
+}
+:is(.course-guess, .course-room) #hud .course-hud {
+  top: var(--top);
+}
+.course-hud span {
+  font-size: 11.5px;
+  font-weight: 780;
+  letter-spacing: 0.067em;
+  color: #ffdc9a;
+  text-transform: uppercase;
+}
+.course-hud b {
+  font:
+    700 17px/1.15 Archivo,
+    sans-serif;
+  letter-spacing: -0.018em;
+}
+.course-hud small {
+  font:
+    500 13px/1.35 Plex,
+    monospace;
+  color: #f0f3f4;
+}
+.course-hud.urgent small {
+  color: #ffab9f;
+}
+.course-hud i {
+  position: absolute;
+  height: 3px;
+  bottom: 0;
+  left: 0;
+  background: #ffcb5c;
+  transition: width 0.2s;
+}
+.countdown {
+  position: absolute;
+  left: 50%;
+  top: 40%;
+  transform: translate(-50%, -50%);
+  color: #fff;
+  font:
+    780 clamp(84px, 12vw, 134px)/1 Archivo,
+    sans-serif;
+  text-shadow:
+    0 3px 42px #0c192c7d,
+    0 2px 4px #06102066;
+}
+.shot-meter {
+  left: 50%;
+  transform: translateX(-50%);
+  align-items: center;
+  top: auto;
+  bottom: calc(var(--bottom) + 86px);
+  padding: 10px 16px;
+  gap: 8px;
+  max-width: none;
+}
+.shot-meter b {
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.shot-meter > div {
+  width: min(236px, 54vw);
+  height: 14px;
+  margin: 2px 0 6px;
+  background: linear-gradient(
+    to right,
+    #d56744,
+    #ecb052 44%,
+    #68dd9a 44%,
+    #68dd9a 56%,
+    #ecb052 56%,
+    #d56744
+  );
+  border-radius: 8px;
+  position: relative;
+}
+.shot-meter i {
+  position: absolute;
+  width: 5px;
+  background: #fff;
+  box-shadow: 0 0 3px 2px #212c3777;
+  border-radius: 4px;
+  top: -4px;
+  bottom: -4px;
+  transform: translateX(-50%);
+}
+.snow-aim {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 13px;
+  height: 13px;
+  border: 2px solid white;
+  box-shadow:
+    0 0 0 1px #0008,
+    inset 0 0 0 1px #0008;
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+}
+@media (max-width: 890px) {
+  .start-buttons {
+    max-width: 86vw;
+    flex-wrap: wrap;
+  }
+  .start-buttons .home-games {
+    padding-inline: 8px;
+  }
+  .course-card {
+    gap: 9px;
+  }
+  .course-card svg:last-child:not(:first-child) {
+    width: 13px;
+  }
+  .course-name b {
+    font-size: 15px;
+  }
+}
+@media (max-width: 730px) {
+  .course-grid {
+    grid-template-columns: 1fr;
+  }
+  #panel.campus-games {
+    width: 94vw;
+    max-height: 92dvh;
+  }
+  .campus-games header {
+    gap: 9px;
+    padding: 13px var(--pad);
+  }
+  #panel.campus-games h2 {
+    font-size: 23px;
+  }
+  .course-card {
+    gap: 14px;
+  }
+  .course-card .course-cover {
+    max-width: 132px;
+  }
+  .course-name b {
+    font-size: 16px;
+  }
+  .course-name small {
+    font-size: 12px;
+  }
+  .course-controls {
+    gap: 7px;
+    font-size: 14px;
+  }
+  #panel .course-controls button,
+  #panel .guess-submit {
+    padding: 0 12px;
+  }
+  .course-brief p {
+    font-size: 14px;
+  }
+  .guessing footer {
+    font-size: 14px;
+  }
+  .guess-readout {
+    font-size: 12px;
+  }
+  .start-buttons {
+    gap: 4px 9px;
+    flex-wrap: wrap;
+  }
+  .start-buttons:has(.online-start) {
+    display: grid;
+    grid-template-columns: repeat(2, auto);
+    gap: 4px 9px;
+  }
+}
+@media (max-width: 720px), (max-height: 530px) {
+  .in-course .position {
+    display: none;
+  }
+  #hud .course-hud {
+    left: calc(var(--edge) + clamp(66px, 18.8vw, 85px) + 12px);
+    top: var(--top);
+    min-width: 0;
+    max-width: min(300px, calc(100vw - 2 * var(--edge) - clamp(66px, 18.8vw, 85px) - 63px));
+    width: 100%;
+    padding: 9px 12px;
+    gap: 2px;
+    border-radius: 12px;
+  }
+  :is(.course-room, .course-guess) #hud .course-hud {
+    left: var(--edge);
+    max-width: min(275px, calc(100vw - var(--edge) * 2 - 55px));
+  }
+  .course-hud span {
+    font-size: 10px;
+    line-height: 1.2;
+  }
+  .course-hud b {
+    font-size: 14px;
+  }
+  .course-hud small {
+    font-size: 11.5px;
+  }
+  .in-course #pointer {
+    top: calc(var(--top) + 94px);
+  }
+  .in-course #message.visible {
+    top: auto;
+    bottom: calc(var(--bottom) + 97px);
+  }
+}
+@media (orientation: landscape) and (max-height: 520px) {
+  .start-buttons:has(.online-start),
+  .start-buttons {
+    display: flex;
+    flex-wrap: nowrap;
+    font-size: 13px;
+    gap: 4px;
+  }
+  .start-buttons .custom {
+    padding-inline: 8px;
+  }
+  .start-buttons .play {
+    width: auto;
+    padding-inline: 1.5em;
+  }
+  .campus-games .course-detail {
+    display: flex;
+    align-items: flex-start;
+  }
+  .course-detail .course-cover {
+    width: 35%;
+    margin: 14px 0 14px 14px;
+    border-radius: 10px;
+  }
+  .course-brief {
+    padding: 14px;
+  }
+  .course-brief p {
+    font-size: 13px;
+  }
+  .course-controls {
+    margin-top: 12px;
+  }
+  .course-brief ol {
+    font-size: 11px;
+    line-height: 1.25;
+    margin-top: 5px;
+  }
+  .guessing footer {
+    padding: 8px var(--pad);
+  }
+  .in-course #pointer {
+    top: var(--top);
+    left: auto;
+    right: calc(var(--edge) + 54px);
+    transform: none;
+    max-width: 36vw;
+    white-space: normal;
+  }
+  #hud .course-hud {
+    max-width: 31vw;
+  }
+  .shot-meter {
+    bottom: 78px;
+  }
+}
+@media (max-width: 359px) {
+  .start-buttons:has(.online-start) .custom {
+    font-size: 12px;
+    padding: 0 5px;
+  }
+  .start-buttons:has(.online-start) {
+    font-size: 13px;
+  }
+  .course-card {
+    gap: 9px;
+  }
+  .course-name b {
+    font-size: 14.5px;
+  }
+  .course-name small {
+    font-size: 11px;
+  }
+  #panel .course-controls button {
+    font-size: 13px;
+    padding-inline: 10px;
+  }
+}
+
+.course-brief details {
+  margin-top: 12px;
+  color: #3f505b;
+  font-size: 14px;
+}
+.course-brief summary {
+  cursor: pointer;
+  font-weight: 700;
+}
+@media (pointer: coarse) and (orientation: portrait), (max-width: 720px) and (orientation: portrait) {
+  .shot-meter {
+    bottom: calc(var(--bottom) + 196px);
+  }
+}
+@media (orientation: landscape) and (min-height: 521px) and (pointer: coarse) {
+  .shot-meter {
+    bottom: calc(var(--bottom) + 196px);
+  }
+}
