@@ -1,6 +1,6 @@
 # Developing SFU Simulator
 
-[Back to the README](../README.md) · [Campus data and sources](../DATA.md) · [LAN walks](../FRIENDS.md) · [Cloudflare](online.md) · [Games](games.md)
+[Back to the README](../README.md) · [Campus data and sources](../DATA.md) · [LAN walks](../FRIENDS.md) · [Cloudflare](online.md) · [Games](games.md) · [Launch plan](launch.md)
 
 The game uses Three.js and Vite. The [prepared assets](../public/) ship with the source, so you can build and test the game without downloading survey data or setting up API keys. Run the commands below from the repository root.
 
@@ -57,8 +57,10 @@ The pond sweep used six reflected views and two shadow updates, down from 23 and
 
 ## Multiplayer and game checks
 
-- `npm run test:server` runs Node tests for survey data round trips, room leasing, movement payloads, moderation, collision checks, game rules and adaptive rendering.
-- `npm run test:online` starts an isolated local Worker, tests session recovery, public and private play, passkeys, shared boards and moderation, and removes the temporary storage. `npm run test:performance` and `npm run test:load` use the same fixture. See [capacity and cost](online.md#capacity-and-cost).
+- `npm run test:server` runs Node tests for survey data round trips, room leasing, admission limits, feedback validation and expiry, movement payloads, moderation, collision checks, game rules and adaptive rendering.
+- `npm run test:online` starts an isolated local Worker, tests session recovery, public and private play, passkeys, shared boards, moderation and feedback, and removes the temporary storage. `npm run test:performance` and `npm run test:load` use the same fixture. See [capacity and cost](online.md#capacity-and-cost).
+- `npm run test:capacity` limits its fixture to four players and two rooms and checks refused joins, explicit retries and the solo fallback on a touch phone. `npm run test:feedback` checks the `/feedback` page, the pause-menu form and the operator commands. Both are described under [verification](online.md#verification).
+- `node scripts/test.mjs check-tutorial` covers the beginner tutorial. It checks skipping, replaying from **Controls**, steps completed in any order, a controller, touch input and the prompt's spacing on four phone viewports. `npm test` includes it.
 - `npm run test:https` exercises passkey registration, secure host-only cookies, friend invitations and private WebSockets on a local HTTPS origin. The test browser accepts Wrangler’s self-signed certificate only in the loopback fixture.
 - To check a second browser engine, install `npx playwright install webkit` and run `npm run test:webkit`. It simulates a phone viewport and checks both editions.
 - `node scripts/test.mjs check-courses check-activities` runs the ten challenges, gestures, all bicycle racks, downhill braking, skateboards, timed shots and touch layouts. The route tests advance the actual movement simulation at a fixed time step. They check both the keyboard and touch stick on the AQ Speedrun.
@@ -108,6 +110,19 @@ node scripts/check-guide.mjs
 Open `SFU-Rooms.html` and press **/** to search or tap **Find a room** on a phone. Press **Enter** to open a match and use the left and right arrows to browse. Bookmark the page to save the selected room.
 
 Turn on **2024 outline** to compare boundaries. Hide **Furniture** to inspect the walls, or choose **Measure** and select two points for the distance in game metres. The guide works offline. Links to SFU reference photos and drawings require internet access.
+
+### Record the launch trailer
+
+Use Chrome or Playwright Chromium and FFmpeg with libx264 and AAC. After `npm ci` and `npm run build`, run the following from the project root.
+
+```sh
+node scripts/launch-media.mjs --proof
+node scripts/launch-media.mjs
+```
+
+Inspect `ref/launch/work/proof.jpg` before the full capture. The second command records 36 seconds of gameplay at 1080p and 60 fps, adds an original score and writes the MP4 and six 2560 × 1440 screenshots to `ref/launch/media/`. The group scene uses three local browser sessions in a LAN walk. It doesn't join a public room.
+
+Use `node scripts/launch-media.mjs --stills` for screenshots alone. If `ref/launch/work/game.mp4` is still available, `node scripts/launch-score.mjs` rebuilds the soundtrack and final video without recording again. Copy any files you want to keep before rerunning a capture.
 
 ### Record the campus tour
 

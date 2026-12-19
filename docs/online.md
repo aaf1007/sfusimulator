@@ -5,11 +5,11 @@ The online build serves the game and its WebSocket endpoint on the same origin. 
 ## Play with friends
 
 1. Choose **Play online** → **Create private party** → **Copy link**. Send the whole link privately. It works across networks. The room code stays in the URL fragment until a player explicitly joins.
-2. On another device, open the link and choose **Join friends**. An invitation works for 24 hours from room creation. Each room holds eight players, including its creator. A full or expired party offers a way back to solo play.
+2. On another device, open the link and choose **Join friends**. An invitation works for 24 hours from room creation. Each room holds eight players, including its creator. A full party offers **Try again** and **Continue solo**. An expired invitation offers a way back to solo play.
 3. Select the player count to open **Campus**. Pick a player and choose **Meet** to arrive nearby on their floor. Try AQ 3182 and sit in different seats. The tags above nearby players use their campus names. Ambient students have no tags.
 4. Use **Leave** to stay in the game on your own. Leaving removes your avatar and clears the conversation on that device. Closing the last connection clears the shared drawings.
 
-**Join public campus** assigns an available seat. The directory fills an existing room before opening another. **Servers** lists only public rooms, with occupancy and a manual refresh. A joining player can reserve space for 20 seconds. Only connected players count toward the public total. If another player takes the last seat, choose **Join next available**. A dropped socket retries the same room up to four times with increasing delays. Retries pause while the page is hidden. Walking remains available throughout. Use **Leave online campus** from the game menu to take a challenge solo without losing your progress.
+**Join public campus** assigns an available seat. The directory fills an existing room before opening another. **Servers** lists only public rooms, with occupancy and a manual refresh. A joining player can reserve space for 20 seconds. Only connected players count toward the public total. If the room is full or the site reaches its [capacity limits](#capacity-limits), the game explains why and offers **Continue solo**, **Try again** or **Other options**. It never repeats a refused join on its own, and **Try again** keeps a pasted invitation. A dropped socket retries the same room up to four times with increasing delays. Retries pause while the page is hidden. If the site refuses a reconnect because it is full, you stay solo until you try again. Walking remains available throughout. Use **Leave online campus** from the game menu to take a challenge solo without losing your progress.
 
 A guest can explore, meet players, use gestures, race, play tag and view a shared board. To send text, share drawings or add friends, go to **Friends** and create a username with a device passkey. Use a current browser with passkey support on HTTPS or localhost. Sign-in requires the same domain and access to the saved passkey. There is no password reset or email recovery. Choose a pseudonym and keep the passkey available.
 
@@ -45,13 +45,15 @@ npx wrangler deploy --dry-run
 npm run deploy
 ```
 
-For unattended deployments, supply `CLOUDFLARE_ACCOUNT_ID` and an account-scoped `CLOUDFLARE_API_TOKEN` with Workers Scripts edit access through the environment. Do not add credentials to the repository. The deployment command builds `dist-online/`, uploads its assets and applies the Durable Object migrations. A generic static host can serve `dist/index.html` for offline-style play. The online assets alone require their Worker.
+For unattended deployments, supply `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN` through the environment. Scope a short-lived token to the target account. Cloudflare requires [Workers product-level Admin](https://developers.cloudflare.com/workers/authorization/workers/) to create a new Worker. To update this existing workers.dev deployment, select **Editor** for just that Worker. Revoke a temporary deployment token after verification. Keep credentials out of the repository.
+
+The deployment command builds `dist-online/`, uploads its assets and applies the Durable Object migrations. A generic static host can serve `dist/index.html` for offline-style play. The online assets alone require their Worker.
 
 Before opening the site to the public, store a long, random operator secret using `npx wrangler secret put MODERATOR_KEY` and keep it in the operator’s password manager. Do not reuse an account or deployment token. The review endpoint denies every request when the operator secret is unset.
 
 To check the release, set `CAMPUS_SITE` to your deployed HTTPS origin without a trailing slash, then run `node scripts/check-friends.mjs --online`. This opens a private party for two guests, limits the simulated phone's network speed, checks waving, seating and **Meet** in AQ 3182, then replaces a connection by opening the invite in a second tab. Both guests leave afterward. This check uses normal guest session storage and skips analytics. It never joins a public room.
 
-Also try a phone on cellular and a laptop on Wi-Fi. Verify that **Meet** changes floors, leaving removes the avatar and reconnecting restores one player. Test a report and inspect the moderation queue before sharing the URL.
+Also try a phone on cellular and a laptop on Wi-Fi. Verify that **Meet** changes floors, leaving removes the avatar and reconnecting restores one player. Test a report and inspect the moderation queue before sharing the URL. The [launch plan](launch.md) lists the release gates and a supervised playtest with students.
 
 ### Moderation
 
@@ -72,6 +74,20 @@ npm run moderate -- metrics
 
 The number is a report ID. Check the subject, time and evidence before acting. For a report with a drawing, `board 12` uses the game's drawing code and local Chrome or Playwright Chromium to render the marks on light and dark backgrounds. It prints the path to a private PNG in the system temporary directory. Delete that copy after review. Dismissing or expiring a server report cannot delete a local export. Suspending a profile disconnects it and prevents rejoining for seven days. Restore reverses the suspension. Dismiss permanently removes that report, so keep the report available if you may need to restore the profile. Guest identity is tied to a browser cookie. A new guest session can receive a different identity.
 
+### Feedback
+
+The hosted edition has a short feedback form. Players open it with **Esc** → **Give feedback** or visit `/feedback`, a lightweight page that loads no 3D scene. If the game can't start WebGL, the loading screen links to the same page with **Report a loading problem**. The standalone file and LAN walks have no feedback form.
+
+A response is a required rating from 1 to 5, plus an optional topic, device type and note of up to 280 characters. The server rejects any other field. It also rejects notes containing links, email addresses, numbers of seven or more digits or markup. The form sends no cookie and the Worker ignores sessions for this route, so each stored response holds only an ID, the time received and the volunteered fields. No account, IP address, room, browser details, URL or position is attached. Each IP address can send 30 responses a minute, and the site accepts 1,500 a day (UTC). A failed send keeps the draft on screen for another try.
+
+```sh
+npm run moderate -- feedback
+npm run moderate -- feedback 220
+npm run moderate -- remove-feedback 215
+```
+
+`feedback` prints the newest 100 responses and a `nextBefore` value. Pass that number to read the next page. `null` means there are no older responses. `remove-feedback` deletes one response by ID, such as a note that names someone. Other responses are deleted about 14 days after they arrive.
+
 ### Storage and diagnostics
 
 | Information | Where it lives and when it expires |
@@ -79,18 +95,48 @@ The number is a report ID. Check the subject, time and evidence before acting. F
 | Preferences, outfits, visited places and personal bests | Browser local storage until the player clears site data. Photos leave the game only when saved by the player. |
 | Room occupancy and game position | The directory holds short leases. Movement and games live in the active room’s memory. No coordinate history is recorded. |
 | Chat and drawings | Each connected player has a short rolling message buffer. A room retains the latest drawing for up to 32 classrooms, for 15 minutes or until the room empties. Reports are the exception. |
-| Session | A seven-day HTTP-only, same-site cookie. Production uses a secure host-only cookie. Guest records expire with the session unless suspended. |
+| Session | A seven-day HTTP-only, same-site cookie. Production uses a secure host-only cookie. Guest records expire with the session unless suspended. A join refused for capacity creates no guest record. |
 | Profile and relationships | Persistent username, credential ID, public key, passkey counter, last sign-in, friends and blocks. The private key remains with the authenticator. |
 | Reports | Reporter and subject identifiers, time, reason and limited evidence, removed after 14 days or on dismissal. |
+| Feedback | Rating, optional topic, device type and note, with the time received. No session or player identifier. Removed after about 14 days or with `remove-feedback`. A count of the current UTC day’s responses enforces the daily limit and is cleared the next day. |
 | Activity counts | The Worker accepts only fixed event categories, including startup, play, connection recovery and browser errors. Counts are grouped by UTC day and kept for about 30 days. The event request omits cookies. No stack trace, URL, typed message or position is included. |
 
 Several events can come from the same player. Repeated events can be combined in one browser batch. Do Not Track or Global Privacy Control disables event submission. The standalone file and LAN build have no telemetry. The Cloudflare rate limiters use the request IP as a transient key. The game does not store it in the profile or metrics tables.
+
+### Capacity limits
+
+Two Worker variables in `wrangler.jsonc` limit online play. Both count seats rather than people. Public and private rooms share the budget, a player who is still connecting holds a seat, and one player in two rooms uses two seats.
+
+| Variable | Default | What it limits |
+| --- | ---: | --- |
+| `MAX_ONLINE_PLAYERS` | 128 | Seats across all rooms, up to 2,048 |
+| `MAX_ACTIVE_ROOMS` | 32 | Rooms with at least one seat, up to 256 |
+
+An empty party link holds no room, but reopening it needs a free room. Setting either value to `"0"` pauses new joins. A missing, blank, misspelt, fractional or out-of-range value also pauses them, so a typo can't silently remove a limit. Players who already hold a seat keep it while joins are paused and can reconnect to it.
+
+A refused join shows one of these messages with **Continue solo**, **Try again** and **Other options**. The visitor receives no guest session.
+
+| Situation | Message |
+| --- | --- |
+| Joins paused | Online joins are paused. You can still explore solo. |
+| Every seat taken | Online play is full. You can still explore solo. |
+| Every room in use | All campuses are in use. Try an open room or explore solo. |
+| Chosen room full | Campus full. Try another campus or play solo. |
+| Join rate limit reached | Too many players are joining. Try again shortly or explore solo. |
+
+To change a limit, edit `wrangler.jsonc` and run `npm run deploy`. A deploy restarts the online rooms, so connected players may reconnect. Then check the result.
+
+```sh
+npm run moderate -- capacity
+```
+
+The command prints connected `players`, `joining` reservations, active `rooms`, both limits and whether new joins are `paused`. A player whose connection drops abruptly can stay counted for up to about 90 seconds.
 
 ### Capacity and cost
 
 Static assets are served directly. Only `/api/*` is routed to the Worker first. Cloudflare documents [free static asset delivery](https://developers.cloudflare.com/workers/static-assets/billing-and-limitations/) and [separate Worker request limits](https://developers.cloudflare.com/workers/platform/pricing/). A backend outage or quota error can prevent online play while the same page can still load and play solo.
 
-The [Durable Objects free allowance](https://developers.cloudflare.com/durable-objects/platform/pricing/) includes 100,000 daily compute requests and 13,000 GB-seconds per day. Twenty incoming WebSocket messages count as one compute request for billing. Connections, directory calls and alarms also consume requests. SQLite has separate daily allowances of five million rows read and 100,000 rows written. For example, refreshing a seat lease updates storage, while individual movement packets stay in memory. The room uses an active socket timer, so duration runs while a room is occupied. The Worker has separate per-IP limits of 120 sign-in or join attempts and 240 other API requests per ten seconds. Many people using one campus Wi-Fi address can share those limits. Daily limits and account usage are shared with other workloads.
+The [Durable Objects free allowance](https://developers.cloudflare.com/durable-objects/platform/pricing/) includes 100,000 daily compute requests and 13,000 GB-seconds per day. Twenty incoming WebSocket messages count as one compute request for billing. Connections, directory calls and alarms also consume requests. SQLite has separate daily allowances of five million rows read and 100,000 rows written. For example, refreshing a seat lease updates storage, while individual movement packets stay in memory. The room uses an active socket timer, so duration runs while a room is occupied. The Worker has separate per-IP limits of 120 sign-in or join attempts and 240 other API requests per ten seconds, plus 30 feedback responses a minute. Many people using one campus Wi-Fi address can share those limits. Daily limits and account usage are shared with other workloads.
 
 At 1,000 continuously moving players sending ten messages per second, movement alone uses roughly 500 compute requests per second. At that rate, even a fresh daily request allowance covers at most 200 seconds. Public rooms pack players into groups of eight to reduce the number of active objects. The client sends straight-line walking updates at most about three times per second and sends faster updates during turns and chases. Outside a chase, a stationary player or someone waiting alone sends a position about every eight seconds. Changes of room and the arrival of the first peer prompt a fresh position. These savings depend on actual play.
 
@@ -100,7 +146,9 @@ Smaller messages reduce bandwidth. Only reducing the number of incoming messages
 
 For a five-minute session with 1,000 online players averaging three updates a second, movement alone would consume about 45,000 requests. With everyone grouped in 125 full rooms, the rooms would run for a combined 37,500 seconds. At 128 MB per room that uses roughly 4,800 GB-seconds. The same players split across 500 private pairs would consume four times that duration and exceed the free daily allowance. These estimates exclude the directory, sign-ins, storage, joins and other activity.
 
-For a public launch, keep solo play available and check account usage before sharing the URL and during the initial rush. Players who stay solo use static assets and a few anonymous event requests unless they opt out. A thousand visits can fit very different patterns of play. The application never enables a paid plan.
+The default [capacity limits](#capacity-limits) admit far fewer players. Daily usage still accumulates across sessions. By the same method, 32 occupied rooms would use the daily 13,000 GB-seconds in under an hour. At three updates a second, 128 players would use the daily 100,000 requests in about 90 minutes.
+
+For a public launch, keep solo play available and check account usage before sharing the URL and during the initial rush. Players who stay solo use static assets and a few anonymous event requests unless they opt out. A thousand visits can fit very different patterns of play. The application never enables a paid plan. The [launch plan](launch.md#if-a-post-draws-a-crowd) lists the steps for a rush.
 
 ### Verification
 
@@ -108,11 +156,13 @@ All the following test commands own their Worker, create isolated temporary SQLi
 
 | Command | What it checks |
 | --- | --- |
-| `npm run test:online` | Real Worker requests and WebSockets, moderation, two isolated browsers, virtual passkeys, private and public rooms, friends, boards, games, reconnect and solo fallback. |
+| `npm run test:online` | Real Worker requests and WebSockets, moderation, two isolated browsers, virtual passkeys, private and public rooms, friends, boards, games, reconnect, feedback and solo fallback. |
+| `npm run test:capacity` | Limits the fixture to four players and two rooms. Races public and private joins for the last seats, then checks that refused visitors get no guest session and that a player can replace their own connection at capacity. On a touch phone, checks **Try again** and **Continue solo**, that nothing retries on its own and that a pasted invitation survives a rate-limited retry. |
+| `npm run test:feedback` | Opens `/feedback` on a phone-sized page. Checks that it loads no 3D assets, keeps the draft after a failed send, sends no cookie and stores only the volunteered fields. Also checks origin and validation errors, operator listing and removal, **Give feedback** in the pause menu and **Report a loading problem** without WebGL. |
 | `node scripts/test-online.mjs --invite` | Runs the private guest deployment check against an isolated local Worker after `npm run build`. |
 | `npm run test:https` | Secure host-only cookies, WSS, virtual passkeys, friend invitations and moderated classroom activity over Wrangler’s local TLS endpoint. |
 | `npm run test:webkit` | WebKit with a phone viewport, the standalone file, private rooms, Meet, leaving and classroom search. Install the browser with `npx playwright install webkit`. |
-| `npm run test:load` | Ramps 1,000 separate sessions in groups of ten, checks 125 eight-player rooms, then sends 200,000 movement packets at 10 Hz for 20 seconds. Drops one socket in each of 100 rooms and checks that all of them can reclaim their seats. Set `CAMPUS_LOAD_SECONDS=120` to repeat the two-minute movement test below. Saves local measurements in `ref/load-1000.json`. |
+| `npm run test:load` | Raises the fixture’s limits to 1,000 players and 125 rooms. Ramps 1,000 separate sessions in groups of ten, checks 125 eight-player rooms, then sends 200,000 movement packets at 10 Hz for 20 seconds. Drops one socket in each of 100 rooms and checks that all of them can reclaim their seats. Set `CAMPUS_LOAD_SECONDS=120` to repeat the two-minute movement test below. Saves local measurements in `ref/load-1000.json`. |
 | `npm run test:streaming` | Checks the initial asset budget on desktop and touch devices, on-demand building interiors, retries, graphics upgrades, a classroom challenge and the tour. |
 | `npm run test:performance` | Measures cold startup under an emulated 12 Mbps connection with 80 ms of latency. Then removes network throttling and samples rendered frames in an eight-player room on a phone-sized touch viewport and a CPU-throttled laptop viewport. Saves `ref/performance.json`. |
 
@@ -120,7 +170,7 @@ All the following test commands own their Worker, create isolated temporary SQLi
 
 On December 19, 2026, a local Wrangler run filled 125 rooms with 1,000 independent WebSocket clients. The 95th percentile join took 77 ms over loopback. All clients stayed connected through 120 seconds of movement at 10 Hz. They sent 1,200,000 position updates (92.9 MB) and received 419.7 MB of room updates. These figures exclude WebSocket headers and control messages. The median client received 1,159 updates and the minimum was 1,152.
 
-After the movement test, 100 sockets were deliberately closed in different rooms. All 100 rejoined their rooms with their original identities. The 95th percentile rejoin took 603 ms. The final directory count was 1,000.
+After the movement test, 100 sockets were deliberately closed in different rooms. All 100 rejoined their rooms with their original identities. The 95th percentile rejoin took 603 ms. The final directory count was 1,000. A deployed site admits far fewer players under its default [capacity limits](#capacity-limits).
 
 In a separate Chrome run with one stationary guest in the room, the packaged game sent two updates in 22 seconds while idle. Holding **W** in Convocation Mall sent 35 updates over 12.5 seconds of walking (35 metres). Holding **W** and the right arrow together sent 166 updates over 20 seconds of continuous turning (58 metres).
 

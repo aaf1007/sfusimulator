@@ -2,6 +2,8 @@
 
 Explore Simon Fraser University’s Burnaby campus in a 3D browser game built with Three.js. Walk from the reflecting pond to Convocation Mall, find a classroom by number, or fly over the Academic Quadrangle at sunset.
 
+**[Play the public beta](https://sfu-simulator.antonflorendo7.workers.dev/)** · [Give feedback](https://sfu-simulator.antonflorendo7.workers.dev/feedback)
+
 [Quick start](#quick-start) · [Controls](#controls) · [Campus games](docs/games.md) · [Online play](docs/online.md) · [LAN walks](FRIENDS.md) · [Campus data](DATA.md) · [Developer guide](docs/development.md)
 
 https://github.com/user-attachments/assets/439c1b09-4a77-4b26-b0bf-83ba7fe1ba2e
@@ -17,7 +19,7 @@ npm ci
 npm run dev
 ```
 
-Open the local URL printed by Vite and choose **Play**. Drag to look around and use **W A S D** to walk. Press **M** to search for a room or landmark, such as **Terry Fox Statue**.
+Open the local URL printed by Vite and choose **Play**. Drag to look around and use **W A S D** to walk. Press **M** to search for a room or landmark, such as **Terry Fox Statue**. First-time players get a three-step tutorial for these controls on a keyboard, touch screen or controller. Skip it at any time or replay it from **Controls**.
 
 For public or invite-only multiplayer, use `npm run online` and visit `http://localhost:8792/`. See [online setup and deployment](docs/online.md) to host a public URL. Vite starts the solo edition.
 
@@ -75,7 +77,7 @@ npm run build
 
 **Offline** · Open `SFU-Simulator.html` directly in a desktop browser. The build bundles the campus, maps, fonts, and sound into one file. You can copy it to another computer and play without a server or internet connection.
 
-**Online** · Choose **Play online** to join a public campus, browse available servers or create a private party for up to eight players. Guests can play without registering. Use a passkey profile for friends, moderated nearby chat and editing opt-in classroom boards. [Online guide](docs/online.md)
+**Online** · Choose **Play online** to join a public campus, browse available servers or create a private party for up to eight players. Guests can play without registering. Use a passkey profile for friends, moderated nearby chat and editing opt-in classroom boards. When online play is full or paused, choose **Try again** or **Continue solo**. The hosted site also accepts optional feedback through **Esc** → **Give feedback** or `/feedback`. [Online guide](docs/online.md)
 
 **LAN walk** · After building, run `npm run friends -- --lan` on one computer. Share the full invite link with up to seven friends on the same trusted network. Use **Meet** to find each other and **N** to wave. See the [hosting guide](FRIENDS.md) for setup and troubleshooting.
 
@@ -89,7 +91,7 @@ Some doors, stairs, furnishings, and connections are estimates. See the [coverag
 
 ## Development
 
-Run `npm test` to build the game and run the browser checks. Use `npm run test:online` for an isolated local Cloudflare Worker and `npm run test:load` for 1,000 simulated connections. The [developer guide](docs/development.md) covers targeted tests, the offline room guide, recording the campus tour, and rebuilding navigation and lighting.
+Run `npm test` to build the game and run the browser checks. Use `npm run test:online` for an isolated local Cloudflare Worker, `npm run test:capacity` and `npm run test:feedback` for admission limits and the feedback form, and `npm run test:load` for 1,000 simulated connections with raised test limits. The [developer guide](docs/development.md) covers targeted tests, the offline room guide, recording the campus tour, and rebuilding navigation and lighting. The [launch plan](docs/launch.md) lists the release gates and a supervised student playtest.
 
 ---
 
