@@ -77,7 +77,7 @@ npm run build
 
 **Offline** · Open `SFU-Simulator.html` directly in a desktop browser. The build bundles the campus, maps, fonts, and sound into one file. You can copy it to another computer and play without a server or internet connection.
 
-**Online** · Choose **Play online** to join a public campus, browse available servers or create a private party for up to eight players. Guests can play without registering. Use a passkey profile for friends, moderated nearby chat and editing opt-in classroom boards. When online play is full or paused, choose **Try again** or **Continue solo**. The hosted site also accepts optional feedback through **Esc** → **Give feedback** or `/feedback`. [Online guide](docs/online.md)
+**Online** · Choose **Play online** to join a public campus, browse available servers or create a private party for up to eight players. Guests can play without registering. Use a passkey profile for friends, moderated nearby chat and editing opt-in classroom boards. When online play is full or paused, choose **Try again** or **Continue solo**. The hosted site also accepts optional feedback through **Give feedback** in the game menu or at `/feedback`. [Online guide](docs/online.md)
 
 **LAN walk** · After building, run `npm run friends -- --lan` on one computer. Share the full invite link with up to seven friends on the same trusted network. Use **Meet** to find each other and **N** to wave. See the [hosting guide](FRIENDS.md) for setup and troubleshooting.
 

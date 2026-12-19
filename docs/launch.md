@@ -4,7 +4,7 @@
 
 **[Play the public beta](https://sfu-simulator.antonflorendo7.workers.dev/)** · [Give feedback](https://sfu-simulator.antonflorendo7.workers.dev/feedback)
 
-On December 19, 2026, the HTTPS release of `deacffd` passed checks for both pages and 58 hosted files. Two guests tested a private party, a wave, **Meet** across floors, rejoining and leaving. Separate checks confirmed feedback, report review and blocking. The test entries were removed. The browsers ran on a Mac, including WebKit with a phone viewport.
+On December 19, 2026, the HTTPS release of `deacffd` passed checks for both pages and 58 hosted files. Two guests tested a private party, a wave, **Meet** across floors, rejoining and leaving. Separate checks confirmed feedback, report review and blocking. The test entries were removed. On the same live site, Firefox 162 ran the solo game, skipped the tutorial, opened AQ 3182 and displayed the feedback form at a width of 320 pixels. These checks ran on a Mac, including WebKit with a phone viewport.
 
 The next step is a supervised playtest with 10–20 students at SFU Burnaby on physical devices. The student scorecard is blank. No Reddit post has been made.
 
@@ -47,7 +47,7 @@ Use checks 1–6 to prepare for the private test. Use the playtest results and c
 
 ### Devices and networks
 
-Welcome every device, and try to cover iPhone Safari, Android Chrome, a tablet, laptops running Chrome, Safari and Firefox, and one older phone. The automated tests use Chromium and WebKit with simulated phones, so Firefox and physical phones need hands-on checks. Record only the device family and browser.
+Welcome every device, and try to cover iPhone Safari, Android Chrome, a tablet, laptops running Chrome, Safari and Firefox, and one older phone. The repeatable browser suites cover Chromium and WebKit, including simulated phones. The Firefox check was a separate desktop run. Check physical devices and assistive technology in person. Record only the device family and browser.
 
 Split the group in two. One half starts on SFU Wi-Fi and the other on cellular data, then the halves swap. Players on campus Wi-Fi may share one public IP address. They then share its limits of 120 joins every ten seconds and 30 feedback responses a minute. Twenty students fit in three rooms, far below the default limits of 128 players and 32 rooms.
 
@@ -59,11 +59,11 @@ Run each block together. Collect results by a show of hands and write down only 
 | ---: | --- | --- |
 | 0–5 | Welcome | Explain that the game is unofficial, the notes record no names, feedback is optional and anyone can stop at any time. Share the link. |
 | 5–15 | Solo | Load the site and choose **Play solo**. Follow or skip the tutorial. Search for **AQ 3182** on the map and take a seat. Volunteers try the accessibility rows of the scorecard. |
-| 15–25 | Public rooms | Choose **Play online** → **Join public campus**. Starting with an empty directory, eight players should fill one room and the ninth should start another. Account for any rooms already in use. Use **Meet**, then wave with **N**. |
+| 15–25 | Public rooms | Choose **Play online** → **Join public campus**. Starting with an empty directory, eight players should fill one room and the ninth should start another. Account for any rooms already in use. Use **Meet**, then wave with **N** or from the **Campus games** list. |
 | 25–30 | Swap networks | Switch between Wi-Fi and cellular data without closing the game. Each player should return to the same room or see a clear message. |
 | 30–40 | Private parties | Form groups of up to eight. One person in each group creates a party and shares the link in a group chat. A ninth person opens a full party's link and should see **Private party unavailable** with **Try again** and **Continue solo**. Groups that finish early try tag or hide-and-seek in the AQ garden. |
 | 40–45 | Safety | One volunteer reports the other, then blocks them. Both check that the other disappears. The operator dismisses only the agreed test report. Everyone chooses **Leave** and checks that the game keeps running solo. |
-| 45–50 | Feedback | Anyone who wants to can use **Esc** → **Give feedback** or open `/feedback`. Ask what confused people and what broke. |
+| 45–50 | Feedback | Anyone who wants to can choose **Give feedback** in the game menu (**Esc**, or the upper-right menu button on a phone) or open `/feedback`. Ask what confused people and what broke. |
 
 ## Scorecard
 
@@ -88,13 +88,13 @@ Make a private copy of the [blank scorecard](playtest.csv) for each session. Kee
 | A2 | Touch targets | **Skip**, **Try again** and **Continue solo** are easy to tap on the smallest phone. | Yes |
 | A3 | Screen reader | VoiceOver or TalkBack reads each tutorial step and the full-room message. | No |
 | A4 | Zoom and motion | Panels fit at 200% zoom. With reduced motion on, nothing slides or flashes. | No |
-| F1 | In-game feedback | **Esc** → **Give feedback** sends, and **Resume game** returns to play. | Yes |
+| F1 | In-game feedback | **Give feedback** in the game menu sends on touch and keyboard, and **Resume game** returns to play. | Yes |
 | F2 | Feedback page | `/feedback` sends on cellular data. A note with a link or phone number is refused with an explanation. | Yes |
 | F3 | Operator view | `feedback` lists the responses, with no names or contact details. | Yes |
 
 ### After the session
 
-- **Ready to post** when all required checks pass and no blocker is open. Use both networks for the student checks and the isolated browser for L4.
+- **Ready to post** when all required checks pass and no blocker is open. Use both networks for the student checks and the isolated browser for L4. A required row marked not tried stays open until the facilitator runs it.
 - **Fix and retest** when a gate row fails. Fix it, redeploy and repeat the failed rows with at least five people.
 - **Hold** if anyone sees personal information that isn't theirs, or if a player can't escape harassment with **Block**, **Leave** or **Continue solo**.
 
@@ -115,20 +115,22 @@ read -rs MODERATOR_KEY && export MODERATOR_KEY
 | `npm run moderate -- reports` | Lists open reports with their IDs. Act on one with `board`, `suspend`, `restore` or `dismiss`, as described in [moderation](online.md#moderation). |
 | `npm run moderate -- feedback` | Lists the newest 100 responses. If `nextBefore` isn't null, run `feedback` with that number for the next page. |
 | `npm run moderate -- remove-feedback 7` | Deletes response 7, such as a rehearsal entry or a note with personal details. |
-| `npm run moderate -- metrics` | Shows daily event counts, including `fallback`, `reconnect` and `webgl`. Browsers with Do Not Track or Global Privacy Control send none. |
+| `npm run moderate -- metrics` | Shows daily event counts, including `fallback`, `reconnect` and `webgl`. A rising `fallback` count includes players turned away by the limits. Browsers with Do Not Track or Global Privacy Control send none. |
 
 During the playtest, run `capacity` and `reports` every ten minutes. A player whose connection drops abruptly can stay counted for up to about 90 seconds. Afterwards, copy counts and anonymized notes into the scorecard, remove rehearsal feedback and dismiss test reports. Keep the terminal output private.
 
-To pause or resize online play, edit the limits in `wrangler.jsonc` and run `npm run deploy`. A value of `"0"` pauses new joins, while players who hold a seat can reconnect to it. A deploy restarts the online rooms, so connected players may reconnect. Run `capacity` afterwards, because an invalid value also pauses online play. See [capacity limits](online.md#capacity-limits).
+To pause or resize online play, edit the limits in `wrangler.jsonc` and run `npm run deploy`. A value of `"0"` pauses new joins, while players who hold a seat can reconnect to it. A [code update](https://developers.cloudflare.com/durable-objects/concepts/durable-object-lifecycle/#code-updates) can restart active rooms, so connected players may need to reconnect. Run `capacity` afterwards, because an invalid value also pauses online play. See [capacity limits](online.md#capacity-limits).
 
 ### If a post draws a crowd
 
-The limits control simultaneous play. Daily usage still accumulates across visits. Using the estimates in [capacity and cost](online.md#capacity-and-cost), 32 occupied rooms at 128 MB each would use the 13,000 GB-second daily allowance in under an hour. At three updates a second, 128 players would use the 100,000 daily requests in about 90 minutes. Joins, sign-ins and storage add to both.
+The limits control simultaneous play. Daily usage still accumulates across visits. Using the estimates in [capacity and cost](online.md#capacity-and-cost), 32 occupied rooms at 128 MB each would use the 13,000 GB-second daily allowance in under an hour. At three updates a second, 128 players would use the 100,000 daily requests in about 90 minutes. Joins, sign-ins and storage can consume additional quota. Lowering or pausing a limit stops only new joins. Seated players keep their rooms and can reconnect, so usage continues until those rooms empty.
+
+These are suggested thresholds for a first launch. Use the dashboard totals for the whole account and leave room for other Workers.
 
 1. Post when the dashboard shows little usage for the day. Keep the operator terminal open for the first two hours.
 2. Every 15 minutes, run `capacity` and check Workers and Durable Objects usage in the dashboard.
 3. If `players` stays at `maxPlayers` or a daily allowance is half used, lower both limits, such as 8 rooms and 64 players, and deploy.
-4. If an allowance is nearly used up, set `MAX_ONLINE_PLAYERS` to `"0"` and deploy. Static files don't go through the Worker, so the page still loads for solo play. Add a comment to the post saying that online rooms are paused for the day and solo play still works.
+4. If an allowance is three-quarters used, set `MAX_ONLINE_PLAYERS` to `"0"` and deploy. Static files don't go through the Worker, so the page still loads for solo play. Add a comment to the post saying that online rooms are paused for the day and solo play still works.
 5. Restore the limits after the dashboard confirms the daily quotas have reset. The game never enables a paid plan. Upgrading is a separate decision.
 6. While the post is active, check `reports` at least every 30 minutes and `feedback` once a day. Reply in the thread, and never ask anyone for personal details.
 

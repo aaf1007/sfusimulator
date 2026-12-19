@@ -76,7 +76,7 @@ The number is a report ID. Check the subject, time and evidence before acting. F
 
 ### Feedback
 
-The hosted edition has a short feedback form. Players open it with **Esc** → **Give feedback** or visit `/feedback`, a lightweight page that loads no 3D scene. If the game can't start WebGL, the loading screen links to the same page with **Report a loading problem**. The standalone file and LAN walks have no feedback form.
+The hosted edition has a short feedback form. Players choose **Give feedback** in the game menu, opened with **Esc** or the upper-right menu button on a touch screen, or visit `/feedback`, a lightweight page that loads no 3D scene. If the game can't start WebGL, the loading screen links to the same page with **Report a loading problem**. The standalone file and LAN walks have no feedback form.
 
 A response is a required rating from 1 to 5, plus an optional topic, device type and note of up to 280 characters. The server rejects any other field. It also rejects notes containing links, email addresses, numbers of seven or more digits or markup. The form sends no cookie and the Worker ignores sessions for this route, so each stored response holds only an ID, the time received and the volunteered fields. No account, IP address, room, browser details, URL or position is attached. Each IP address can send 30 responses a minute, and the site accepts 1,500 a day (UTC). A failed send keeps the draft on screen for another try.
 
@@ -124,7 +124,7 @@ A refused join shows one of these messages with **Continue solo**, **Try again**
 | Chosen room full | Campus full. Try another campus or play solo. |
 | Join rate limit reached | Too many players are joining. Try again shortly or explore solo. |
 
-To change a limit, edit `wrangler.jsonc` and run `npm run deploy`. A deploy restarts the online rooms, so connected players may reconnect. Then check the result.
+To change a limit, edit `wrangler.jsonc` and run `npm run deploy`. A [code update](https://developers.cloudflare.com/durable-objects/concepts/durable-object-lifecycle/#code-updates) can restart active rooms, so connected players may need to reconnect. Then check the result.
 
 ```sh
 npm run moderate -- capacity
