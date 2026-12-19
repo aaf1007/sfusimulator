@@ -426,25 +426,43 @@ export function group(s) {
 // Keep tiny geometry local. Omitting ground litter half a kilometre
 // away also culls it from reflection and shadow passes.
 const rangeGroups = [],
-  shrubGroups = []
+  shrubGroups = [],
+  buildingGroups = [],
+  signRanges = [],
+  eye = new T.Vector3()
 const cutoffs = {
   trim: 78,
   auto: 316,
   seat: 139,
   petal: 72,
   drift: 36,
-  spray: 184,
-  bark: 175,
+  spray: 149,
+  bark: 215,
   shade: 174,
   leaf: 315,
 }
+let rangeQuality
 export function detailRange(x, y, z, quality) {
+  if (rangeQuality === quality && (eye.x - x) ** 2 + (eye.y - y) ** 2 + (eye.z - z) ** 2 < 0.25) return
+  rangeQuality = quality
   const factor = quality === 'Performance' ? 0.71 : quality === 'High' ? 1.32 : 1
+  eye.set(x, y, z)
+  // Most lettering is too small to read at distance. Big signs and field
+  // markings remain visible longer than labels above a single doorway.
+  for (const { mesh, range } of signRanges)
+    mesh.visible = mesh.position.distanceToSquared(eye) < (range * factor) ** 2
+  for (const { mesh, base, middle, full } of buildingGroups) {
+    // Use the nearest point of the block, including its roof when flying.
+    // Vary only the number of instances drawn, never their GPU buffers.
+    const distance = mesh.boundingBox.distanceToPoint(eye)
+    mesh.count = distance < 96 * factor ? full : distance < 225 * factor ? middle : base
+    mesh.visible = mesh.count > 0
+  }
   // Small hedge sprays fall below a few screen pixels in distant views.
   // Keep the clipped hedge itself at full detail at every distance.
   for (const [m, near, far] of shrubGroups) {
     const { center: p, radius } = m.boundingSphere
-    const low = (p.x - x) ** 2 + (p.y - y) ** 2 + (p.z - z) ** 2 > (51 * factor + radius) ** 2
+    const low = (p.x - x) ** 2 + (p.y - y) ** 2 + (p.z - z) ** 2 > (39 * factor + radius) ** 2
     m.geometry = low ? far : near
   }
   for (const [m, r] of rangeGroups) {
@@ -452,7 +470,26 @@ export function detailRange(x, y, z, quality) {
     m.visible = (p.x - x) ** 2 + (p.y - y) ** 2 + (p.z - z) ** 2 < (r * factor + radius) ** 2
   }
 }
-function batch(geo, material, color) {
+// Keep exterior walls and glass in the first section of a batch. Ledges
+// and mullions come next, followed by narrow rails, vents and joinery.
+// The second-largest dimension distinguishes a thin wall from a thin rod.
+function detailTier(geo, material) {
+  if (region === 'indoors' || region === 'guide' || material !== 'plain') return 0
+  const { x, y, z } = transform.scale
+  if (geo === cube) {
+    const width = Math.max(Math.min(x, y), Math.min(x, z), Math.min(y, z))
+    if (width < 0.19) return 2
+    if (width < 0.34) return 1
+  } else if (geo.type === 'CylinderGeometry') {
+    // Long supports under flags and light fixtures belong to the silhouette.
+    if (y > 4.5) return 0
+    if (x < 0.052) return 2
+    if (x < 0.105) return 1
+  }
+  return 0
+}
+
+function batch(geo, material, color, tier = detailTier(geo, material)) {
   let { x, z } = transform.position
   if (material === 'lit' && region !== 'indoors' && region !== 'guide') {
     const { x: w, z: d } = transform.scale
@@ -481,24 +518,48 @@ function batch(geo, material, color) {
         ? 32
         : cutoffs[material]
           ? 80
-          : region === 'out'
-            ? 168
-            : 0
+          : geo === cube && (material === 'plain' || material === 'stone') && region !== 'guide'
+            ? 112
+            : region === 'out'
+              ? 168
+              : 0
   const offset = region === 'indoors' ? 8 : grid / 2
   const tile = grid ? Math.floor((x + offset) / grid) + ':' + Math.floor((z + offset) / grid) : ''
   const id = region + ':' + (scope ? scope.uuid : tile) + ':' + geo.id + ':' + material
-  if (!groups.has(id)) groups.set(id, { geo, material, region, scope, values: [], colors: [] })
-  const data = groups.get(id)
+  if (!groups.has(id)) groups.set(id, { geo, material, region, scope, tiers: [] })
+  const bucket = groups.get(id)
+  if (material === 'bark' && transform.scale.x > 0.042) bucket.hasTrunks = true
+  const data = (bucket.tiers[tier] ??= { values: [], colors: [] })
   transform.updateMatrix()
   data.values.push(...transform.matrix.elements)
   const c = color?.isColor ? color : C(color)
   data.colors.push(c.r, c.g, c.b)
 }
 export function flush() {
-  for (const { geo, material, region, scope: owner, values, colors } of groups.values()) {
-    const m = new T.InstancedMesh(geo, mat(material), values.length / 16)
-    m.instanceMatrix.array.set(values)
-    m.instanceColor = new T.InstancedBufferAttribute(new Float32Array(colors), 3)
+  rangeQuality = undefined
+  for (const { geo, material, region, scope: owner, tiers, hasTrunks } of groups.values()) {
+    const base = (tiers[0]?.values.length ?? 0) / 16
+    const middle = base + (tiers[1]?.values.length ?? 0) / 16
+    const full = middle + (tiers[2]?.values.length ?? 0) / 16
+    const m = new T.InstancedMesh(geo, mat(material), full)
+    // These exterior batches already store world transforms per instance.
+    // Their container meshes stay at the origin throughout the walk.
+    if (!owner && region !== 'indoors' && region !== 'guide') {
+      m.matrixAutoUpdate = false
+      m.matrixWorldAutoUpdate = false
+    }
+    m.instanceColor = new T.InstancedBufferAttribute(new Float32Array(full * 3), 3)
+    let start = 0
+    for (const tier of tiers) {
+      if (!tier) continue
+      m.instanceMatrix.array.set(tier.values, start * 16)
+      m.instanceColor.array.set(tier.colors, start * 3)
+      start += tier.values.length / 16
+    }
+    if (full > base) {
+      m.computeBoundingBox()
+      buildingGroups.push({ mesh: m, base, middle, full })
+    }
     m.castShadow =
       material !== 'lit' && material !== 'inside' && material !== 'skylight' && material !== 'shade'
     m.receiveShadow = material !== 'lit'
@@ -509,15 +570,37 @@ export function flush() {
       const distant = (geos.coarseHedge ??= new T.IcosahedronGeometry(1.097, 0))
       shrubGroups.push([m, geo, distant])
     }
-    if (region !== 'indoors' && cutoffs[material]) rangeGroups.push([m, cutoffs[material]])
+    if (region !== 'indoors' && cutoffs[material]) {
+      // Keep trunks under distant crowns after the small twigs disappear.
+      const twigs = material === 'bark' && !hasTrunks
+      rangeGroups.push([m, twigs ? 84 : cutoffs[material]])
+    }
   }
   groups.clear()
 }
-export function shape(geo, x, y, z, w, h, d, color, material = 'plain', yaw = 0, pitch = 0, roll = 0) {
+export function shape(
+  geo,
+  x,
+  y,
+  z,
+  w,
+  h,
+  d,
+  color,
+  material = 'plain',
+  yaw = 0,
+  pitch = 0,
+  roll = 0,
+  tier,
+) {
   transform.position.set(x, y, z)
   transform.scale.set(w, h, d)
   transform.rotation.set(pitch, yaw, roll, 'YXZ')
-  batch(geo, material, color)
+  batch(geo, material, color, tier)
+}
+// The underlying building shell already includes its windows and roof.
+export function facadeTrim(x, y, z, w, h, d, color, material, yaw) {
+  shape(cube, x, y, z, w, h, d, color, material, yaw, 0, 0, 1)
 }
 export function box(x, y, z, w, h, d, color = stone, material = 'stone', yaw = 0, pitch = 0, roll = 0) {
   shape(cube, x, y, z, w, h, d, color, material, yaw, pitch, roll)
@@ -638,6 +721,7 @@ export function sign(
   const mesh = addMesh(new T.PlaneGeometry(w, h), signs.get(id), group(region), false, !lit)
   mesh.rotation.y = yaw
   mesh.position.set(x, y, z)
+  if (!local && region !== 'guide') signRanges.push({ mesh, range: Math.max(65, w * 65, h * 120) })
   return mesh
 }
 const shadeMat = new T.MeshBasicMaterial({

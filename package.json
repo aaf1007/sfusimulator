@@ -4,7 +4,7 @@
   "scripts": {
     "test": "npm run test:server && npm run build && node scripts/test.mjs",
     "bake:games": "node scripts/game-covers.mjs",
-    "dev": "vite",
+    "dev": "vite --mode campus",
     "build": "node scripts/licenses.mjs && vite build && vite build --mode online && node scripts/package.mjs",
     "preview": "vite preview",
     "bake:paths": "node scripts/pathmap.mjs && node scripts/arena.mjs && node scripts/campus-life.mjs && node scripts/wayfinding.mjs && node scripts/passage-views.mjs",
@@ -15,6 +15,7 @@
     "deploy": "npm run build && wrangler deploy",
     "test:server": "node --test tests/*.test.mjs",
     "test:load": "npm run build && node scripts/test-online.mjs --load",
+    "test:streaming": "npm run build && node scripts/test-online.mjs --streaming",
     "test:performance": "npm run build && node scripts/test-online.mjs --performance",
     "test:https": "npm run build && node scripts/test-online.mjs --https",
     "test:webkit": "npm run build && node scripts/test-online.mjs --webkit",
@@ -34,6 +35,7 @@
   "devDependencies": {
     "playwright": "^1.66.0",
     "prettier": "^3.10.3",
+    "sharp": "0.35.5",
     "vite": "^8.4.2",
     "vite-plugin-singlefile": "^2.3.4",
     "wrangler": "^4.176.0",

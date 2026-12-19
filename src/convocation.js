@@ -12,6 +12,7 @@ import {
   spot,
   layer,
   group,
+  time,
   canvasMap,
   stone,
   lightStone,
@@ -129,8 +130,7 @@ const flagCloth = canvasMap(208, 375, (c) => {
   c.font = 'bold 107px Arial'
   c.fillText('SFU', -102, 44)
 })
-const flags = []
-function flagBank(x, z) {
+function flagBank(flags, x, z) {
   // Five short, fanned poles per pier. The flags use simplified artwork.
   for (let k = -2; k <= 2; k++) {
     const a = k * 0.429,
@@ -141,40 +141,53 @@ function flagBank(x, z) {
       end = [x + 0.886 * u, h, z + 0.886 * v]
     beam(start, end, 0.022, 0x45423e)
     cyl(end[0], end[1] + 0.027, end[2], 0.046, 0.047, 0.079, 0xe0c585, 'plain', 8)
-    const geom = new T.PlaneGeometry(0.831, 1.768, 6, 12)
-    geom.translate(0.4155, -0.884, 0)
-    const cloth = new T.MeshLambertMaterial({ map: flagCloth, side: T.DoubleSide })
-    const m = new T.Mesh(geom, cloth)
-    m.castShadow = true
-    m.receiveShadow = true
     const tilt = 0.931 + 0.22 * Math.cos(x + 2 * k)
-    m.position.set(end[0], h - 0.052, end[2])
-    m.rotation.y = -PI / 2 + a + tilt * 0.13
-    group('mall').add(m)
-    flags.push({ base: geom.attributes.position.array.slice(), attr: geom.attributes.position, k, x })
-  }
-}
-export function waveCourt(t) {
-  for (let { base, attr, k, x } of flags) {
-    const q = t * 1.897 + k * 1.76 + x * 0.329
-    for (let i = 0; i < attr.count; i++) {
-      const u = base[3 * i],
-        v = -base[3 * i + 1],
-        s = 0.235 + v * 0.359
-      const ripple = Math.sin(q - u * 4 + v * 3.5)
-      const fold = 0.117 * Math.sin(u * 15 + v * 1.15 + q * 0.412)
-      attr.setXYZ(
-        i,
-        u * (0.381 + 0.335 * s) + v * 0.167 + 0.133 * s * ripple,
-        -v + 0.134 * u * Math.cos(q * 0.766 + u * 5),
-        u * 0.371 * Math.sin(q + v * 1.93) + fold + v * 0.074 * Math.sin(q * 0.715),
-      )
-    }
-    attr.needsUpdate = true
+    const matrix = new T.Matrix4().makeRotationY(-PI / 2 + a + tilt * 0.13)
+    matrix.setPosition(end[0], h - 0.052, end[2])
+    flags.push({ matrix, offset: k * 1.76 + x * 0.329 })
   }
 }
 
+// Send one bank of cloth to each pass. The flag and its shadow use the same
+// wind equation, without rebuilding or uploading the vertices every frame.
+function raiseFlags(flags) {
+  const cloth = new T.PlaneGeometry(0.831, 1.768, 6, 12)
+  cloth.translate(0.4155, -0.884, 0)
+  const offsets = Float32Array.from(flags, (flag) => flag.offset)
+  cloth.setAttribute('windOffset', new T.InstancedBufferAttribute(offsets, 1))
+  const fabric = new T.MeshLambertMaterial({ map: flagCloth, side: T.DoubleSide })
+  const mesh = new T.InstancedMesh(cloth, fabric, flags.length)
+  flags.forEach(({ matrix }, i) => mesh.setMatrixAt(i, matrix))
+  mesh.castShadow = mesh.receiveShadow = true
+  mesh.computeBoundingSphere()
+  mesh.boundingSphere.radius += 0.6
+  mesh.customDepthMaterial = new T.MeshDepthMaterial()
+  function flutter(shader) {
+    shader.uniforms.clock = time
+    shader.vertexShader =
+      'uniform float clock; attribute float windOffset;\n' +
+      shader.vertexShader.replace(
+        '#include <begin_vertex>',
+        `
+        float u = position.x, v = -position.y;
+        float q = clock * 1.897 + windOffset;
+        float s = 0.235 + v * 0.359;
+        float ripple = sin(q - u * 4.0 + v * 3.5);
+        float fold = 0.117 * sin(u * 15.0 + v * 1.15 + q * 0.412);
+        vec3 transformed = vec3(
+          u * (0.381 + 0.335 * s) + v * 0.167 + 0.133 * s * ripple,
+          -v + 0.134 * u * cos(q * 0.766 + u * 5.0),
+          u * 0.371 * sin(q + v * 1.93) + fold + v * 0.074 * sin(q * 0.715)
+        );
+      `,
+      )
+  }
+  fabric.onBeforeCompile = mesh.customDepthMaterial.onBeforeCompile = flutter
+  group('mall').add(mesh)
+}
+
 export function colonnades() {
+  const flags = []
   const origin = -175.173,
     span = 8.2296,
     pitch = span / 6
@@ -226,7 +239,7 @@ export function colonnades() {
         box(x, 0.101, face, 0.923, 0.671, 1.838, concrete)
         box(x, 2.357, face + 0.092, 2.71, 3.145, 0.283, concrete, 'aggregate')
         box(x, -4.921, face, 0.479, 0.314, 0.782, 0xc2c1b9)
-        flagBank(x, face + 0.323)
+        flagBank(flags, x, face + 0.323)
       }
       if (main && Math.abs(i) > 24) {
         // Solid end bays flanking the stage and the west steps.
@@ -238,4 +251,5 @@ export function colonnades() {
     for (let j = 0; j < 3; j++)
       box(mid, 0.913, face + d * (0.782 + j * 0.436), width, 0.142, 0.058, metal, 'plain')
   }
+  raiseFlags(flags)
 }

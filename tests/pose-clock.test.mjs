@@ -20,7 +20,7 @@ test('Straight walks need fewer updates than turns or chases', () => {
 
 test('A player waiting alone sends only heartbeats and changes of room', () => {
   const pose = { speed: 2, a: 0, level: '', room: '' }
-  assert.equal(poseInterval(pose, { ...pose, speed: 6, a: 1 }, { alone: true }), 5500)
+  assert.equal(poseInterval(pose, { ...pose, speed: 6, a: 1 }, { alone: true }), 8000)
   assert.equal(poseInterval(pose, { ...pose, level: 'AQ-03' }, { alone: true }), 100)
   assert.equal(poseInterval(pose, { ...pose, room: '3182' }, { alone: true }), 100)
 })

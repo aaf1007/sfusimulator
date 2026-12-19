@@ -1,20 +1,18 @@
 import { adaptiveResolution, pixelRatio } from './resolution.js'
 import { countEvent } from './online-api.js'
 import { tourController } from './tour.js'
-import { passageGlass } from './passage-doors.js'
+import { campusAssets } from './assets.js'
 import { entryViews } from './thresholds.js'
 import { showRooms } from './visibility.js'
 import { updateScreens } from './boards.js'
 import { cloudAtlas } from './clouds.js'
 import { ballroomWindow } from './union-exterior.js'
-import { linkCascade } from './cascade.js'
-import { installDaylight } from './daylight.js'
 import { fountain, fountainDistance } from './fountain.js'
 import { roofTerrace, westPlaza } from './plaza.js'
 import { precipitation, transition } from './weather.js'
 import { koi } from './koi.js'
 import { ovalMirror } from './aq-art.js'
-import { shadeBudget, reflection } from './rendering.js'
+import { shadeBudget, reflection, resetLighting } from './rendering.js'
 import { openDoors } from './doors.js'
 import { districts } from './districts.js'
 import { gardenMirrors } from './garden-water.js'
@@ -75,9 +73,18 @@ export async function boot(progress) {
   const camera = new T.PerspectiveCamera(58, 1, 0.055, 2250)
   let ui, game, tour
   const performanceMode = () => settings.quality === 'Performance'
+  const resources = campusAssets(renderer, settings.quality)
   const resolution = adaptiveResolution()
   let density = 1
+  let lastQuality = settings.quality
   function resize() {
+    if (lastQuality !== settings.quality) {
+      lastQuality = settings.quality
+      if (!performanceMode())
+        resources
+          .upgrade()
+          ?.catch(() => ui?.toast('Full resolution unavailable. Keeping the smaller textures.'))
+    }
     const w = innerWidth,
       h = innerHeight
     camera.aspect = w / h
@@ -92,17 +99,8 @@ export async function boot(progress) {
   }
   resize()
   window.addEventListener('resize', resize)
-  const asset = (name) => window.__CAMPUS__?.[name] || './' + name
-  async function get(name, method = 'json') {
-    const response = await fetch(asset(name))
-    if (!response.ok) throw Error('Missing local file ' + name)
-    return response[method]()
-  }
-  const skipLight = test && params.has('baking')
-  const field = skipLight
-    ? installDaylight(null, renderer)
-    : get('daylight.bin', 'arrayBuffer').then((data) => installDaylight(data, renderer))
-  const texture = (name) => new T.TextureLoader().loadAsync(asset(name))
+  const { get, texture } = resources
+  const field = resources.light(test && params.has('baking'))
   progress(34, 'Reading campus maps…')
   const [
     data,
@@ -112,16 +110,13 @@ export async function boot(progress) {
     trees,
     map,
     roads,
-    indoors,
+    { plans: indoors, buildings: interiors },
     roofs,
     walks,
     objects,
-    boards,
     billows,
     scatter,
     canopy,
-    seating,
-    hallViews,
     walking,
   ] = await Promise.all([
     get('campus.json'),
@@ -131,16 +126,13 @@ export async function boot(progress) {
     get('trees.json'),
     texture('ground.webp'),
     texture('streets.webp'),
-    get('indoors.json'),
+    resources.directory(test && params.has('hallViews')),
     get('roofs.json'),
     get('walkers.json'),
     get('furniture.json'),
-    get('directions.json'),
     texture('sky-ambient.webp'),
     texture('sky-sun.webp'),
     texture('canopy.webp'),
-    get('chairs.json'),
-    test && params.has('hallViews') ? null : texture('passages.webp'),
     test
       ? null
       : get('walking.bin', 'arrayBuffer')
@@ -150,12 +142,6 @@ export async function boot(progress) {
   ])
   progress(57, 'Building the quadrangle…')
   await nextFrame()
-  for (let [key, items] of Object.entries(boards)) indoors[key].directions = items
-  for (const [key, plan] of Object.entries(indoors)) {
-    for (const r of plan.rooms) r.seating = seating[key + '/' + r.id]
-  }
-  passageGlass(hallViews)
-  linkCascade(indoors)
   cloudAtlas(billows, scatter)
   setTerrain(heights)
   const rim = sky(region, cover)
@@ -191,7 +177,7 @@ export async function boot(progress) {
   flush()
   const lampTexture = bakeLamps(group('lamps'), night)
   const showers = precipitation(renderer, camera)
-  const drawEntry = entryViews(renderer, settings, indoors, entrances)
+  const drawEntry = entryViews(renderer, settings, indoors, entrances, interiors)
   const outside = scene.children.filter((x) => !x.isLight && x !== sun.target)
   const enclosed = () => !!currentFloor() && !currentFloor().outdoor
   function setFloor(plan) {
@@ -217,7 +203,7 @@ export async function boot(progress) {
     drawEntry(camera, day)
     if (!enclosed()) {
       detailRange(x, y, z, settings.quality)
-      drawForest(x, z, performanceMode() ? 380 : settings.quality === 'High' ? 655 : 535)
+      drawForest(x, y, z, settings.quality)
       shadowFocus(x, y, z)
       shadows(game?.p.speed > 0.025 || game?.p.air > 0.02)
       ballroomWindow.visible = z < 25.84 && (x + 112.2) ** 2 + (z - 25.882) ** 2 < 58 ** 2
@@ -286,7 +272,7 @@ export async function boot(progress) {
     window.ready = true
     return
   }
-  const atlas = createAtlas(indoors),
+  const atlas = createAtlas(indoors, interiors),
     audio = sound(settings)
   game = explorer({ camera, atlas, data, setFloor, outfit, settings, audio })
   tour = tourController({ atlas, camera, game, setFloor, settings })
@@ -425,6 +411,7 @@ export async function boot(progress) {
   })
   canvas.addEventListener('webglcontextrestored', () => {
     lost = false
+    resetLighting(renderer)
     resize()
     ui.toast('Graphics restored')
   })

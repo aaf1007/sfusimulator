@@ -1,3 +1,4 @@
+import { visitWhenReady } from './visit.js'
 import { challenges } from './challenges.js'
 import { countEvent } from './online-api.js'
 import { boardIn } from './boards.js'
@@ -57,7 +58,18 @@ export function interfaceUI({
     transition = false,
     lastFocus
   const active = () => p.ready && !kind && !transition
+  const visit = visitWhenReady(atlas, {
+    pause() {
+      transition = true
+      if (document.pointerLockElement) document.exitPointerLock()
+      release()
+    },
+    resume() {
+      transition = false
+    },
+  })
   const hub = challenges({
+    visit,
     game,
     party,
     settings,
@@ -151,12 +163,13 @@ export function interfaceUI({
         close,
         play,
         open,
-        travel: (fn, label) => {
-          party?.cancelRound?.()
-          guide.reset()
-          pin = null
-          travel(fn, label)
-        },
+        travel: (fn, level) =>
+          visit([level], () => {
+            party?.cancelRound?.()
+            guide.reset()
+            pin = null
+            travel(fn)
+          }),
       })
     } else if (name === 'board') {
       visible = boardEditor(panel, p.room, close, audio, party?.board?.editor())
@@ -167,7 +180,10 @@ export function interfaceUI({
         game,
         atlas,
         pin,
-        change: (item) => travel(() => game.go(item, null, item.wing ? null : pin), item.title),
+        change: (item) =>
+          visit([item.level], () =>
+            travel(() => game.go(item, null, item.wing ? null : pin), item.title),
+          ),
       })
     } else if (['map', 'room'].includes(name)) {
       visible = directory(panel, {
@@ -237,17 +253,20 @@ export function interfaceUI({
   function go(item) {
     if (hub.blocks('go')) return toast('End the challenge before using fast travel.')
     if (!item || transition) return
-    party?.cancelRound?.()
-    pin = null
-    guide.reset()
-    travel(() => {
-      if (!p.ready) game.start()
-      game.go(item)
-    }, item.title)
+    visit([item.level], () => {
+      party?.cancelRound?.()
+      pin = null
+      guide.reset()
+      travel(() => {
+        if (!p.ready) game.start()
+        game.go(item)
+      }, item.title)
+    })
   }
   function mark(item) {
     if (hub.blocks('mark')) return toast('End the challenge before changing the route.')
     pin = item
+    atlas.interiors.warm(item?.level)
     guide.reset()
     if (kind) close()
     if (!item) toast('Destination cleared')
@@ -373,7 +392,7 @@ export function interfaceUI({
     }
     if (name === 'tour' && !kind && !p.ready) {
       release()
-      tour.start()
+      visit(tour.indoorStops, tour.start)
       return
     }
     if (name === 'back') {
@@ -488,8 +507,11 @@ export function interfaceUI({
         } else if (p.hint?.type === 'board') act('board')
         else if (p.hint?.type === 'shop') open('closet')
         else if (p.hint?.type === 'levels') open('levels')
-        else if (['door', 'bus', 'exit', 'passage'].includes(p.hint?.type)) travel(() => game.act(pin))
-        else if (game.act()) audio.tap()
+        else if (['door', 'bus', 'exit', 'passage'].includes(p.hint?.type)) {
+          const { type, target } = p.hint
+          const level = type === 'passage' ? target.peer.level : type === 'door' ? target.level : null
+          visit([level], () => travel(() => game.act(pin)))
+        } else if (game.act()) audio.tap()
         return
       case 'view':
         game.toggleView()
@@ -532,7 +554,7 @@ export function interfaceUI({
     } else if (event.target === scrim) close()
   })
   document.addEventListener('keydown', (e) => {
-    if (!kind || e.key !== 'Tab') return
+    if (transition || !kind || e.key !== 'Tab') return
     const buttons = [...panel.querySelectorAll('button,input,select,a')].filter(
       (b) => !b.disabled && b.offsetWidth > 0,
     )
@@ -562,6 +584,8 @@ export function interfaceUI({
     }
     const fly = p.mode === 'fly',
       cue = hub.cue() || (hub.blocks('interact') ? null : p.hint)
+    if (cue?.type === 'door') atlas.interiors.warm(cue.target.level)
+    if (cue?.type === 'passage') atlas.interiors.warm(cue.target.peer.level)
     const id = p.mode + (p.level || '') + (p.room?.id || '') + (cue?.text || '')
     if (id !== status) {
       status = id

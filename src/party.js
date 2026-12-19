@@ -1,3 +1,4 @@
+import { packPose, readFrame, samePose } from './pose-stream.mjs'
 import { hosted, onlineCampus } from './online.js'
 import { Vector3 } from 'three'
 import { scene } from './kit.js'
@@ -110,6 +111,9 @@ export function sharedWalk({ game, atlas, camera, prefs }) {
   if ((!key && !hosted) || !/^https?:$/.test(location.protocol)) return null
   const id = randomID(),
     invite = location.href
+  const compact = !!document.querySelector('meta[name="campus-walk"][data-compact]')
+  const received = new Map()
+  let ack, lastLocal
   const players = new Map(),
     p = game.p,
     point = new Vector3(),
@@ -171,6 +175,8 @@ export function sharedWalk({ game, atlas, camera, prefs }) {
     if (title.textContent !== start) title.textContent = start
   }
   function remove() {
+    received.clear()
+    ack = lastLocal = undefined
     for (const a of players.values()) a.dispose()
     players.clear()
   }
@@ -252,7 +258,8 @@ export function sharedWalk({ game, atlas, camera, prefs }) {
       timeout = setTimeout(() => stop.abort(), 2900)
     pending = true
     try {
-      const response = await ping({ pose }, stop.signal)
+      const request = compact ? { pose: packPose(pose), ack } : { pose }
+      const response = await ping(request, stop.signal)
       if (version !== attempt) return
       if (response.status === 409 || response.status === 403) {
         enabled = false
@@ -268,6 +275,14 @@ export function sharedWalk({ game, atlas, camera, prefs }) {
       if (!response.ok) throw Error('Walk unavailable')
       const data = await response.json()
       if (version !== attempt) return
+      if (compact) {
+        if (typeof data.ack !== 'string') throw Error('Missing shared walk acknowledgement')
+        if (data.frame === null) {
+          // Poll less often only if nobody on either end is moving.
+          if (samePose(lastLocal, pose)) next = performance.now() + (players.size ? 142 : 325)
+          data.peers = [...received.values()]
+        } else data.peers = readFrame(received, data.frame).peers
+      }
       if (
         !Number.isInteger(data.slot) ||
         !names[data.slot] ||
@@ -278,7 +293,9 @@ export function sharedWalk({ game, atlas, camera, prefs }) {
       const fresh = self < 0
       self = data.slot
       failures = 0
-      sample(data.peers, fresh)
+      ack = data.ack
+      lastLocal = pose
+      if (!compact || data.frame !== null) sample(data.peers, fresh)
       if (fresh) {
         toast('You’re ' + names[self] + ' · Shared walk', 2700)
         separate(self)
@@ -287,6 +304,7 @@ export function sharedWalk({ game, atlas, camera, prefs }) {
       status()
       refresh?.()
     } catch {
+      if (version === attempt) ack = undefined
       if (version === attempt && ++failures >= 2) {
         if (failures === 2) {
           remove()
@@ -452,7 +470,11 @@ export function sharedWalk({ game, atlas, camera, prefs }) {
         row.innerHTML = '<span></span><b>' + names[slot] + '</b><small></small><button>Meet</button>'
         row.querySelector('small').textContent = here(a.pose)
         row.querySelector('button').onclick = () => {
-          if (players.get(slot) === a) travel(() => game.meet(a.pose, slot))
+          if (players.get(slot) !== a) return
+          const { pose } = a
+          travel(() => {
+            if (players.get(slot) === a) game.meet(pose, slot)
+          }, pose.level)
         }
         roster.append(row)
       }

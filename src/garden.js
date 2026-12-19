@@ -423,28 +423,37 @@ export function forest(data, atlas, stands) {
     const color = C(pick(pine ? firs : h > 13 ? mixed : [...mixed, ...maples]))
     stands.push([x, y - 0.12, z, h, width, 4 * pine + Math.floor((angle * 4) / TAU), color])
     const transform = new Float32Array(obj.matrix.elements)
-    tiles.get(key).points.push({ x, z, pine, transform, color })
+    // Preserve nearby leaves on a low flyover. Tall trees still fill a
+    // sizable part of the screen across a road, so keep them detailed longer.
+    const detailScale = Math.max(1, Math.min(1.48, h / 14))
+    tiles.get(key).points.push({ x, y: y - 0.12 + h / 2, z, pine, transform, color, detailScale })
     if (x > -1200 && x < 960 && z > -441 && z < 736) block(x, y + 1, z, h * 0.031, 2, h * 0.031)
   }
   const outline = skylineTrees(root, atlas, stands)
   let lastX = Infinity,
+    lastY = Infinity,
     lastZ = Infinity,
-    lastR
-  return (x, z, r) => {
-    if ((lastX - x) ** 2 + (lastZ - z) ** 2 < 49 && r === lastR) return
+    lastQuality
+  return (x, y, z, quality) => {
+    if ((lastX - x) ** 2 + (lastY - y) ** 2 + (lastZ - z) ** 2 < 36 && quality === lastQuality) return
     lastX = x
+    lastY = y
     lastZ = z
-    lastR = r
-    const limit = r < 400 ? 134 : r > 600 ? 235 : 183
-    outline(x, z, limit)
+    lastQuality = quality
+    // Both passes measure the same 3D distance to the middle of each tree.
+    // A flyover can thus use the canopy atlas even directly above a stand.
+    const limit = quality === 'Performance' ? 99 : quality === 'High' ? 222 : 149
+    const near = quality === 'Performance' ? 41 : quality === 'High' ? 100 : 64
+    outline(x, y, z, limit)
     for (let values of collections) values.i = 0
     for (const tile of tiles.values()) {
       if ((tile.x - x) ** 2 + (tile.z - z) ** 2 > (limit + 64) ** 2) continue
       for (let point of tile.points) {
-        const d = (point.x - x) ** 2 + (point.z - z) ** 2
+        const d = (point.x - x) ** 2 + (point.y - y) ** 2 + (point.z - z) ** 2
         if (d >= limit * limit) continue
-        const level = d < (limit * 0.451) ** 2 ? 2 : 1
-        const batch = collections[(level - 1) * 2 + point.pine]
+        const close = collections[2 + point.pine]
+        const full = d < (near * point.detailScale) ** 2 && close.i < close.cap
+        const batch = full ? close : collections[point.pine]
         if (batch.i >= batch.cap) continue
         for (let m of batch.meshes) {
           m.instanceMatrix.array.set(point.transform, batch.i * 16)

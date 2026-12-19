@@ -1,3 +1,4 @@
+import { recordPose, unpackPose, writeFrame } from '../src/pose-stream.mjs'
 import { cleanPose, names } from '../src/party-protocol.mjs'
 import { allow, capacity, drawing, moderated, nearby, token } from './rules.js'
 import { answer, challenge, checkMove, finish, tickRound } from './chase.js'
@@ -38,6 +39,8 @@ export class Walk {
       expires: grant.expires,
       pose: null,
       revision: 0,
+      sent: null,
+      delivered: now,
       moved: now,
       last: now,
       next: new Map(),
@@ -52,6 +55,7 @@ export class Walk {
     this.players.set(p.id, p)
     p.send({
       type: 'welcome',
+      compact: true,
       ...publicPlayer(p),
       number: grant.number,
       private: grant.private,
@@ -112,22 +116,28 @@ export class Walk {
     }
     if (!m || typeof m !== 'object' || (m.type !== 'board' && raw.length > 1500)) return
     p.last = now
-    if (m.type === 'pose') {
+    const compact = Array.isArray(m) && m.length === 2 && m[0] === 'p'
+    if (compact || m.type === 'pose') {
       if (!allow(p, 'pose', now, 45)) return
-      const v = cleanPose(m.pose)
+      const v = cleanPose(compact ? unpackPose(m[1]) : m.pose)
       if (!v) return
+      if (compact && !p.sent) {
+        p.sent = new Map()
+        this.dirty = true
+      }
       if (p.pose && p.pose.wear.join() !== v.wear.join() && !allow(p, 'dress', now, 600))
         v.wear = p.pose.wear
       checkMove(p, v, now)
       p.moved = now
       if (p.watching !== boardKey(v)) p.watching = null
-      p.pose = v
-      p.revision++
-      this.dirty = true
+      if (recordPose(p, v) || !p.sent) this.dirty = true
       return
     }
     if (m.type === 'leave') return this.leave(p, 'Left campus')
-    if (m.type === 'ping') return p.send({ type: 'pong' })
+    if (m.type === 'ping') {
+      p.delivered = now
+      return p.send({ type: 'pong' })
+    }
     if (!p.pose) return
     const target = this.players.get(m.peer)
     switch (m.type) {
@@ -263,18 +273,45 @@ export class Walk {
         continue
       }
       if (p.round?.chaser === p) tickRound(p.round, now)
+      // Visibility may change at the release time even if nobody moves.
+      const hiding = p.round?.chaser === p && p.round.kind === 'hide' && now < p.round.release
+      const hidden = hiding ? p.round.runner : null
+      if (hidden !== p.hidden) {
+        p.hidden = hidden
+        this.dirty = true
+      }
+      // A moving player with stationary neighbours still needs confirmation
+      // that their connection is alive, without echoing their own movement.
+      if (p.sent && now - p.delivered >= 9000) {
+        p.send({ type: 'pong' })
+        p.delivered = now
+      }
     }
     for (const [key, board] of this.boards) if (now - board.packet.at > 900000) this.removeBoard(key)
     if (!this.dirty) return
     this.dirty = false
     const active = [...this.players.values()].filter((p) => p.pose)
-    for (const p of this.players.values()) {
+    // Wait for a player's first validated pose to select the wire format.
+    // Otherwise a slow join can see a legacy frame before its first delta.
+    for (const p of active) {
       // Never transmit a hider's coordinates to the seeker during the head start.
-      const blind = p.round?.chaser === p && p.round.kind === 'hide' && now < p.round.release
-      const peers = active
-        .filter((q) => q !== p && p.canSee(q) && !(blind && q === p.round.runner))
-        .map((q) => ({ slot: q.slot, serial: q.serial, revision: q.revision, pose: q.pose }))
-      p.send({ type: 'frame', peers })
+      const visible = active.filter((q) => q !== p && q !== p.hidden && p.canSee(q))
+      if (p.sent) {
+        const packet = writeFrame(p.sent, visible)
+        if (packet) {
+          p.send(packet)
+          p.delivered = now
+        }
+      } else {
+        // Previously loaded tabs can continue using full snapshots.
+        const peers = visible.map(({ slot, serial, revision, pose }) => ({
+          slot,
+          serial,
+          revision,
+          pose,
+        }))
+        p.send({ type: 'frame', peers })
+      }
     }
   }
 }

@@ -34,7 +34,7 @@ export function mirrorBounds(surface, target) {
     b = q
     n = t
   }
-  return function restrict(camera, padding) {
+  return function restrict(camera, padding, testOnly = false) {
     const width = target.width,
       height = target.height
     view
@@ -59,6 +59,7 @@ export function mirrorBounds(surface, target) {
     for (let i = 0; i < n; i += 3) {
       const w = a[i + 2]
       if (w < 0.00001) {
+        if (testOnly) return false
         target.scissorTest = false
         return true
       }
@@ -73,6 +74,10 @@ export function mirrorBounds(surface, target) {
       bottom = Math.max(0, Math.floor((y1 - padding) * height))
     const right = Math.min(width, Math.ceil((x2 + padding) * width)),
       top = Math.min(height, Math.ceil((y2 + padding) * height))
+    if (testOnly) {
+      const { x, y, z, w } = target.scissor
+      return left >= x && bottom >= y && right <= x + z && top <= y + w
+    }
     target.scissor.set(left, bottom, right - left, top - bottom)
     target.scissorTest = true
     return true

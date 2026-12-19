@@ -1,7 +1,12 @@
 import { chromium } from 'playwright'
 import { mkdirSync } from 'node:fs'
 
-export const site = process.env.SITE || 'http://localhost:5188/'
+// Geometry checks and baking scripts jump synchronously between arbitrary
+// floors. Ask Vite for the editable layers, as opposed to a packaged visit.
+export const devSite = process.env.SITE || 'http://localhost:5188/'
+const source = new URL(devSite)
+source.searchParams.set('source', '1')
+export const site = source.href
 export const testSite = new URL('?test=1', site).href
 export async function launch({ trustedLocalKey } = {}) {
   mkdirSync('ref', { recursive: true })

@@ -546,7 +546,7 @@ export function windowView(renderer, exterior, forest, water, settings, showers)
         lighting(day)
         showers(true, settings.quality, eye)
         detailRange(x, y + elevation, z, settings.quality)
-        forest(x, z, low ? 275 : 477)
+        forest(x, y + elevation, z, settings.quality)
         water.visible = (x + 30.6) ** 2 + z ** 2 < 119 ** 2
         renderer.setRenderTarget(image)
         if (!curved) windowWell.set(u, v, elevation - 0.046, Math.hypot(w / 2, clearance) + 3.38)

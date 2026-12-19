@@ -92,7 +92,11 @@ Static assets are served directly. Only `/api/*` is routed to the Worker first. 
 
 The [Durable Objects free allowance](https://developers.cloudflare.com/durable-objects/platform/pricing/) includes 100,000 daily compute requests and 13,000 GB-seconds per day. Twenty incoming WebSocket messages count as one compute request for billing. Connections, directory calls and alarms also consume requests. SQLite has separate daily allowances of five million rows read and 100,000 rows written. For example, refreshing a seat lease updates storage, while individual movement packets stay in memory. The room uses an active socket timer, so duration runs while a room is occupied. The Worker has separate per-IP limits of 120 sign-in or join attempts and 240 other API requests per ten seconds. Many people using one campus Wi-Fi address can share those limits. Daily limits and account usage are shared with other workloads.
 
-At 1,000 continuously moving players sending ten messages per second, movement alone uses roughly 500 compute requests per second. At that rate, even a fresh daily request allowance covers at most 200 seconds. Public rooms pack players into groups of eight to reduce the number of active objects. The client sends straight-line walking updates at most about three times per second and sends faster updates during turns and chases. A stationary player or someone waiting alone sends an update about every 5.5 seconds. The first peer to arrive gets a fresh position immediately. These savings depend on actual play.
+At 1,000 continuously moving players sending ten messages per second, movement alone uses roughly 500 compute requests per second. At that rate, even a fresh daily request allowance covers at most 200 seconds. Public rooms pack players into groups of eight to reduce the number of active objects. The client sends straight-line walking updates at most about three times per second and sends faster updates during turns and chases. Outside a chase, a stationary player or someone waiting alone sends a position about every eight seconds. Changes of room and the arrival of the first peer prompt a fresh position. These savings depend on actual play.
+
+The browser sends a complete position and outfit in a compact array. The room validates the fields and returns updates only for players who changed. When just the motion changed, it omits the unchanged outfit, location labels and gestures. A reconnect, a new occupant in the same slot or the end of a hiding period starts with a complete update. An eight-bit mask tells each browser which players remain visible. Older tabs can continue using full snapshots. The LAN host uses the same format and resends a complete snapshot after a missed reply.
+
+Smaller messages reduce bandwidth. Only reducing the number of incoming messages saves compute requests under the WebSocket billing rule above. In `tests/pose-stream.test.mjs`, eight players sent an initial position and then moved for 100 ticks at 10 Hz. The combined position and room update payloads fell from 1,431,680 to 338,048 bytes (76% less). With just one of the eight moving, they fell from 1,267,418 to 51,786 bytes (96% less). These counts exclude control messages and transport overhead.
 
 For a five-minute session with 1,000 online players averaging three updates a second, movement alone would consume about 45,000 requests. With everyone grouped in 125 full rooms, the rooms would run for a combined 37,500 seconds. At 128 MB per room that uses roughly 4,800 GB-seconds. The same players split across 500 private pairs would consume four times that duration and exceed the free daily allowance. These estimates exclude the directory, sign-ins, storage, joins and other activity.
 
@@ -109,16 +113,39 @@ All the following test commands own their Worker, create isolated temporary SQLi
 | `npm run test:https` | Secure host-only cookies, WSS, virtual passkeys, friend invitations and moderated classroom activity over Wrangler’s local TLS endpoint. |
 | `npm run test:webkit` | WebKit with a phone viewport, the standalone file, private rooms, Meet, leaving and classroom search. Install the browser with `npx playwright install webkit`. |
 | `npm run test:load` | Ramps 1,000 separate sessions in groups of ten, checks 125 eight-player rooms, then sends 200,000 movement packets at 10 Hz for 20 seconds. Drops one socket in each of 100 rooms and checks that all of them can reclaim their seats. Set `CAMPUS_LOAD_SECONDS=120` to repeat the two-minute movement test below. Saves local measurements in `ref/load-1000.json`. |
-| `npm run test:performance` | Samples the rendered frames of an eight-player room on a phone-sized touch viewport and a CPU-throttled laptop viewport. Saves `ref/performance.json`. |
+| `npm run test:streaming` | Checks the initial asset budget on desktop and touch devices, on-demand building interiors, retries, graphics upgrades, a classroom challenge and the tour. |
+| `npm run test:performance` | Measures cold startup under an emulated 12 Mbps connection with 80 ms of latency. Then removes network throttling and samples rendered frames in an eight-player room on a phone-sized touch viewport and a CPU-throttled laptop viewport. Saves `ref/performance.json`. |
 
 ### Local test results
 
-On December 18, 2026, a local Wrangler run filled 125 rooms with 1,000 independent WebSocket clients. The 95th percentile join took 72 ms over loopback. All sockets stayed connected for 120 seconds of movement at 10 Hz, sending 1,200,000 updates. The median client received 1,164 room snapshots and the minimum was 1,156. After the movement test, 100 sockets were deliberately closed and all 100 reclaimed their seats with their original identities. The 95th percentile rejoin took 549 ms. The final directory count was 1,000.
+On December 19, 2026, a local Wrangler run filled 125 rooms with 1,000 independent WebSocket clients. The 95th percentile join took 77 ms over loopback. All clients stayed connected through 120 seconds of movement at 10 Hz. They sent 1,200,000 position updates (92.9 MB) and received 419.7 MB of room updates. These figures exclude WebSocket headers and control messages. The median client received 1,159 updates and the minimum was 1,152.
 
-In a separate Chrome run, a guest with one other player in the room sent four position updates in 22 seconds while idle. Holding **W** in Convocation Mall sent 36 updates over 12.5 seconds of walking (36 metres). Holding **W** and the right arrow together sent 171 updates over 20 seconds of continuous turning. These counts came from outgoing WebSocket frames in the packaged game. The load test deliberately sends faster updates than ordinary walking.
+After the movement test, 100 sockets were deliberately closed in different rooms. All 100 rejoined their rooms with their original identities. The 95th percentile rejoin took 603 ms. The final directory count was 1,000.
+
+In a separate Chrome run with one stationary guest in the room, the packaged game sent two updates in 22 seconds while idle. Holding **W** in Convocation Mall sent 35 updates over 12.5 seconds of walking (35 metres). Holding **W** and the right arrow together sent 166 updates over 20 seconds of continuous turning (58 metres).
+
+| Action | Previous uploads | Optimized uploads | Previous payload | Optimized payload |
+| --- | ---: | ---: | ---: | ---: |
+| Idle | 4 | 2 | 780 B | 148 B |
+| Walking | 34 | 35 | 7,056 B | 3,029 B |
+| Walking and turning | 167 | 166 | 36,739 B | 16,429 B |
+
+The table counts outgoing position messages and their payloads only. We kept the higher update frequency for turns and cut how many bytes each message carries. The server sent no movement frames back while the other guest stood still. A separate heartbeat keeps the connection alive.
 
 ### Local rendering sample
 
-On an Apple M3 Pro, Chrome rendered 60 fps in a 390 × 844 touch viewport at device scale 3, and 46.8 fps at 1366 × 768 with 4× CPU throttling. The 95th percentile frame intervals were 17 ms and 33 ms respectively. Both used the Performance setting and had seven other players in the room. The test turns the camera for 9.5 seconds and counts frames drawn on the WebGL canvas.
+These are the medians of three paired Chrome runs on an Apple M3 Pro on December 19, 2026. The baseline is commit `4ed3da9`. Each startup used a fresh browser context at 12 Mbps with 80 ms of emulated latency. Bytes include the document and encoded resources loaded by the time the game was ready, excluding API calls. The initial quality setting was Performance on touch and Balanced on desktop. In a separate return visit using the same browser cache, both profiles reused all 22 startup files under `/assets/` without fetching them again. The HTML document and API calls are separate.
 
-The load test checks the server with simulated players. The rendering sample uses one browser and seven simulated peers. Neither test measures internet latency, real phone temperature, the capacity of an account or a published site.
+| Test | Before | After |
+| --- | ---: | ---: |
+| Phone startup data | 6.76 MB | 3.70 MB |
+| Phone time to ready | 6.28 s | 3.93 s |
+| Laptop startup data | 6.76 MB | 5.84 MB |
+| Laptop time to ready | 6.29 s | 5.66 s |
+| Phone frame rate | 60 fps | 60 fps |
+| Laptop frame rate | 43.9 fps | 59.2 fps |
+| Laptop 95th percentile frame interval | 33 ms | 17 ms |
+
+After startup, the test removes network throttling, sets both clients to **Performance** and turns the camera for 9.5 seconds with seven moving peers. It counts frames drawn on the WebGL canvas. The phone viewport was 390 × 844 at device scale 3. The laptop viewport was 1366 × 768 with 4× CPU throttling during the frame test. The phone’s 95th percentile frame interval stayed at 17 ms. See [rendering measurements](development.md#rendering-measurements) for seven camera views.
+
+These are local simulations. They do not measure sustained performance on physical phones, real internet latency, the capacity of a Cloudflare account or a published site.

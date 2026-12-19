@@ -1,6 +1,7 @@
 // The default checks use the LAN edition. --online checks a private guest
 // walk on the selected Worker without joining a public lobby or signing up.
 import { strict as assert } from 'node:assert'
+import { packPose, readFrame, unpackPose } from '../src/pose-stream.mjs'
 import { startWalk } from './friends.mjs'
 import { launch } from './browser.mjs'
 
@@ -38,11 +39,11 @@ async function protocol() {
     wear: [0, 0, 0, 0, 0, 0],
     wave: 0,
   }
-  const post = (n, v = pose, token = key, where = origin) =>
+  const post = (n, v = pose, token = key, where = origin, ack) =>
     fetch(origin + '/walk', {
       method: 'POST',
       headers: { 'content-type': 'application/json', 'x-sfu-walk': token, origin: where },
-      body: JSON.stringify({ id: String(n).padStart(32, '0'), pose: v, exit: !v }),
+      body: JSON.stringify({ id: String(n).padStart(32, '0'), pose: v, ack, exit: !v }),
     })
   assert.equal((await post(1, pose, 'bad')).status, 403)
   assert.equal((await post(1, pose, key, 'https://example.com')).status, 403)
@@ -59,6 +60,22 @@ async function protocol() {
     assert(result.peers.every((v) => !Object.hasOwn(v.pose, 'discard')))
   }
   assert.equal((await post(8)).status, 409)
+  const poll = async (ack) => (await post(0, packPose(pose), key, origin, ack)).json()
+  const first = await poll()
+  assert.equal(readFrame(new Map(), first.frame).peers.length, 7)
+  const idle = await poll(first.ack)
+  assert.equal(idle.frame, null)
+  // Simulate a lost HTTP response, then another poll with the old receipt.
+  assert.equal((await post(1, { ...pose, x: 2 })).status, 200)
+  const lost = await poll(idle.ack)
+  assert.equal(lost.frame.length, 3)
+  assert.equal(lost.frame[2][3].length, 9)
+  const retry = await poll(idle.ack)
+  const restored = readFrame(new Map(), retry.frame)
+  assert.equal(restored.peers.length, 7)
+  assert.equal(restored.peers.find((p) => p.slot === 1).pose.x, 2)
+  assert.equal((await post(0, packPose(pose).slice(0, 9))).status, 400)
+  console.log('Compact LAN snapshots, idle polling and lost reply recovery passed')
   const status = await Promise.all([...Array(8).keys()].map((i) => post(i, null)))
   assert(status.every((s) => s.status === 204))
   console.log('Invite, roster limit, packet checks and leave passed')
@@ -102,7 +119,11 @@ async function visit(touch, { url = invite, reuse } = {}) {
     if (/^https?:/.test(r.url())) {
       assert.equal(new URL(r.url()).origin, origin)
       if (online && r.url().endsWith('/api/events')) errors.push('Diagnostics sent despite opt-out')
-      if (!online && r.method() === 'POST') requests.push([touch, r.postDataJSON()])
+      if (!online && r.method() === 'POST') {
+        const packet = r.postDataJSON()
+        if (Array.isArray(packet.pose)) packet.pose = unpackPose(packet.pose)
+        requests.push([touch, packet])
+      }
     }
   })
   await page.goto(url, { waitUntil: 'domcontentloaded' })

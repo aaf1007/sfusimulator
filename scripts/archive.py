@@ -27,5 +27,5 @@ for directory in ['src', 'server', 'tests', 'public', 'scripts', 'docs']:
 package('Source', source)
 package('Friends', [root / s for s in [
     'SFU-Simulator.html', 'FRIENDS.md', 'docs/online.md', 'docs/games.md',
-    'scripts/friends.mjs', 'src/party-protocol.mjs'
+    'scripts/friends.mjs', 'src/party-protocol.mjs', 'src/pose-stream.mjs'
 ]])

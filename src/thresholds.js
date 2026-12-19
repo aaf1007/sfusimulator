@@ -225,7 +225,7 @@ function section(q, frustum) {
   return [l, r, b, t]
 }
 
-export function entryViews(renderer, settings, plans, entrances) {
+export function entryViews(renderer, settings, plans, entrances, interiors) {
   const apertures = openings(entrances)
   // A cropped projection spans all three garden bays. Clip just inside the
   // shared glazing so the desks and whiteboards stay in parallax as we walk.
@@ -313,6 +313,11 @@ export function entryViews(renderer, settings, plans, entrances) {
       offset,
       crop: [left, right, bottom, top],
     } = selected
+    if (!interiors.ready(q.level)) {
+      interiors.warm(q.level)
+      previous = null
+      return
+    }
     const {
       x,
       y,

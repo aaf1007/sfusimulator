@@ -196,7 +196,7 @@ function floorKeys(level, plan) {
 }
 export const floorQuery = (item, q) =>
   item.floorKeys?.includes(normalized(q).replace(/level|floor/g, ''))
-export function atlas(indoors) {
+export function atlas(indoors, interiors) {
   const buildings = [],
     rooms = [],
     levels = [],
@@ -448,6 +448,7 @@ export function atlas(indoors) {
   }
   return {
     indoors,
+    interiors,
     scenes,
     buildings,
     byCode,

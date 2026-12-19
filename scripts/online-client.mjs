@@ -1,4 +1,5 @@
 import WebSocket from 'ws'
+import { packPose, readFrame } from '../src/pose-stream.mjs'
 import { once } from 'node:events'
 
 export const site = process.env.CAMPUS_SITE || 'http://127.0.0.1:8792'
@@ -20,7 +21,11 @@ export const pond = {
   wave: 0,
 }
 export class Player {
-  constructor() {
+  constructor({ compact = true } = {}) {
+    this.compact = compact
+    this.sentBytes = 0
+    this.frameBytes = 0
+    this.compactFrames = 0
     this.cookie = ''
     this.roster = []
     this.peers = []
@@ -55,11 +60,15 @@ export class Player {
         perMessageDeflate: false,
       },
     ))
+    const received = new Map()
     socket.on('message', (bytes) => {
       if (socket !== this.socket) return
-      const m = JSON.parse(bytes)
+      const packet = JSON.parse(bytes)
+      const m = readFrame(received, packet)
       if (m.type === 'frame') {
         this.frames++
+        if (Array.isArray(packet)) this.compactFrames++
+        this.frameBytes += bytes.length
         this.peers = m.peers
       } else if (m.type === 'roster') {
         this.roster = m.players
@@ -80,7 +89,12 @@ export class Player {
     return grant
   }
   send(m) {
-    if (this.socket.readyState === 1) this.socket.send(JSON.stringify(m))
+    if (this.socket.readyState !== 1) return
+    const packet =
+      this.compact && this.identity?.compact && m.type === 'pose' ? ['p', packPose(m.pose)] : m
+    const text = JSON.stringify(packet)
+    if (m.type === 'pose') this.sentBytes += Buffer.byteLength(text)
+    this.socket.send(text)
   }
   leave() {
     this.socket?.close()

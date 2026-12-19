@@ -24,9 +24,40 @@ npm run build
 node scripts/test.mjs check-levels check-routes check-boards
 ```
 
+## Campus loading and rendering
+
+The development server and the Cloudflare build use the same compressed survey layers. A small directory keeps room names, outlines and entrances searchable at startup. Opening a floor plan, approaching an entrance or choosing a destination fetches the building’s interior. All floors linked by stairs travel together. Concurrent requests share one download. The offline HTML embeds the same compressed data and decodes each building as needed. The indoor geometry still uses the existing one-floor cache.
+
+The Performance preset starts with smaller WebP ground, road and sky textures and a coarser horizontal daylight grid. Balanced and High use the original resolution. Changing to either setting in a Performance session fetches the missing full-resolution layers in the background. The standalone HTML keeps one full-resolution set to avoid duplicating files. Terrain heights are losslessly encoded on every setting.
+
+The two 5360 × 3200 ground and street images shrink to 2680 × 1600. Both 3584 × 896 sky layers shrink to 2048 × 512. Counting four bytes per pixel and the decompressed daylight volume, those five layers take about 49 MB in Performance and 190 MB at full size. This estimate excludes mipmaps, driver allocations and the rest of the scene.
+
+The first build after `npm ci` prepares image variants with Sharp and caches them under `node_modules/.cache/sfu-assets`. Edit the originals in `public/`. Use `?source=1` to inspect those layers directly. The geometry checks and capture scripts select the originals automatically. Only files with content hashes receive long-lived immutable caching in the hosted edition.
+
+Distant buildings keep their shells while the renderer reduces the number of trim instances in each block. Trees switch from branches to simpler crowns and then to relit cutouts as the camera moves away or climbs. These changes affect drawing only. Reflections have a small extra border for camera turns, and a cached view is discarded if it no longer covers the visible surface. The shadow map refreshes immediately when the sun, shadow tile or graphics setting changes. A third-person turn around a fixed player can reuse the pond reflection for longer than a sidestep. The flags at Convocation Mall use one instanced mesh, with the same wind motion in the scene and its shadow pass.
+
+- `npm run test:streaming` checks startup transfer budgets, repeat visits with a warm browser cache, map previews, cancelled trips, retry after a failed transfer, graphics upgrades, classroom challenges and the guided tour in the packaged game.
+- `node scripts/test.mjs check-development check-render-budget check-reflection check-region` checks Vite downloads, visits all 349 rooms offline in the same session, counts rendering passes and compares pixels for reflections and regional geometry.
+
+### Rendering measurements
+
+The December 19, 2026 check compared the optimized game with `4ed3da9` on an Apple M3 Pro. Each row averages a 24-frame camera sweep at 920 × 588 using **Performance**. The game clock advances at 60 Hz so the number of frames between shadow and reflection updates stays repeatable. The test counts work submitted to Three.js across passes. See the [online tests](online.md#local-rendering-sample) for measured frame rates.
+
+| View | Draw calls before | Draw calls after | Triangles before | Triangles after |
+| --- | ---: | ---: | ---: | ---: |
+| Reflecting Pond | 912 | 534 | 3,456,289 | 1,732,550 |
+| Quadrangle | 646 | 537 | 2,008,505 | 1,514,552 |
+| Convocation Mall | 446 | 340 | 1,230,052 | 917,840 |
+| Campus flyover | 590 | 462 | 1,788,686 | 1,131,673 |
+| Mountain | 957 | 700 | 1,975,672 | 1,307,197 |
+| Forest | 94 | 91 | 530,697 | 385,975 |
+| North campus | 248 | 233 | 860,113 | 645,452 |
+
+The pond sweep used six reflected views and two shadow updates, down from 23 and four. In a separate 80-frame third-person turn at 30 Hz, the renderer refreshed the reflections 40 times at 704 × 396 and 44 times at 350 × 682. `check-render-budget` also compares the water to a fresh render and checks that a low flyover restores nearby leaves. The full offline file shrank from 12.38 MB to 9.77 MB.
+
 ## Multiplayer and game checks
 
-- `npm run test:server` runs Node tests for room leasing, player state, moderation, collision checks, game rules and adaptive rendering.
+- `npm run test:server` runs Node tests for survey data round trips, room leasing, movement payloads, moderation, collision checks, game rules and adaptive rendering.
 - `npm run test:online` starts an isolated local Worker, tests session recovery, public and private play, passkeys, shared boards and moderation, and removes the temporary storage. `npm run test:performance` and `npm run test:load` use the same fixture. See [capacity and cost](online.md#capacity-and-cost).
 - `npm run test:https` exercises passkey registration, secure host-only cookies, friend invitations and private WebSockets on a local HTTPS origin. The test browser accepts Wrangler’s self-signed certificate only in the loopback fixture.
 - To check a second browser engine, install `npx playwright install webkit` and run `npm run test:webkit`. It simulates a phone viewport and checks both editions.

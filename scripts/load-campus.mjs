@@ -55,7 +55,7 @@ try {
     for (const player of group) {
       assert.equal(player.roster.length, group.length - 1)
       assert.ok(player.roster.every((q) => group.some((el) => el.identity.id === q.id)))
-      player.frames = 0
+      player.frames = player.compactFrames = player.sentBytes = player.frameBytes = 0
     }
   }
   const start = performance.now()
@@ -63,7 +63,13 @@ try {
   for (let tick = 0; tick < seconds * 10; tick++) {
     for (let i = 0; i < count; i++) {
       const p = players[i]
-      assert.equal(p.socket.readyState, 1, 'Unexpected socket close ' + p.closed)
+      if (p.socket.readyState !== 1) {
+        const lost = players.filter((player) => player.socket.readyState !== 1)
+        const rooms = new Set(lost.map((player) => player.grant.room))
+        throw Error(
+          `After ${tick} ticks, ${lost.length} sockets closed across ${rooms.size} rooms. First code ${p.closed}, last frame ${p.frames}.`,
+        )
+      }
       p.send({
         type: 'pose',
         pose: { ...pond, x: -20.8 + Math.sin(i + tick / 10), stride: (tick % 10) / 10, speed: 1 },
@@ -71,6 +77,8 @@ try {
       sent++
     }
     await delay(Math.max(0, start + (tick + 1) * 100 - performance.now()))
+    if ((tick + 1) % 300 === 0)
+      console.log(sent, 'movement updates sent at', Math.round(performance.now() - start), 'ms')
   }
   const elapsed = performance.now() - start
   await delay(800)
@@ -82,6 +90,8 @@ try {
     rooms: groups.size,
     elapsedMs: Math.round(elapsed),
     sent,
+    poseBytes: players.reduce((sum, p) => sum + p.sentBytes, 0),
+    frameBytes: players.reduce((sum, p) => sum + p.frameBytes, 0),
     joinP95ms: Math.round(quantile(latencies, 0.95)),
     framesP05: quantile(frames, 0.05),
     framesMedian: quantile(frames, 0.5),
@@ -89,6 +99,10 @@ try {
     disconnected: players.filter((p) => p.closed || p.error || p.socket.readyState !== 1).length,
   }
   assert.equal(result.disconnected, 0)
+  assert.ok(
+    players.every((p) => p.compactFrames === p.frames),
+    'Movement fell back to legacy snapshots',
+  )
   assert.ok(result.framesP05 / seconds >= 6, 'Below 6 movement snapshots per second')
   assert.ok(result.framesMin > 0)
   // Restore one player per room in a burst, without letting their old

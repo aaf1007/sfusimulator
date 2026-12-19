@@ -290,6 +290,7 @@ export function tourController({ atlas, camera, game, setFloor, settings }) {
   }
   return {
     start,
+    indoorStops: [...new Set(items.map((item) => item.level).filter(Boolean))],
     stop,
     act,
     key,

@@ -17,7 +17,9 @@ export function directory(panel, { game, atlas, chart, go, mark, pin, initial, v
     selected = null,
     results = []
   const s = { x: -116, z: 14, scale: 1.1, level: null, player: p, selected: null }
-  let render = 0
+  let render = 0,
+    preview,
+    disposed = false
   panel.className = 'directory'
   panel.innerHTML = `
     <section class="map-sidebar">
@@ -109,8 +111,37 @@ export function directory(panel, { game, atlas, chart, go, mark, pin, initial, v
       floors.value = s.level
     }
   }
+  function previewFloor(item) {
+    if (disposed || item !== selected) return
+    const request = input.value ? atlas.interiors.warm(item.level) : atlas.interiors.load(item.level)
+    if (!request) {
+      if (atlas.interiors.ready(item.level)) {
+        drawCard()
+        invalidate()
+      }
+      return
+    }
+    request.then(
+      () => {
+        if (disposed || item !== selected) return
+        drawCard()
+        invalidate()
+      },
+      () => {
+        if (!disposed && item === selected)
+          $('#result-total').textContent = 'Interior unavailable. Select again to retry.'
+      },
+    )
+  }
   function choose(item, focus = true) {
+    clearTimeout(preview)
     selected = s.selected = item
+    if (item?.level && !atlas.interiors.ready(item.level)) {
+      // Typing can briefly select several buildings. A direct trip still
+      // requests the final destination right away.
+      if (input.value) preview = setTimeout(() => previewFloor(item), 180)
+      else previewFloor(item)
+    }
     if (item && focus) {
       s.level = item.level || null
       s.x = item.x
@@ -363,6 +394,8 @@ export function directory(panel, { game, atlas, chart, go, mark, pin, initial, v
   observer.observe(canvas)
   return {
     dispose() {
+      disposed = true
+      clearTimeout(preview)
       observer.disconnect()
       cancelAnimationFrame(render)
     },

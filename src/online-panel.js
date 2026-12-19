@@ -263,8 +263,11 @@ export function onlinePanel(node, service, { close, travel, play, open }) {
         card,
         'Meet',
         () => {
-          if (actor && view.players.get(player.slot) === actor)
-            travel(() => game.meet(actor.pose, player.slot))
+          if (!actor || view.players.get(player.slot) !== actor) return
+          const { pose } = actor
+          travel(() => {
+            if (view.players.get(player.slot) === actor) game.meet(pose, player.slot)
+          }, pose.level)
         },
         '',
         'pin',

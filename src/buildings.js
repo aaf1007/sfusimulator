@@ -3,6 +3,7 @@ import earcut from 'earcut'
 import {
   group,
   box,
+  facadeTrim,
   wall,
   beam,
   slab,
@@ -147,7 +148,17 @@ export function buildings(data, heights) {
           chunk.uv.push(0, v, style, 0, 0, style, count, v, style, count, 0, style)
           if (foundation) block(midX, (top + bottom) / 2, midZ, len + 0.12, top - bottom, 0.29, yaw)
           if (len > 2.3) {
-            box(midX, top - 0.13, midZ, len + 0.16, 0.48, 0.38, over ? 0x626464 : 0xd4c9ba, 'stone', yaw)
+            facadeTrim(
+              midX,
+              top - 0.13,
+              midZ,
+              len + 0.16,
+              0.48,
+              0.38,
+              over ? 0x626464 : 0xd4c9ba,
+              'stone',
+              yaw,
+            )
             if (
               big &&
               foundation &&
@@ -156,13 +167,14 @@ export function buildings(data, heights) {
             ) {
               let step = style === 0 ? 2 : 1
               for (let y = top - story; y > bottom + 0.94; y -= story * step) {
-                box(midX, y, midZ, len + 0.05, style === 2 ? 0.21 : 0.47, 0.46, col, 'stone', yaw)
-                if (style === 1) box(midX, y - 0.264, midZ, len, 0.09, 0.51, 0x5d5c58, 'plain', yaw)
+                facadeTrim(midX, y, midZ, len + 0.05, style === 2 ? 0.21 : 0.47, 0.46, col, 'stone', yaw)
+                if (style === 1)
+                  facadeTrim(midX, y - 0.264, midZ, len, 0.09, 0.51, 0x5d5c58, 'plain', yaw)
               }
               let spacing = style === 2 ? 3.7 : style === 0 ? 6.21 : 5.9
               for (let k = 0; k < len - 0.18; k += spacing) {
                 let a = k / len
-                box(
+                facadeTrim(
                   x1 + (x2 - x1) * a,
                   (top + bottom) / 2,
                   z1 + (z2 - z1) * a,

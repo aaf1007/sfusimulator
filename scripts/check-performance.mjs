@@ -94,7 +94,24 @@ try {
     })
     page.on('pageerror', (e) => errors.push(e.message))
     const cdp = await page.context().newCDPSession(page)
+    // Each new browser context has a cold cache. Throttle only the initial
+    // page load so it cannot change WebSocket timing during the frame test.
+    await cdp.send('Network.enable')
+    await cdp.send('Network.emulateNetworkConditions', {
+      offline: false,
+      latency: 80,
+      downloadThroughput: 1500000,
+      uploadThroughput: 300000,
+    })
     await page.addInitScript(() => {
+      let ready = false
+      Object.defineProperty(window, 'ready', {
+        get: () => ready,
+        set(value) {
+          ready = value
+          if (value) performance.mark('campus-ready')
+        },
+      })
       let drew = false
       const clear = WebGL2RenderingContext.prototype.clear
       WebGL2RenderingContext.prototype.clear = function (mask) {
@@ -111,6 +128,26 @@ try {
     })
     await page.goto(site)
     await page.waitForFunction(() => window.ready, null, { timeout: 90000 })
+    const startup = await page.evaluate(() => {
+      const ready = performance.getEntriesByName('campus-ready')[0].startTime
+      const navigation = performance.getEntriesByType('navigation')[0]
+      const assets = performance
+        .getEntriesByType('resource')
+        .filter((entry) => entry.startTime < ready && !new URL(entry.name).pathname.startsWith('/api/'))
+      return {
+        startupMs: Math.round(ready),
+        startupBytes: assets.reduce(
+          (total, entry) => total + entry.encodedBodySize,
+          navigation.encodedBodySize,
+        ),
+      }
+    })
+    await cdp.send('Network.emulateNetworkConditions', {
+      offline: false,
+      latency: 0,
+      downloadThroughput: -1,
+      uploadThroughput: -1,
+    })
     await page.locator('.online-start').click()
     await page.getByRole('button', { name: 'Join public campus' }).click()
     await page.locator('.cloud-party').filter({ hasText: '8 / 8' }).waitFor({ timeout: 45000 })
@@ -156,6 +193,7 @@ try {
       height,
       density,
       throttle,
+      ...startup,
       before,
       after: size,
       renderedFps,

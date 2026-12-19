@@ -82,6 +82,7 @@ export function solid(x, y, z, r = 0.28, h = 1.68) {
   }
   return false
 }
+export const defaultCameraDistance = 4.21
 export function cameraDistance(origin, dir, length) {
   for (let t = 0.12; t < length; t += 0.12) {
     const x = origin.x + dir.x * t,

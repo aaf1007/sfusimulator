@@ -6,6 +6,7 @@ import { networkInterfaces } from 'node:os'
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { resolve } from 'node:path'
+import { unpackPose, recordPose, writeFrame } from '../src/pose-stream.mjs'
 import { cleanPose, names } from '../src/party-protocol.mjs'
 
 function localInterfaces() {
@@ -38,7 +39,9 @@ export async function startWalk({ port = 0, lan = false, address = null, timeout
     )
   const html = readFileSync(new URL('../SFU-Simulator.html', import.meta.url), 'utf8')
   if (!html.includes('window.__CAMPUS__=')) throw Error('Build the offline HTML before launching.')
-  const page = Buffer.from(html.replace('<head>', '<head><meta name="campus-walk" content="1">'))
+  const page = Buffer.from(
+    html.replace('<head>', '<head><meta name="campus-walk" content="1" data-compact>'),
+  )
   const key = randomBytes(24).toString('hex')
   const active = new Map()
   let origin,
@@ -105,7 +108,8 @@ export async function startWalk({ port = 0, lan = false, address = null, timeout
           active.delete(id)
           return reply(204)
         }
-        const pose = cleanPose(request.pose)
+        const compact = Array.isArray(request.pose)
+        const pose = cleanPose(compact ? unpackPose(request.pose) : request.pose)
         if (!pose) return reply(400)
         const now = Date.now()
         expire(now)
@@ -114,7 +118,15 @@ export async function startWalk({ port = 0, lan = false, address = null, timeout
           const used = new Set([...active.values()].map((p) => p.slot))
           const slot = names.findIndex((_, i) => !used.has(i))
           if (slot < 0) return reply(409)
-          user = { slot, serial: ++serial, style: pose.wear.join(), changed: now }
+          user = {
+            slot,
+            serial: ++serial,
+            style: pose.wear.join(),
+            changed: now,
+            revision: 0,
+            sent: new Map(),
+            replies: 0,
+          }
           active.set(id, user)
         }
         const style = pose.wear.join()
@@ -125,8 +137,22 @@ export async function startWalk({ port = 0, lan = false, address = null, timeout
             user.style = style
           }
         }
-        user.pose = pose
+        recordPose(user, pose)
         user.time = now
+        if (compact) {
+          // A timed-out poll might already have reached this host. If the
+          // client never saw our last reply, resend all visible slots.
+          const reset = !user.ack || request.ack !== user.ack
+          if (reset) user.sent.clear()
+          const visible = [...active.values()].filter((other) => other !== user)
+          const frame = writeFrame(user.sent, visible)
+          user.ack = user.serial + ':' + ++user.replies
+          return reply(200, {
+            slot: user.slot,
+            ack: user.ack,
+            frame: frame || (reset ? ['f', 0] : null),
+          })
+        }
         const peers = []
         for (const other of active.values())
           if (other !== user) peers.push({ slot: other.slot, serial: other.serial, pose: other.pose })

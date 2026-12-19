@@ -2,6 +2,7 @@
 // Only the game server's messages are observed. No QA hooks exist in this build.
 import assert from 'node:assert/strict'
 import { launch } from './browser.mjs'
+import { unpackPose, readFrame } from '../src/pose-stream.mjs'
 import { Player, site } from './online-client.mjs'
 const browser = await launch()
 const bystander = new Player()
@@ -27,6 +28,9 @@ async function visitor(touch) {
       doNotTrack: { value: null },
     })
   }, touch)
+  await page.addInitScript({
+    content: `const unpackPose = ${unpackPose}; window.decodeFrame = ${readFrame};`,
+  })
   await page.addInitScript(() => {
     const Native = window.WebSocket
     window.net = { welcomes: [], frames: [], results: [], rounds: [], throws: [], roster: [] }
@@ -35,8 +39,9 @@ async function visitor(touch) {
         super(...args)
         if (!this.url.endsWith('/api/socket')) return
         net.socket = this
+        const received = new Map()
         this.addEventListener('message', (e) => {
-          const packet = JSON.parse(e.data)
+          const packet = window.decodeFrame(received, JSON.parse(e.data))
           if (packet.type === 'roster') net.roster = packet.players
           else net[packet.type + 's']?.push(packet)
         })
@@ -170,6 +175,7 @@ try {
   await b.game('ball')
   await a.wait(() => net.frames.at(-1)?.peers[0]?.pose.level === 'LDC-01')
   await b.wait(() => net.frames.at(-1)?.peers[0]?.pose.level === 'LDC-01')
+  await a.see('.interact', 'Shoot')
   await a.click('.interact')
   await a.see('.interact', 'Release')
   await a.click('.interact')

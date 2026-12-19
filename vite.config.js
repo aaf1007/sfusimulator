@@ -1,11 +1,16 @@
 import { defineConfig } from 'vite'
 import { viteSingleFile } from 'vite-plugin-singlefile'
 
-export default defineConfig(({ mode }) => {
+export default defineConfig(async ({ mode }) => {
   const hosted = mode === 'online'
   return {
     base: './',
-    plugins: hosted ? [] : [viteSingleFile()],
+    plugins: hosted
+      ? []
+      : [
+          viteSingleFile(),
+          mode === 'campus' && (await import('./scripts/serve-assets.mjs')).serveAssets(),
+        ],
     server: {
       host: 'localhost',
       hmr: process.env.NO_HMR === '1' ? false : undefined,
@@ -14,7 +19,8 @@ export default defineConfig(({ mode }) => {
     build: {
       target: 'es2022',
       outDir: hosted ? 'dist-online' : 'dist',
-      copyPublicDir: hosted,
+      // The packaging step writes only the optimized, referenced assets.
+      copyPublicDir: false,
       chunkSizeWarningLimit: 1024,
       // Keep the renderer cacheable across game updates on the hosted site.
       rolldownOptions: hosted

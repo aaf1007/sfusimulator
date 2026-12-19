@@ -3,7 +3,7 @@ import { halpern } from './halpern.js'
 import { studentUnionExterior } from './union-exterior.js'
 import { westStair } from './aq-west.js'
 import { mallCourt } from './mall-court.js'
-import { canopy, colonnades, waveCourt } from './convocation.js'
+import { canopy, colonnades } from './convocation.js'
 import { fixture } from './lamps.js'
 import * as T from 'three'
 import {
@@ -127,7 +127,6 @@ export const canada = canvasMap(360, 180, (c) => {
   c.fill()
 })
 export function wave(t) {
-  waveCourt(t)
   for (let k = 0; k < flags.length; k++) {
     const att = flags[k].geometry.attributes.position
     for (let j = 0; j < att.count; j++) {

@@ -7,23 +7,23 @@ export const daylightUniforms = {
   uWide: { value: null },
 }
 const fields = [daylightUniforms.uFine, daylightUniforms.uWide]
-export async function installDaylight(buffer, renderer) {
+export async function installDaylight(buffer, renderer, stride = 1) {
+  const layout = probeLayout.map(({ size: [width, height, depth] }) => [
+    width / stride,
+    height,
+    depth / stride,
+  ])
   const gl = renderer.getContext()
   const limit = gl.getParameter(gl.MAX_3D_TEXTURE_SIZE)
   let bytes
   if (buffer) {
     const stream = new Blob([buffer]).stream().pipeThrough(new DecompressionStream('gzip'))
     bytes = new Uint8Array(await new Response(stream).arrayBuffer())
-    if (bytes.length !== probeLayout.reduce((s, { size: [w, h, d] }) => s + w * h * d, 0))
+    if (bytes.length !== layout.reduce((s, [w, h, d]) => s + w * h * d, 0))
       throw Error('Daylight volume size mismatch')
   }
   let cursor = 0
-  for (const [
-    i,
-    {
-      size: [width, height, depth],
-    },
-  ] of probeLayout.entries()) {
+  for (const [i, [width, height, depth]] of layout.entries()) {
     let source,
       w = width,
       d = depth,
@@ -61,6 +61,7 @@ export async function installDaylight(buffer, renderer) {
     texture.minFilter = texture.magFilter = T.LinearFilter
     texture.generateMipmaps = false
     texture.needsUpdate = true
+    fields[i].value?.dispose()
     fields[i].value = texture
   }
 }

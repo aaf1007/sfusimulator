@@ -21,6 +21,8 @@ Open the local URL printed by Vite and choose **Play**. Drag to look around and 
 
 For public or invite-only multiplayer, use `npm run online` and visit `http://localhost:8792/`. See [online setup and deployment](docs/online.md) to host a public URL. Vite starts the solo edition.
 
+On the hosted site, phones start with smaller textures in **Performance** mode. You can search the whole campus immediately. The game downloads interiors as you approach or select buildings. **Balanced** and **High** restore full-resolution textures. The [standalone HTML](docs/development.md#package-a-build) includes every building for offline play.
+
 For a guided visit, choose **Campus tour** on the title screen. Use the arrow keys to move between 21 stops, press **Space** to pause, or choose **Walk here** to take over.
 
 ## Campus games

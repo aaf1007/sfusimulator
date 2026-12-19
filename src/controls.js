@@ -62,6 +62,7 @@ export function controls(canvas, game, settings, actions) {
   }
   window.addEventListener('blur', release)
   window.addEventListener('keydown', (e) => {
+    if (e.target.closest?.('.building-wait')) return
     if (e.ctrlKey || e.metaKey || e.altKey) return
     if (
       e.key === 'Escape' &&

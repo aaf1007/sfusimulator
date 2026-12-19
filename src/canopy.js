@@ -5,7 +5,7 @@ import { night, haze, sunDir, climate } from './kit.js'
 import { airShader, airUniforms } from './air.js'
 
 export function skylineTrees(group, atlas, trees) {
-  const origin = new T.Vector2(),
+  const origin = new T.Vector3(),
     cutoff = { value: 192 }
   atlas.colorSpace = T.NoColorSpace
   const material = new T.ShaderMaterial({
@@ -25,16 +25,16 @@ export function skylineTrees(group, atlas, trees) {
       attribute vec3 base,shape,tint;
       varying vec2 vAtlas;
       varying vec3 vInk,site,right,up;
-      uniform vec2 uCenter;
+      uniform vec3 uCenter;
       uniform float uCut;
       void main(){
-        vec2 delta=base.xz-uCenter;
+        vec3 delta=base+vec3(0.,shape.x*.5,0.)-uCenter;
         if(dot(delta,delta)<uCut*uCut){
           gl_Position=vec4(3.,3.,3.,1.);
           return;
         }
         vec3 face=normalize(cameraPosition-base);
-        right=normalize(vec3(face.z,0.,-face.x));
+        right=length(face.xz)<.00001 ? vec3(1.,0.,0.) : normalize(vec3(face.z,0.,-face.x));
         float elevation=max(0.,face.y);
         up=normalize(mix(vec3(0.,1.,0.),cross(face,right),elevation));
         float pine=step(4.,shape.z);
@@ -102,8 +102,8 @@ export function skylineTrees(group, atlas, trees) {
     m.name = 'Forest slopes'
     group.add(m)
   }
-  return (x, z, radius) => {
-    origin.set(x, z)
+  return (x, y, z, radius) => {
+    origin.set(x, y, z)
     cutoff.value = radius
   }
 }

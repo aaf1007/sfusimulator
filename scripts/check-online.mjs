@@ -9,7 +9,8 @@ const wait = async (fn, info) => {
   }
   throw Error('Timed out waiting for ' + info)
 }
-const players = Array.from({ length: 12 }, () => new Player())
+// Leave one guest on the original packet format to exercise mixed-version rooms.
+const players = Array.from({ length: 12 }, (_, i) => new Player({ compact: i !== 1 }))
 const [a, b, visitor, privateA, privateB, ...rest] = players
 try {
   assert.equal((await a.post('join', { mode: 'public' }, 'https://example.org')).status, 403)
@@ -23,6 +24,8 @@ try {
     () => a.peers.length === 1 && b.peers.length === 1 && privateB.peers.length === 1,
     'two pairs',
   )
+  await wait(() => a.compactFrames > 0, 'compact room frames')
+  assert.equal(b.compactFrames, 0)
   assert.equal(a.roster[0].id, b.identity.id)
   assert.equal(privateB.roster[0].id, privateA.identity.id)
   assert.equal(visitor.roster.length, 0)

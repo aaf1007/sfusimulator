@@ -53,6 +53,7 @@ export function sports({ game, party, toast, settings, camera }) {
     snow,
     aimStart = null,
     ready = 0,
+    nextSharedThrow = 0,
     made = 0,
     attempts = 0,
     holding = null
@@ -120,7 +121,9 @@ export function sports({ game, party, toast, settings, camera }) {
     meter.hidden = marker.hidden = true
     p.sport = null
     p.snowDay = false
-    ready = 0
+    // The host shares a throw cooldown between sports. Switching from
+    // snowballs to basketball must not allow a shot only we can see.
+    ready = party?.connected ? nextSharedThrow : 0
     attempts = made = 0
   }
   function begin(kind) {
@@ -168,6 +171,7 @@ export function sports({ game, party, toast, settings, camera }) {
     aimStart = null
     spawn(kind, [p.x, p.y + 1.55, p.z], velocity, true)
     party?.projectile?.(kind, velocity)
+    if (party?.connected) nextSharedThrow = now + 610
     ready = now + (kind === 'ball' ? 1750 : 610)
     return true
   }
@@ -303,6 +307,8 @@ export function sports({ game, party, toast, settings, camera }) {
     }
   }
   function cue() {
+    if (p.sport && performance.now() < ready)
+      return { type: 'sport', text: p.sport === 'ball' ? 'Getting the ball…' : 'Packing snow…' }
     if (p.sport)
       return {
         type: 'sport',

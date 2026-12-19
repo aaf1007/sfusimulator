@@ -13,6 +13,7 @@ const distance = (a, b) => Math.hypot(a.x - b.x, a.z - b.z)
 const signature = (p) => (p.travel || 0) - (p.footTransfers || 0)
 const cleanTiming = (now) => Math.max(0, now)
 export function challenges({
+  visit,
   game,
   party,
   settings,
@@ -56,6 +57,7 @@ export function challenges({
     result = null
   }
   function free(id) {
+    if (id === 'ball' && !atlas.interiors.ready('LDC-01')) return visit(['LDC-01'], () => free(id))
     if (p.competing) return toast('Finish the current game first.')
     if (!p.ready) play()
     else close()
@@ -104,6 +106,7 @@ export function challenges({
     setPin(guided.has(run.id) ? t : null)
   }
   function begin(id) {
+    if (classroom.has(id) && !atlas.interiors.ready('AQ-03')) return visit(['AQ-03'], () => begin(id))
     if (run || p.competing) return toast('Finish your current game first.')
     if (!p.ready) play()
     else close()

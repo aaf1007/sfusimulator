@@ -31,6 +31,7 @@ const env = { ...process.env, CAMPUS_SITE: origin, MODERATOR_KEY: key, WRANGLER_
 for (const source of [
   'server',
   'src/party-protocol.mjs',
+  'src/pose-stream.mjs',
   'src/walking-grid.mjs',
   'wrangler.jsonc',
   'dist-online',
@@ -107,12 +108,14 @@ try {
   else if (process.argv.includes('--invite')) await check('check-friends', '--online')
   else if (process.argv.includes('--load')) await check('load-campus')
   else if (process.argv.includes('--webkit')) await check('check-webkit')
+  else if (process.argv.includes('--streaming')) await check('check-streaming')
   else if (process.argv.includes('--performance')) await check('check-performance')
   else {
     for (const script of [
       'check-online',
       'check-review',
       'check-hosted',
+      'check-streaming',
       'check-board-review',
       'check-public',
     ])

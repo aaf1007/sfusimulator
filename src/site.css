@@ -847,3 +847,55 @@ body:not(.playing) .open-menu,
     animation: none !important;
   }
 }
+
+.building-wait {
+  width: min(350px, 90vw);
+  margin: auto;
+  border: 0;
+  border-radius: 20px;
+  color: var(--ink);
+  background: var(--panel);
+  padding: 22px;
+  box-shadow: 0 14px 48px #121c2260;
+}
+.building-wait::backdrop {
+  background: #101e2990;
+}
+.building-wait strong {
+  font-size: 19px;
+  font-weight: 800;
+}
+.building-wait p {
+  color: #505f68;
+  font-size: 14px;
+  margin: 8px 0 18px;
+}
+.building-wait div {
+  display: flex;
+  justify-content: flex-end;
+  gap: 9px;
+}
+.building-wait button {
+  font-weight: 700;
+  padding: 9px 17px;
+  border-radius: 24px;
+  background: #14212e0f;
+}
+.building-wait .accent {
+  color: white;
+  background: var(--red);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .building-wait[open],
+  .building-wait[open]::backdrop {
+    animation: wait-for-interior 0.15s 0.16s backwards;
+  }
+  @keyframes wait-for-interior {
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+}

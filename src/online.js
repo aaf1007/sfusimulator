@@ -1,3 +1,4 @@
+import { packPose, readFrame, samePose } from './pose-stream.mjs'
 import { gardenLimit } from './party-protocol.mjs'
 import { gardenBoundary } from './challenge-world.js'
 import { idleInterval, poseInterval } from './pose-clock.js'
@@ -48,7 +49,6 @@ export function onlineCampus(view) {
     attempt = 0,
     retry,
     deadline,
-    lastPose = '',
     nextPose = 0,
     lastPacket = 0,
     lastResponse = 0
@@ -91,7 +91,6 @@ export function onlineCampus(view) {
     endRound()
     banner.hidden = true
     view.remove()
-    lastPose = ''
     lastSample = null
     spawning = false
     lastPacket = nextPose = 0
@@ -118,21 +117,22 @@ export function onlineCampus(view) {
   function sendPose(now, force = false) {
     if (!state.me || (!force && now < nextPose)) return
     const pose = view.pose()
-    const stamp = JSON.stringify(pose)
+    const unchanged = samePose(lastSample, pose)
     nextPose = now + 48
-    const gap =
-      stamp === lastPose
-        ? state.round
-          ? 800
-          : idleInterval
-        : poseInterval(lastSample, pose, {
-            competing: !!state.round,
-            alone: !state.roster.length,
-          })
+    const gap = unchanged
+      ? state.round
+        ? 800
+        : idleInterval
+      : poseInterval(lastSample, pose, {
+          competing: !!state.round,
+          alone: !state.roster.length,
+        })
     if (!force && now - lastPacket < gap) return
-    if (send({ type: 'pose', pose })) {
+    // Even a heartbeat is a complete pose. This repairs the last outfit
+    // or action if it arrived too soon after a rate-limited change.
+    const packet = state.me.compact ? ['p', packPose(pose)] : { type: 'pose', pose }
+    if (send(packet)) {
       lastSample = pose
-      lastPose = stamp
       lastPacket = now
     }
   }
@@ -262,8 +262,16 @@ export function onlineCampus(view) {
       url.protocol = location.protocol === 'https:' ? 'wss:' : 'ws:'
       const ws = (socket = new WebSocket(url, ['campus-v1', grant.lease]))
       deadline = setTimeout(() => retryJoin(version), 12000)
+      const received = new Map()
       ws.onmessage = (e) => {
-        if (version === generation) receive(JSON.parse(e.data))
+        if (version !== generation) return
+        let message
+        try {
+          message = readFrame(received, JSON.parse(e.data))
+        } catch {
+          return retryJoin(version)
+        }
+        receive(message)
       }
       ws.onclose = (e) => {
         if (version !== generation) return

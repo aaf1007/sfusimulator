@@ -6,6 +6,7 @@ import { mkdirSync } from 'node:fs'
 import { resolve } from 'node:path'
 
 const checks = [
+  'check-development',
   'check-rooms',
   'check-levels',
   'check-seats',
@@ -25,6 +26,7 @@ const checks = [
   'check-guidance',
   'check-weather',
   'check-reflection',
+  'check-render-budget',
   'check-region',
   'check-tour',
   'check-game',
@@ -37,6 +39,7 @@ const selected = process.argv.slice(2)
 const skipped = selected.filter((q) => !checks.includes(q))
 if (skipped.length) throw Error('Unknown check ' + skipped.join(', '))
 const server = await createServer({
+  mode: 'campus',
   logLevel: 'warn',
   server: { host: '127.0.0.1', port: 0, open: false, hmr: false },
 })
