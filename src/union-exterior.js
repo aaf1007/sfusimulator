@@ -356,7 +356,9 @@ function bridge(entry) {
     r = Math.atan(slope)
   const y = (h1 + h2) / 2,
     length = Math.hypot(span, h2 - h1)
-  floor(x, z, span, 4.912, y, slope, 0, 0.67)
+  const thickness = 0.67,
+    capTop = 1.13 + 0.022 / 2
+  floor(x, z, span, 4.912, y, slope, 0, thickness)
   box(x, y - 0.322, z, length, 0.623, 4.915, 0xb8babe, 'plain', 0, 0, r)
   box(x, y - 0.012, z, length, 0.031, 4.777, 0xd9d2c6, 'deckTile', 0, 0, r)
   box(x, y - 0.578, z, length, 0.183, 4.581, 0x746d66, 'soffit', 0, 0, r)
@@ -366,11 +368,14 @@ function bridge(entry) {
     box(x, y - 0.337, v, length, 0.603, 0.167, cap, 'plain', 0, 0, r)
     box(x, y + 1.094, v, length, 0.061, 0.084, rib, 'plain', 0, 0, r)
     box(x, y + 1.13, v, length, 0.022, 0.091, cap, 'plain', 0, 0, r)
-    block(x, y + 0.458, v, span, 2.564, 0.159)
+    // Give the camera the continuous top edge, even at panel joints.
+    const railTop = (u) => h1 + (u - a) * slope + capTop
+    const side = span / 14,
+      height = capTop + thickness + side * Math.abs(slope)
     for (let j = 0; j < 14; j++) {
-      const side = span / 14,
-        u = a + side * (j + 0.5)
+      const u = a + side * (j + 0.5)
       const h = h1 + (u - a) * slope
+      block(u, h + (capTop - thickness) / 2, v, side, height, 0.159).glassTop = railTop
       box(u, h + 0.627, v, side - 0.019, 0.989, 0.034, 0x9cbcb6, 'clearRail', 0, 0, r)
       box(
         u,
