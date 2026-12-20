@@ -10,6 +10,12 @@ export function balconyAt({ x, y, z }) {
   return mallWalks.find((walk) => x >= walk.west && x <= walk.east && Math.abs(z - walk.z) < 2.2)
 }
 
+// The west portion of the stadium concourse occupies the roof of
+// the locker rooms, inside the Lorne Davies footprint on the map.
+export function stadiumRoof(x, z) {
+  return x >= -467.64 && x <= -422.56 && z <= 72.402 && z >= (x < -456.92 ? 66.23 : 60.21)
+}
+
 // Leave a stacked walkway or entrance at the end that connects to
 // the grid. Its other level can share the same map coordinates.
 const halpernTurn = { x: -77.5, y: -6, z: -69.5 }

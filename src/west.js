@@ -38,11 +38,6 @@ function sport() {
   box(-392.79, 0.876, 38.97, 127.91, 0.193, 42.22, 0x8c8982)
   box(-484.41, 0.351, 43.73, 55.24, 0.79, 45.24, stone)
   box(-484.04, 0.869, 43, 39.2, 0.72, 32.8, 0x9b9c94)
-  wall(-445.1, -15.293, 66.307, 45.08, 5.97, 12.19, 0x888679)
-  wall(-445.1, -11.267, 66.3, 45.13, 1.889, 12.27, 0x303d41, 'glass')
-  wall(-445.1, -10.197, 66.3, 45.79, 0.39, 12.79, stone)
-  for (let j = 0; j < 19; j++)
-    box(-466.45 + j * 2.429, -11.338, 72.512, 0.073, 1.96, 0.106, metal, 'plain')
   for (let j = 0; j < 9; j++) box(-375 + 3.19 * j, 1.49, 45, 2.72, 1.6, 13.31, 0xc6cecc)
   entry('LDC-03', 'Lorne Davies Complex', -370.56, -6.03, 17.362, PI)
   // The running track and turf share a measured centre, with semicircular ends.
@@ -115,14 +110,20 @@ function sport() {
   const logo = sign('SFU', -397.5, y + 0.13, 130, 10.55, 7.02, 0, '#b70932')
   logo.rotation.x = -PI / 2
   grandstand()
-  for (let x of [-457, -335])
-    for (let z of [80, 179]) {
-      cyl(x, y + 11, z, 0.21, 0.29, 22, metal)
-      block(x, y + 11, z, 0.58, 22, 0.58)
-      box(x, y + 22, z, 6.42, 2, 0.68, metal, 'plain')
-      for (let i = -3; i <= 3; i++)
-        box(x + i * 0.88, y + 22, z + (z === 80 ? 0.4 : -0.4), 0.66, 1.61, 0.16, 0xf6f0d7, 'lit')
-    }
+  // The light towers are staggered outside the bend. Keep the
+  // northwest column off the pedestrian path and the side stair.
+  for (const [x, z] of [
+    [-463.08, 88.63],
+    [-334.2, 76.36],
+    [-458.81, 176.94],
+    [-336.13, 178.13],
+  ]) {
+    cyl(x, y + 11, z, 0.21, 0.29, 22, metal)
+    block(x, y + 11, z, 0.58, 22, 0.58)
+    box(x, y + 22, z, 6.42, 2, 0.68, metal, 'plain')
+    for (let i = -3; i <= 3; i++)
+      box(x + i * 0.88, y + 22, z + (z < 130 ? 0.4 : -0.4), 0.66, 1.61, 0.16, 0xf6f0d7, 'lit')
+  }
 }
 export function west() {
   layer('out')

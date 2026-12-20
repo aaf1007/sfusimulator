@@ -553,6 +553,15 @@ export function slab(x, y, z, w, d, color = stone, material = 'tile', thick = 0.
   shape(cube, x, y - thick / 2, z, w, thick, d, color, material)
   floor(x, z, w, d, y, 0, 0, thick, options)
 }
+// Sloping slabs share their end heights with the walking surface.
+export function incline(x1, x2, z, y1, y2, depth, color) {
+  const x = (x1 + x2) / 2,
+    w = x2 - x1,
+    y = (y1 + y2) / 2,
+    angle = Math.atan2(y2 - y1, w)
+  floor(x, z, w, depth, y, (y2 - y1) / w, 0, 0.26)
+  box(x, y - 0.13, z, w / Math.cos(angle), 0.26, depth, color, 'stone', 0, 0, angle)
+}
 export function cyl(x, y, z, rt, rb, h, c, m = 'plain', n = 10, yaw = 0, pitch = 0, roll = 0) {
   const s = Math.max(rt, rb),
     a = rt / s,

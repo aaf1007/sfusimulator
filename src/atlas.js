@@ -3,7 +3,7 @@ import { PI } from './kit.js'
 import { shrumConcourse } from './passages.js'
 import { entrances } from './mall.js'
 import { busBays } from './bus-bays.js'
-import { balconyAt, balconyLevel } from './underpasses.js'
+import { balconyAt, balconyLevel, stadiumRoof } from './underpasses.js'
 import { park as parkCourt, school as schoolCourt } from './bolton.js'
 import { exteriors } from './landmarks.js'
 import { roomName } from './inside.js'
@@ -690,6 +690,13 @@ export function atlas(indoors, outlines = [], sports = []) {
       return ['Academic Quadrangle', 'West terrace']
     if (y > -0.4 && x > -75.59 && x < -72.76 && z > -80.33 && z <= -73.46)
       return ['Robert C. Brown Hall', 'Upper walkway']
+    if (stadiumRoof(x, z) || (x > -422.56 && x < -371.96 && z > 60.33 && z < 66.94))
+      return ['SFU Stadium', 'Upper concourse']
+    if (x > -371.96 && x < -341.44 && z > 60.51 && z < 72.4)
+      return ['SFU Stadium', 'East terrace']
+    if (x > -533 && x < -508 && Math.abs(z - 126.27 - (x + 532.27) * 0.506) < 1.72)
+      return ['Terry Fox Field', 'West steps']
+    if (x > -508 && x <= -490 && z > 90 && z < 156) return ['Terry Fox Field', 'Long jump']
     if (y > -10.3 && Math.abs(x + 486.9) < 1.34 && z < -20.68 && z > -51.28)
       return ['Courtyard Residence', 'Covered walk']
     if ((Math.abs(x + 525.45) < 1.45 && z > 20.68 && z < 31.5) ||

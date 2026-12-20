@@ -127,6 +127,7 @@ try {
     // Follow the two main stair aisles and each transverse entrance,
     // with the player's collision radius and max step height. A route
     // through the upper arcade must not hide an impassable lower court.
+    const along = (points) => points.slice(1).map((end, i) => [...points[i], ...end])
     const segments = [
       [127.035, 39, 127.035, 48.98],
       [127.023, 48.98, 123.596, 48.98],
@@ -165,6 +166,27 @@ try {
       [-525.45, 19.29, -525.45, 30.92],
       [-525.45, 30.92, -514.1, 35.63],
       [-519.88, 33.24, -521.29, 43.22],
+      // The path to the long jump runway, the field-level walk and the
+      // upper stadium concourse each follow a different grade.
+      ...along([
+        [-532.27, 126.27],
+        [-527.3, 129.3],
+        [-508.5, 138.3],
+        [-505.2, 138.37],
+        [-504.86, 90.97],
+        [-496.82, 83.845],
+        [-459.72, 82.66],
+        [-450.34, 82.37],
+        [-364.97, 81.56],
+        [-343.392, 80.892],
+        [-315.43, 80.03],
+      ]),
+      // The field gates must leave room to turn into the seating aisles.
+      ...[-453.42, -421.87, -417.55, -374.7, -372.17, -344.29].map((x) => [x, 77.675, x, 80.55]),
+      [-459.72, 82.66, -459.72, 72.97],
+      [-493, 82.05, -320, 82.05],
+      [-451, 62.13, -327.2, 62.13],
+      [-327.37, 62.13, -327.37, 22.1],
       [-92.39, -154.17, -91.613, -153.623],
       [-91.613, -153.623, -91.613, -150.042],
       [-91.613, -150.042, -90.331, -149.086],
