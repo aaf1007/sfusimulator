@@ -41,6 +41,7 @@ for (const source of [
   'src/feedback-schema.mjs',
   'src/party-protocol.mjs',
   'src/pose-stream.mjs',
+  'src/pose-clock.js',
   'src/walking-grid.mjs',
   'wrangler.jsonc',
   'dist-online',

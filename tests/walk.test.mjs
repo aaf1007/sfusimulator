@@ -1,5 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { idleInterval } from '../src/pose-clock.js'
 import { Walk } from '../server/walk.js'
 import { clearPath } from '../server/chase.js'
 import { token } from '../server/rules.js'
@@ -19,6 +20,9 @@ const at = (x = 2, z = 0) => ({
   wear: [0, 0, 0, 0, 0, 0],
   wave: 0,
 })
+function idleHeartbeat(...players) {
+  for (const player of players) player.move(player.user.pose, idleInterval)
+}
 function campus() {
   const reports = []
   const walk = new Walk({ release: () => {}, report: (...r) => reports.push(r) })
@@ -137,6 +141,62 @@ for (const reason of ['flight', 'ride', 'teleport', 'disconnect', 'blocked', 'in
     assert.equal(b.user.round, null)
   })
 }
+for (const kind of ['tag', 'hide']) {
+  for (const role of ['chaser', 'runner']) {
+    test(`${kind} requires current positions from the ${role} on offer and acceptance`, () => {
+      const { a, b } = campus()
+      const [silent, present] = role === 'chaser' ? [a, b] : [b, a]
+      const offer = { type: 'challenge', peer: b.id, kind }
+      present.move(present.user.pose, 13500)
+      silent.send({ type: 'ping' }, 13900)
+      a.send(offer, 14000)
+      assert.equal(b.last('challenge'), undefined)
+      assert.match(a.last('notice').text, /position/)
+      // Refreshing the pose allows an immediate retry. A failed offer
+      // must not consume the ordinary cooldown.
+      silent.move(silent.user.pose, 14100)
+      a.send(offer, 14200)
+      const { invitation } = b.last('challenge')
+      present.move(present.user.pose, 27900)
+      b.send({ type: 'answer', accept: true, invitation }, 28000)
+      for (const player of [a, b]) {
+        assert.equal(player.last('round'), undefined)
+        assert.equal(player.last('challengeEnded').invitation, invitation)
+        assert.match(player.last('notice').text, /position/)
+        assert.ok(!player.user.round && !player.user.invite)
+      }
+      silent.move(silent.user.pose, 28100)
+      a.send(offer, 28200)
+      b.send({ type: 'answer', accept: true, invitation: b.last('challenge').invitation }, 28300)
+      assert.ok(a.user.round && b.user.round)
+    })
+
+    test(`${kind} can start from idle but detects a silent ${role} during the head start`, () => {
+      const { a, b, walk } = campus()
+      const [silent, present] = role === 'chaser' ? [a, b] : [b, a]
+      // Players standing still in free roam only update every eight seconds.
+      a.send({ type: 'challenge', peer: b.id, kind }, 7900)
+      const { invitation } = b.last('challenge')
+      b.send({ type: 'answer', accept: true, invitation }, 8000)
+      const { release } = a.last('round')
+      walk.tick(8100)
+      silent.send({ type: 'ping' }, 11000)
+      present.move(present.user.pose, 11400)
+      walk.tick(11500)
+      assert.ok(a.user.round && b.user.round)
+      walk.tick(11501)
+      assert.ok(!a.user.round && !b.user.round)
+      walk.tick(release)
+      for (const player of [a, b]) {
+        assert.equal(player.last('result').reason, 'Player lost connection')
+        assert.equal(player.last('result').winner, null)
+        assert.equal(player.events.filter((q) => q.type === 'result').length, 1)
+        assert.equal(player.user.round, null)
+      }
+    })
+  }
+}
+
 test('Declining a challenge suppresses a repeat prompt', () => {
   const { a, b } = campus()
   const m = { type: 'challenge', kind: 'tag', peer: b.id }
@@ -153,6 +213,7 @@ for (const kind of ['tag', 'hide']) {
     const offer = b.last('challenge')
     b.send({ type: 'challenge', peer: a.id, kind }, 200)
     c.send({ type: 'challenge', peer: a.id, kind }, 210)
+    idleHeartbeat(a, b, c)
     a.send({ type: 'challenge', peer: c.id, kind }, 12200)
     assert.equal(a.last('challenge'), undefined)
     assert.equal(c.last('challenge'), undefined)
@@ -188,6 +249,7 @@ for (const kind of ['tag', 'hide']) {
     a.send(offer)
     const old = a.last('challengeSent').invitation
     b.send({ type: 'answer', accept: false, invitation: old }, 200)
+    idleHeartbeat(a, b)
     a.send(offer, 12500)
     const { invitation } = a.last('challengeSent')
     assert.notEqual(old, invitation)
@@ -251,6 +313,7 @@ for (const timing of ['before tick', 'after tick']) {
     const { a, b, c, walk } = campus()
     a.send({ type: 'challenge', peer: b.id, kind: 'tag' }, 500)
     const { invitation } = b.last('challenge')
+    idleHeartbeat(a, b, c)
     if (timing === 'after tick') walk.tick(15500)
     c.send({ type: 'challenge', peer: b.id, kind: 'hide' }, 15500)
     assert.equal(a.last('notice').text, 'Challenge expired.')
@@ -269,6 +332,7 @@ for (const event of ['withdraw', 'leave', 'block', 'timeout']) {
     if (event === 'withdraw') a.send({ type: 'cancel', invitation }, 300)
     if (event === 'leave') walk.leave(a.user, 'Disconnected')
     if (event === 'block') walk.blocks(a.id, [b.id])
+    idleHeartbeat(b, c)
     if (event === 'timeout') walk.tick(15200)
     assert.ok(!a.user.invite && !b.user.invite)
     b.send({ type: 'answer', accept: true, invitation }, 15300)

@@ -1,4 +1,5 @@
 import { openCorner, walkingGrid } from '../src/walking-grid.mjs'
+import { idleInterval } from '../src/pose-clock.js'
 import { gardenLimit } from '../src/party-protocol.mjs'
 import rows from './arena.json' with { type: 'json' }
 import { allow, nearby, token } from './rules.js'
@@ -75,6 +76,13 @@ export function cancelChallenge(player, invitation, now) {
   invite.runner.notice('Challenge withdrawn.')
 }
 
+// Free roam sends idle positions every eight seconds. Once a round
+// begins, even a player held at the start sends one every 800 ms.
+const positionTimeout = 3500
+const positionsExpired = (chaser, runner, now) =>
+  now - Math.min(chaser.moved, runner.moved) > idleInterval + positionTimeout
+const stalePositionNotice = 'Player position out of date. Try again in a moment.'
+
 export function challenge(chaser, runner, kind, now) {
   if (!['tag', 'hide'].includes(kind) || !runner || runner === chaser) return
   expireInvitation(chaser, now)
@@ -83,6 +91,7 @@ export function challenge(chaser, runner, kind, now) {
     return chaser.notice('A player is already busy.')
   if (!inGarden(chaser.pose) || !inGarden(runner.pose) || !nearby(chaser.pose, runner.pose, 25))
     return chaser.notice('Meet on foot in the AQ garden, within 25 m.')
+  if (positionsExpired(chaser, runner, now)) return chaser.notice(stalePositionNotice)
   if (!allow(chaser, 'invite', now, 12000))
     return chaser.notice('Wait before challenging another player.')
   const id = token()
@@ -115,10 +124,14 @@ export function answer(runner, { accept, invitation }, now) {
     chaser.notice('Challenge unavailable.')
     return runner.notice('Meet again on foot in the AQ garden.')
   }
+  if (positionsExpired(chaser, runner, now)) {
+    chaser.notice(stalePositionNotice)
+    return runner.notice(stalePositionNotice)
+  }
   const start = now + 3000,
     release = start + (kind === 'tag' ? 4000 : 15000),
     end = release + (kind === 'tag' ? 45000 : 60000)
-  const round = { kind, chaser, runner, start, release, end, invitation: invite.id }
+  const round = { kind, chaser, runner, accepted: now, start, release, end, invitation: invite.id }
   for (const player of [chaser, runner]) {
     player.round = round
     player.startPose = player.pose
@@ -171,9 +184,12 @@ export function checkMove(player, pose, now) {
 }
 
 export function tickRound(round, now) {
-  if (!round || now < round.release) return
+  if (!round) return
   const { chaser, runner, kind, end } = round
-  if (now - Math.min(chaser.moved, runner.moved) > 3500) return finish(round, 'Player lost connection')
+  // Give both clients a full interval to switch from idle to play.
+  const last = Math.max(round.accepted, Math.min(chaser.moved, runner.moved))
+  if (now - last > positionTimeout) return finish(round, 'Player lost connection')
+  if (now < round.release) return
   if (now >= end) return finish(round, 'Time’s up', runner)
   if (
     nearby(chaser.pose, runner.pose, kind === 'tag' ? 1.8 : 3.2) &&
