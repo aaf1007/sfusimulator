@@ -166,6 +166,29 @@ try {
       game.update(dt, 0, { x: 0, z, rise: 0, fast })
     }
     const blocked = () => space.solid(p.x, p.y, p.z, 0.264)
+    // Strafe down the SUB bridge with the camera looking across each
+    // glass panel. The cap must block a sprinting jump but leave the
+    // view above it clear all the way to the AQ end.
+    for (const side of [-1, 1]) {
+      const z = 64.098
+      game.go({ x: -96.79, y: 2.23, z: z + side * 1.5, yaw: side === 1 ? 0 : Math.PI, pitch: -0.168 })
+      for (let i = 0; i < 130; i++) {
+        game.update(1 / 20, i / 20, { x: side, z: 0, rise: 0, fast: false })
+        if (!game.model.root.visible || p.distance < 3.9) {
+          issues.push({ cause: 'SUB railing hides player', x: p.x, z: p.z, distance: p.distance })
+          break
+        }
+      }
+      if (p.x < -78 || !p.grounded || blocked()) issues.push({ cause: 'SUB crossing', side, x: p.x })
+      for (const x of [-96, -87, -78]) {
+        game.go({ x, z, y: 2, yaw: side === 1 ? Math.PI : 0 })
+        game.jump()
+        for (let i = 0; i < 30; i++) tick(1, true, 1 / 24)
+        const offset = side * (p.z - z)
+        if (blocked() || !p.grounded || offset < 1.95 || offset > 2.08)
+          issues.push({ cause: 'SUB bridge rail', x, side, offset })
+      }
+    }
     // The rain garden rim stops an ordinary walk. After jumping in,
     // walking back out should never require a second jump.
     for (const hz of [24, 60]) {

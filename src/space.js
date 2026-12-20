@@ -122,7 +122,7 @@ export const headHeight = 1.8
 // Projecting ledges should stop a walking player at the same height as
 // a jump. Indoor arches use the clearance of the room plans.
 const standingHeight = () => (insidePlan ? bodyHeight : headHeight)
-export function solid(x, y, z, r = 0.28, h = standingHeight()) {
+export function solid(x, y, z, r = 0.28, h = standingHeight(), lensY) {
   const cell = cells.get(key(x, z))
   if (!cell) return false
   if (h >= bodyHeight) {
@@ -134,7 +134,14 @@ export function solid(x, y, z, r = 0.28, h = standingHeight()) {
   }
   for (const q of cell.walls) {
     if (y + footClearance >= q.max || y + h <= q.min) continue
-    if (overlaps(q, x, z, r)) return true
+    if (!overlaps(q, x, z, r)) continue
+    // The strip below a camera ray can see through clear glass. The
+    // lens itself must still clear the cap, including on sloping walks.
+    if (q.glassTop) {
+      const bottom = lensY === undefined ? y + footClearance : lensY - 0.08
+      if (bottom >= q.glassTop(x, z)) continue
+    }
+    return true
   }
   return false
 }
@@ -247,7 +254,7 @@ export function cameraDistance(origin, dir, length) {
     // Narrow it near the player so a low wall behind them still allows a view.
     const below = 0.12 + Math.min(0.32, t * 0.17)
     if (
-      solid(x, y - below, z, 0.13, below + 0.12) ||
+      solid(x, y - below, z, 0.13, below + 0.12, y) ||
       y < floorAt(x, z, origin.y + 0.25) + 0.14 ||
       y + 0.14 >= ceilingAt(x, z, y - 0.14, 0.09, true)
     )
