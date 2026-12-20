@@ -78,7 +78,14 @@ export function boardEditor(panel, room, close, audio) {
         repaint = 0
       })
   }
+  function finishStroke() {
+    if (!drag) return
+    const { id } = drag
+    drag = null
+    if (canvas.hasPointerCapture(id)) canvas.releasePointerCapture(id)
+  }
   function add(entry) {
+    finishStroke()
     strokes.push(entry)
     if (canRaise && !entry.clear) raised = true
     controls()
@@ -118,6 +125,7 @@ export function boardEditor(panel, room, close, audio) {
       controls()
     }
   undo.onclick = () => {
+    finishStroke()
     strokes.pop()
     controls()
     draw()
@@ -136,14 +144,15 @@ export function boardEditor(panel, room, close, audio) {
       else input.focus()
       return
     }
-    drag = e.pointerId
-    canvas.setPointerCapture(drag)
     const erasing = tool === 'erase'
     add({ points, colour: erasing ? null : ink, size: erasing ? 0.126 : 0.013 })
+    // A shortcut can remove this stroke before the pointer is released.
+    drag = { id: e.pointerId, points }
+    canvas.setPointerCapture(e.pointerId)
   }
   canvas.onpointermove = (e) => {
-    if (e.pointerId !== drag) return
-    const points = strokes.at(-1).points
+    if (e.pointerId !== drag?.id) return
+    const { points } = drag
     const events = e.getCoalescedEvents?.()
     for (const event of events?.length ? events : [e]) {
       const [x, y] = coords(event)
@@ -155,9 +164,10 @@ export function boardEditor(panel, room, close, audio) {
     canvas.onpointerup =
     canvas.onpointercancel =
       (e) => {
-        if (e.pointerId === drag) drag = null
+        if (e.pointerId === drag?.id) finishStroke()
       }
   function done() {
+    finishStroke()
     if (!textBox.hidden) letter()
     const start = strokes.findLastIndex((s) => s.clear) + 1
     setBoard(target, strokes.slice(start), raised)
@@ -174,9 +184,12 @@ export function boardEditor(panel, room, close, audio) {
   controls()
   draw()
   window.addEventListener('keydown', shortcut)
+  window.addEventListener('blur', finishStroke)
   return {
     enter: done,
     dispose() {
+      finishStroke()
+      window.removeEventListener('blur', finishStroke)
       cancelAnimationFrame(repaint)
       window.removeEventListener('keydown', shortcut)
     },

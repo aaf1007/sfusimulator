@@ -105,7 +105,7 @@ export function interfaceUI({
     prompts.hidden = true
     if (!kind) lastFocus = document.activeElement
     if (document.pointerLockElement) document.exitPointerLock()
-    release({ keepJoystick: true })
+    release({ keepMovement: true })
     visible?.dispose?.()
     visible = null
     kind = name

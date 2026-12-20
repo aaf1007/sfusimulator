@@ -1126,8 +1126,13 @@
   .pause kbd {
     display: none;
   }
+  .pause .resume {
+    width: 44px;
+    height: 44px;
+  }
   .pause .scroller button,
-  .pause footer button {
+  .pause footer button,
+  #pointer {
     min-height: 44px;
   }
 }
@@ -1138,8 +1143,10 @@
   .pause footer {
     padding: 0 9px;
   }
-  .pause .scroller button {
-    min-height: 40px;
+  @media (pointer: fine) {
+    .pause .scroller button {
+      min-height: 40px;
+    }
   }
 }
 .wardrobe {

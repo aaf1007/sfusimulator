@@ -79,9 +79,49 @@ try {
     pad.axes.fill(0)
     tick(0)
     check(!p.grounded, 'jump')
+    tick(0, false)
+    // Start the keyboard checks at rest, after the controller jump.
+    game.go(qa.atlas.scenes[0])
     return checks
   })
   console.log(result)
+  // Keep the opening shortcut out of the field it just focused. Repeats
+  // of a freshly typed letter still belong to the search input.
+  const search = page.locator('#finder')
+  await page.keyboard.down('KeyW')
+  await page.keyboard.down('KeyM')
+  await search.focus()
+  for (let i = 0; i < 4; i++) {
+    await page.keyboard.down('KeyM')
+    await page.keyboard.down('KeyW')
+  }
+  await page.keyboard.up('KeyM')
+  assert.equal(await search.inputValue(), '')
+  for (let i = 0; i < 3; i++) await page.keyboard.down('KeyM')
+  await page.keyboard.up('KeyM')
+  assert.equal(await search.inputValue(), 'mmm')
+  await page.keyboard.press('Escape')
+  assert.equal(await search.inputValue(), '')
+  const distance = () =>
+    page.evaluate(() => {
+      const { p } = qa.game
+      const { x, z } = p
+      for (let i = 0; i < 9; i++) qa.update(1 / 30)
+      return Math.hypot(p.x - x, p.z - z)
+    })
+  assert.equal(await distance(), 0)
+  await page.keyboard.press('Escape')
+  assert.ok((await distance()) > 0.2, 'still holding W after closing map')
+  await page.keyboard.press('KeyM')
+  await page.keyboard.up('KeyW')
+  await page.keyboard.press('Escape')
+  await distance()
+  assert.ok((await distance()) < 0.02, 'W released in a menu stays released')
+  await page.keyboard.down('KeyW')
+  await page.evaluate(() => window.dispatchEvent(new Event('blur')))
+  assert.ok((await distance()) < 0.02, 'blur drops movement')
+  await page.keyboard.up('KeyW')
+  console.log('Map shortcut, search and held movement passed')
   await page.close()
   const phone = await browser.newPage({
     viewport: { width: 360, height: 740 },
