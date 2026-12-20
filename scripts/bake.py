@@ -16,6 +16,16 @@ def shelf(x1,z1,x2,z2,level,extend):
  a=np.clip(1-d/extend,0,1)
  h[:]=h*(1-a)+a*level
 shelf(-484,82,-307,178,-19.4,12)
+# Both gate aprons meet the path beside lane eight at field level.
+# The terrace ramps and their landings sit above the bank to the east.
+shelf(-468,72,-456,84,-19.42,5)
+shelf(-456,76,-340,84,-19.42,5)
+shelf(-372,64,-344,72,-14.57-.31*(Z-64),5)
+shelf(-344,60,-340,64,-13.23-.17*(Z-60),4)
+shelf(-336,60,-328,64,-13.55,4)
+shelf(-344,68,-340,68,-16.34,4)
+shelf(-344,72,-340,72,-15.61,4)
+shelf(-500,80,-316,84,-19.41,4)
 shelf(-648,149,-510,230,-20.3,10)
 # The two runways west of the stadium share a flat apron with the sand pits.
 shelf(-504,84,-484,164,-19.4,6)

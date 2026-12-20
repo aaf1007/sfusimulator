@@ -1,6 +1,6 @@
-import { beam, box, stair, pick, PI, sign, slab, wall } from './kit.js'
+import { beam, box, incline, stair, pick, PI, sign, slab, wall } from './kit.js'
 import { parked } from './vehicles.js'
-import { floor, railBarrier, slopedBlock, terrain, walkSurface } from './space.js'
+import { railBarrier, slopedBlock, terrain, walkSurface } from './space.js'
 import { staircase } from './exterior-stairs.js'
 
 // The mall and Dining Commons meet on the upper level. The walkways
@@ -44,15 +44,6 @@ function guard(x1, z1, x2, z2, y1, y2 = y1) {
     const t = i / count
     box(x1 + dx * t, y1 + (y2 - y1) * t + 0.57, z1 + dz * t, 0.065, 1.1, 0.065, steel, 'plain')
   }
-}
-
-function incline(x1, x2, z, y1, y2, depth, color) {
-  const x = (x1 + x2) / 2,
-    w = x2 - x1,
-    y = (y1 + y2) / 2,
-    angle = Math.atan2(y2 - y1, w)
-  floor(x, z, w, depth, y, (y2 - y1) / w, 0, 0.26)
-  box(x, y - 0.13, z, w / Math.cos(angle), 0.26, depth, color, 'stone', 0, 0, angle)
 }
 
 function parkingRows() {
@@ -305,7 +296,7 @@ function retainingRail([x, y, z], [u, h, v], cutback) {
 
 // A landing is one flat tread, with the same rotation and footprint
 // checks as a flight. The rails turn at the north and south junctions.
-function diagonal([x, y, z], [u, h, v], count, opening) {
+function diagonal([x, y, z], [u, h, v], count, { opening, setback = 0 } = {}) {
   const dx = u - x,
     dz = v - z,
     length = Math.hypot(dx, dz)
@@ -319,8 +310,15 @@ function diagonal([x, y, z], [u, h, v], count, opening) {
     [u - offsetX, h, v - offsetZ],
     trim,
   )
-  if (opening !== 'south')
-    retainingRail([x + offsetX, y, north ? 32.59 : z + offsetZ], [u + offsetX, h, v + offsetZ], trim)
+  if (opening !== 'south') {
+    // Set the cap back from the route out of the second landing.
+    const inset = setback / length
+    retainingRail(
+      [x + offsetX, y, north ? 32.59 : z + offsetZ],
+      [u + offsetX - dx * inset, h + (y - h) * inset, v + offsetZ - dz * inset],
+      trim,
+    )
+  }
 }
 
 // Three public stair runs follow the diagonal footpath between the
@@ -347,9 +345,9 @@ function gymSteps() {
     [-519.04, shell, 33.57],
     [-515.07, gym, 35.22],
   ]
-  diagonal(turns[0], turns[1], 1, 'north')
-  diagonal(turns[1], turns[2], 6)
-  diagonal(turns[2], turns[3], 1, 'south')
+  diagonal(turns[0], turns[1], 1, { opening: 'north' })
+  diagonal(turns[1], turns[2], 6, { setback: 0.23 })
+  diagonal(turns[2], turns[3], 1, { opening: 'south' })
   diagonal(turns[3], turns[4], 19)
   guard(-519.5, 34.67, -519.5, 36.05, shell)
   wall(-519.5, shell - 0.62, 35.36, 0.18, 1.27, 1.45, concrete)

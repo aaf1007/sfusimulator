@@ -467,7 +467,9 @@ try {
       ...[-454.99, -419.73, -373.697, -342.29].map((x) => [x, 84, 80.35]),
       [-419.73, 77.21, 66.5],
       [-373.697, 77.21, 66.5],
-      ...[-452.26, -437.73, -423.2, -371.59, -358.27, -344.95].map((x) => [x, 80.45, 73.07]),
+      [-343.39, 84, 71.68],
+      [-454.99, 84, 72.95],
+      ...[-452.26, -437.73, -423.2, -371.09, -358.27, -345.45].map((x) => [x, 80.45, 73.07]),
       ...[-416.22, -402.933, -389.067, -375.78].map((x) => [x, 80.45, 66.57]),
     ]
     for (const [x, front, back] of stands) {
@@ -486,6 +488,38 @@ try {
           }
         }
         if ((p.z - end) * sign < -0.05) issues.push({ cause: 'stadium aisle', x, z, end, stopped: p.z })
+      }
+    }
+    // Walk from the locker room roof behind the press box, then take
+    // the four switchbacks to the east stair. The foot of that stair is
+    // also the narrowest part of the walking route alongside the track.
+    const stadium = [
+      [-449, 62.13],
+      [-342.92, 62.13],
+      [-342.92, 64.125],
+      [-370.52, 64.125],
+      [-370.52, 66.535],
+      [-342.92, 66.535],
+      [-342.92, 68.945],
+      [-370.52, 68.945],
+      [-370.52, 71.27],
+      [-343.39, 71.27],
+      [-343.39, 80.892],
+      [-315.43, 80.03],
+    ]
+    for (const [[x, z], ...turns] of [stadium, [...stadium].reverse()]) {
+      game.go({ x, z, yaw: 0 })
+      if (Math.hypot(p.x - x, p.z - z) > 0.05) issues.push({ cause: 'stadium approach', x, z })
+      path: for (const [u, v] of turns) {
+        let steps = 0
+        while (Math.hypot(p.x - u, p.z - v) > 0.18) {
+          if (++steps > 1500 || blocked() || !p.grounded) {
+            issues.push({ cause: 'stadium concourse', x: p.x, z: p.z, u, v })
+            break path
+          }
+          p.yaw = Math.atan2(p.x - u, p.z - v)
+          tick(1, false, 1 / 30)
+        }
       }
     }
     // These points were inside visible architecture. Keep the old
@@ -532,7 +566,11 @@ try {
       [-577.5, 3, 1, -577.5, 4.113], // Dining Commons
       [190.783, 33.59, 0.224 / Math.PI, 190.275, 31.469], // Gathering House screen
       [-333.197, 15.303, 1.25, -331.648, 16.852], // Athletics facade
-      [-457, 181.4, 0, -457, 179.013], // Field light
+      // All four poles are outside the footway around the track.
+      [-463.08, 91.03, 0, -463.08, 88.63],
+      [-334.2, 78.76, 0, -334.2, 76.36],
+      [-458.81, 179.34, 0, -458.81, 176.94],
+      [-336.13, 180.53, 0, -336.13, 178.13],
       [-222.217, 17.082, 1.375, -219.831, 18.07], // Mall pier
       [-85.908, -62.668, 0.625, -88.216, -61.724], // Halpern doors
       [-296.543, -15.842, 1.125, -295.555, -13.456], // Rotunda
