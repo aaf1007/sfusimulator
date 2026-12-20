@@ -200,8 +200,13 @@ for (const kind of ['tag', 'hide']) {
     b.send({ type: 'answer', accept: true, invitation }, 12800)
     assert.equal(a.last('round').invitation, invitation)
     assert.equal(b.last('round').invitation, invitation)
-    b.send({ type: 'cancel', invitation: old }, 12900)
-    assert.ok(b.user.round)
+    for (const player of [a, b]) {
+      for (const stale of [old, undefined, null]) {
+        player.send({ type: 'cancel', invitation: stale }, 12900)
+        assert.equal(a.user.round?.invitation, invitation)
+        assert.equal(b.user.round?.invitation, invitation)
+      }
+    }
     b.send({ type: 'cancel', invitation }, 13000)
     assert.equal(a.last('result').reason, 'Round cancelled')
   })
@@ -222,6 +227,10 @@ for (const kind of ['tag', 'hide']) {
     b.send({ type: 'cancel', invitation }, 600)
     assert.ok(b.user.round)
     b.send({ type: 'cancel' }, 700)
+    assert.ok(b.user.round)
+    assert.match(b.last('notice').text, /reload/i)
+    assert.equal(c.last('result'), undefined)
+    b.send({ type: 'cancel', invitation: b.last('round').invitation }, 800)
     assert.equal(c.last('result').reason, 'Round cancelled')
   })
 }

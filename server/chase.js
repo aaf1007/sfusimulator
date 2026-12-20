@@ -62,10 +62,10 @@ export function expireInvitation(player, now) {
 
 export function cancelChallenge(player, invitation, now) {
   if (player.round) {
-    // A withdrawal can race acceptance. Older clients also use an
-    // unqualified cancel to leave an active round.
-    if (invitation === undefined || invitation === player.round.invitation)
-      finish(player.round, 'Round cancelled')
+    // A withdrawal can race acceptance, but a delayed button press
+    // must never end a later round, even against the same opponent.
+    if (invitation === undefined) return player.notice('Reload the game to end this round.')
+    if (invitation === player.round.invitation) finish(player.round, 'Round cancelled')
     return
   }
   expireInvitation(player, now)
