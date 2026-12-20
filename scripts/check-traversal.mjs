@@ -505,6 +505,16 @@ try {
     // Fly onto the balcony and meet friends above or below it. A map
     // pin in the arcade uses the ground floor even when the balcony is clear.
     const balcony = window.qa.atlas.index.get('point/balcony')
+    for (const [x, z, title] of [
+      [-145.17, 12.5, 'Below balcony'],
+      [-171, 14.5, 'Below balcony'],
+      [-226, -15, 'Below balcony'],
+      [-486.9, -32, 'Under footbridge'],
+      [-171, 0, 'Dropped pin'],
+    ]) {
+      const pin = game.mapPin({ id: 'placed/test', x, z, title: 'Dropped pin' })
+      if (pin.title !== title) issues.push({ cause: 'wrong dropped pin deck', x, z, pin })
+    }
     game.go({ id: 'placed/test', x: balcony.x, z: balcony.z })
     if (p.y !== -5.08) issues.push({ cause: 'arcade pin on balcony', y: p.y })
     game.flight()

@@ -287,7 +287,14 @@ export function explorer({ camera, atlas, data, walking, setFloor, outfit, setti
     const offset = Math.round(Math.hypot(item.x - x, item.z - z))
     // A dropped pin marks one walkable grid cell. The wider place radius
     // can announce arrival on the stairs before reaching the chosen deck.
-    return { ...item, x, z, offset, arrivalRadius: 0.48 }
+    const pin = { ...item, x, z, offset, arrivalRadius: 0.48 }
+    // Name the deck the grid picked before the player commits to travel.
+    // Use exterior heights even when opening the campus map from a room.
+    const top = exteriorFloor(x, z, Infinity, true)
+    if (top - exteriorFloor(x, z) > 1.25) {
+      pin.title = balconyAt({ x, y: top, z }) ? 'Below balcony' : 'Under footbridge'
+    }
+    return pin
   }
   function locate(x, z, yaw, pitch, mode, height = floorAt(x, z)) {
     p.x = x
