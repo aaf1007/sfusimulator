@@ -95,7 +95,7 @@ export function withLobby(plan, draw) {
   }
 }
 export function roomName(r) {
-  if (r.b === 'FPGH') return 'Gathering Hall'
+  if (r.b === 'FPGH' && r.type === 'hall') return 'Great Hall'
   if (r.b === 'RCB' && r.id === '7200') return 'RCB 7200'
   return r.sims?.join(' ') || r.b + ' ' + r.id
 }
