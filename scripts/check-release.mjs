@@ -12,6 +12,7 @@ const pages = await Promise.all(
     if (!entry) throw Error('Missing local entry script for ' + name)
     return {
       path: name === 'index' ? '/' : '/feedback',
+      html,
       entry,
       bytes: await readFile('dist-online/' + entry),
     }
@@ -29,9 +30,10 @@ async function request(path, options) {
 }
 
 async function verify() {
-  for (const { path, entry, bytes } of pages) {
-    const html = await (await request(path)).text()
-    if (!html.includes('src="' + entry + '"')) throw Error(path + ' is serving a different build')
+  for (const { path, html, entry, bytes } of pages) {
+    // Cloudflare can inject scripts only when a browser asks for HTML.
+    const page = await request(path, { headers: { Accept: 'text/html' } })
+    if ((await page.text()) !== html) throw Error(path + ' HTML differs from the build')
     const script = await request(entry)
     if (!bytes.equals(Buffer.from(await script.arrayBuffer())))
       throw Error(entry + ' differs from the build')

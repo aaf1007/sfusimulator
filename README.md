@@ -2,7 +2,7 @@
 
 Explore Simon Fraser University’s Burnaby campus in a 3D browser game built with Three.js. Walk from the reflecting pond to Convocation Mall, find a classroom by number, or fly over the Academic Quadrangle at sunset.
 
-**[Play the public beta](https://sfu-simulator.antonflorendo7.workers.dev/)** · [Give feedback](https://sfu-simulator.antonflorendo7.workers.dev/feedback)
+**[Play the public beta](https://sfusimulator.ca/)** · [Give feedback](https://sfusimulator.ca/feedback)
 
 [Quick start](#quick-start) · [Controls](#controls) · [Campus games](docs/games.md) · [Online play](docs/online.md) · [LAN walks](FRIENDS.md) · [Campus data](DATA.md) · [Developer guide](docs/development.md)
 

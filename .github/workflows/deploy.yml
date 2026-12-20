@@ -43,7 +43,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     env:
-      CAMPUS_SITE: https://sfu-simulator.antonflorendo7.workers.dev
+      CAMPUS_SITE: https://sfusimulator.ca
     environment:
       name: production
       url: ${{ env.CAMPUS_SITE }}

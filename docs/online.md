@@ -37,19 +37,24 @@ Open `http://localhost:8792/`. Use separate browser profiles for separate player
 
 [SFU Simulator on GitHub Actions](https://github.com/aaf1007/sfusimulator/actions/workflows/deploy.yml) checks pull requests targeting `main` without access to the production credentials. It installs the locked dependencies, runs the server tests, builds both editions, checks a temporary local Worker and runs a Wrangler dry run.
 
-Each push to `main` in `aaf1007/sfusimulator`, including a merge, repeats those checks on the actual commit. Deployments run one at a time. Before publishing, the job checks that the commit is still the tip of `main`. It uploads the tested build to the existing `sfu-simulator` Worker and records the commit SHA in Cloudflare. It then checks that the game and feedback page serve the expected JavaScript and that the public room directory works.
+Each push to `main` in `aaf1007/sfusimulator`, including a merge, repeats those checks on the actual commit. Deployments run one at a time. Before publishing, the job checks that the commit is still the tip of `main`. It uploads the tested build to the existing `sfu-simulator` Worker and records the commit SHA in Cloudflare. It then checks that the game and feedback page serve the expected HTML and JavaScript and that the public room directory works.
 
 If a run fails before upload, the existing site stays live. A failed check **after** upload can mean the new version is already serving players. Inspect the Actions log and Cloudflare deployment history. Retry a transient failure on the current commit, or revert the faulty change on `main` to publish a fix. A code revert does not restore previous Durable Object data.
 
 The GitHub `production` environment allows only the `main` branch. The publish step uses two environment secrets, `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN`. To rotate the token, open Cloudflare **Manage account → Account API tokens**, create a [token for specified Workers](https://developers.cloudflare.com/changelog/post/2026-09-15-granular-worker-permissions/), select only `sfu-simulator` and grant **Editor**. Replace the token under GitHub **Settings → Environments → production**. Verify a deployment before revoking the previous token. Keep `MODERATOR_KEY` in Cloudflare. The workflow does not need that key.
 
-### Add a custom domain
+### Production domain
+
+[sfusimulator.ca](https://sfusimulator.ca/) is the public address. The domain is attached to the existing `sfu-simulator` Worker in Cloudflare. The HTTP and `www` addresses redirect to the HTTPS root domain and preserve the path and query string. The [feedback form](https://sfusimulator.ca/feedback) works even on devices that cannot load the game.
+
+Players with a passkey or saved progress on the [original workers.dev address](https://sfu-simulator.antonflorendo7.workers.dev/) can keep using that address. Both addresses reach the same rooms. The game uses the hostname for passkeys, and the browser keeps cookies and local progress separate. Share one consistent address for new invitations.
+
+### Set up another hostname
 
 1. Choose an unused hostname on an active domain in the same Cloudflare account. Check for existing DNS records first. Avoid replacing a site that already uses that hostname.
-2. Open **Workers & Pages → sfu-simulator → Settings → Domains & Routes → Add → Custom Domain**. Enter the hostname and choose **Add Custom Domain**. [Cloudflare configures DNS and HTTPS](https://developers.cloudflare.com/workers/configuration/routing/custom-domains/). Keep the existing Worker name and leave the workers.dev address enabled.
-3. On the new address, check solo play, a private party and `/feedback`. Update the public links, QR codes and the workflow's `CAMPUS_SITE` once the new address works. Managing the domain in the dashboard keeps DNS permissions out of GitHub.
-
-The game uses the current hostname for passkeys. An existing passkey for the workers.dev address cannot sign in on an unrelated domain. Cookies and local progress are also separate. Keep the original address available to existing players and use one consistent address for new invitations.
+2. Open **Workers & Pages → sfu-simulator → Domains → Add Domain**. Select the zone, leave the subdomain empty for the root domain and choose **Production**. Some dashboards show this under **Settings → Domains & Routes**. [Cloudflare configures DNS and HTTPS](https://developers.cloudflare.com/workers/configuration/routing/custom-domains/). Keep the existing Worker name and leave the workers.dev address enabled.
+3. In the zone, choose **Speed → Real user monitoring → Disable completely**. Cloudflare's optional analytics script conflicts with the game's same-origin script policy. The release check requests HTML as a browser would and compares it with the build to catch injected scripts.
+4. On the new address, check solo play, a private party and `/feedback`. Update the public links, QR codes and the workflow's `CAMPUS_SITE` once the new address works. Managing the domain in the dashboard keeps DNS permissions out of GitHub.
 
 ### First deployment or manual recovery
 

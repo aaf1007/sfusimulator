@@ -2,7 +2,7 @@
 
 [Back to the README](../README.md) · [Online play](online.md) · [Developer guide](development.md)
 
-**[Play the public beta](https://sfu-simulator.antonflorendo7.workers.dev/)** · [Give feedback](https://sfu-simulator.antonflorendo7.workers.dev/feedback)
+**[Play the public beta](https://sfusimulator.ca/)** · [Give feedback](https://sfusimulator.ca/feedback)
 
 On December 19, 2026, the HTTPS release of `deacffd` passed checks for both pages and 58 hosted files. Two guests tested a private party, a wave, **Meet** across floors, rejoining and leaving. Separate checks confirmed feedback, report review and blocking. The test entries were removed. On the same live site, Firefox 162 ran the solo game, skipped the tutorial, opened AQ 3182 and displayed the feedback form at a width of 320 pixels. These checks ran on a Mac, including WebKit with a phone viewport.
 
@@ -25,7 +25,7 @@ Use checks 1–6 to prepare for the private test. Use the playtest results and c
 | 2. Deployment | For a new release, merge into `main` and check the [automatic deployment](online.md#automatic-deployment). Open the live site. | The live URL shows the title screen over HTTPS on a phone using cellular data and on a laptop using Wi-Fi. |
 | 3. Feedback | Run `npm run test:feedback` locally. Open `/feedback` on a phone. | The form sends a response. With WebGL disabled in the test browser, **Report a loading problem** opens the same form. A note containing a link is refused with an explanation. |
 | 4. Limits | `npm run moderate -- capacity` | `maxPlayers` is 128, `maxRooms` is 32 and `paused` is false. |
-| 5. Private party | `CAMPUS_SITE=https://sfu-simulator.antonflorendo7.workers.dev node scripts/check-friends.mjs --online` | The check passes. It uses two guests in a private party and never joins a public room. |
+| 5. Private party | `CAMPUS_SITE=https://sfusimulator.ca node scripts/check-friends.mjs --online` | The check passes. It uses two guests in a private party and never joins a public room. |
 | 6. Moderation | From two of your own browsers in one room, report one guest. Send one feedback response. | Both appear under `reports` and `feedback`. `dismiss` and `remove-feedback` clear them. |
 | 7. Playtest | The [scorecard](#scorecard) | Every required check passes on the applicable networks and no blocker is open. |
 | 8. Wording | The drafts below, **Credits** and the `/feedback` footer | Each says the game is unofficial and matches the facts above. |
@@ -102,7 +102,7 @@ A blocker stops someone from playing solo, exposes personal information or leave
 
 ## Operator runbook
 
-On a trusted machine, set the exact HTTPS origin. Paste `MODERATOR_KEY` from the password manager at a hidden prompt so it stays out of the shell history.
+Share [sfusimulator.ca](https://sfusimulator.ca/) with players. Run the private moderation commands against the Worker's own HTTPS address so they remain available during custom domain changes. On a trusted machine, paste `MODERATOR_KEY` at the hidden prompt to keep it out of shell history.
 
 ```sh
 export CAMPUS_SITE=https://sfu-simulator.antonflorendo7.workers.dev
@@ -148,7 +148,7 @@ Finalize these after the playtest. Remove any line the test didn't confirm, read
 >
 > Online rooms hold eight people. Join a public campus or create a private party link for friends. You don't need an account, and if online play is full you can keep exploring solo.
 >
-> [Play in your browser](https://sfu-simulator.antonflorendo7.workers.dev/) · [Leave a rating or an optional note](https://sfu-simulator.antonflorendo7.workers.dev/feedback)
+> [Play in your browser](https://sfusimulator.ca/) · [Leave a rating or an optional note](https://sfusimulator.ca/feedback)
 >
 > Some doors, stairs and furniture are my best guesses, so let me know if something looks off. Thanks for trying it!
 
