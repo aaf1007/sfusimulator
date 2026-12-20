@@ -14,6 +14,10 @@ try {
     Object.defineProperty(performance, 'now', { value: () => now })
     const outdoor = new Map([
       ['Lower arcade', { title: 'Lower arcade', x: -177.5, z: 14.5, y: -5.08 }],
+      [
+        'Above parkade',
+        game.mapPin({ id: 'placed/-263/1.5', title: 'Above parkade', x: -263, z: 1.5, y: -8.577, yaw: 0 }),
+      ],
       ['Fountain overlook', { title: 'Fountain overlook', x: -225, z: -15, y: -2.688 }],
     ])
     const guide = guidance(game, atlas, window.qa.walking),
@@ -33,6 +37,15 @@ try {
         if (entry?.wingArea !== '2800') throw new Error('No lower walkway for ' + to)
         game.go(atlas.index.get('floor/' + pin.level), entry, pin)
       } else game.go(item)
+      if (!pin.level && item.x === pin.x && item.z === pin.z && item.y !== pin.y) {
+        const direction = guide.run(pin)
+        const ribbon = p.path
+        const preview = guide.outdoorDistance(pin)
+        if (!preview.walk || preview.metres < 10 || !direction.title.endsWith(' · ' + preview.metres + ' m'))
+          throw Error('Map and walking guide disagree from ' + from + ' to ' + to)
+        if (p.path !== ribbon || guide.outdoorDistance(item).metres > 0.01)
+          throw Error('Map preview moved the active route or confused the current deck')
+      }
       const levels = [p.level]
       let taken = 0
       let last = [p.x, p.z],
@@ -188,6 +201,8 @@ try {
     // The upper and lower destinations have identical map coordinates.
     // The guide must lead the player around the stair turn in both directions.
     for (const hz of [15, 24, 60]) {
+      test('Above parkade', 'point/central-parkade', { hz, fast: true })
+      test('point/central-parkade', 'Above parkade', { hz, fast: true })
       for (const from of ['Lower arcade', 'Fountain overlook', 'point/fountain', 'point/pond']) {
         test(from, 'point/balcony', { hz, fast: true })
         test('point/balcony', from, { hz, fast: true })

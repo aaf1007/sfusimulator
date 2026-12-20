@@ -16,7 +16,13 @@ import { elevatorStop } from './elevators.js'
 import { nearest, position as gridPoint, route, sample } from './navigation.js'
 
 const rejoinDistance = 2.53
+const levelTolerance = 1.84
 const distance = ([x, z], [u, v]) => Math.hypot(x - u, z - v)
+function pathLength(points) {
+  let metres = 0
+  for (let i = 1; i < points.length; i++) metres += distance(points[i - 1], points[i])
+  return metres
+}
 function trail() {
   const marks = new T.Group()
   scene.add(marks)
@@ -306,6 +312,22 @@ export function guidance(game, atlas, outside) {
     path = []
     recheck = 0
   }
+  // A pin directly below a deck can still be a long walk away.
+  // Only trace short, vertically separated previews while someone types.
+  // Previewing a route must leave the active pin and ribbon alone.
+  function outdoorDistance(pin) {
+    const across = Math.hypot(pin.x - p.x, pin.z - p.z)
+    const rise = (pin.y ?? floorAt(pin.x, pin.z)) - p.y
+    if (outside && p.mode !== 'fly' && across <= 50 && Math.abs(rise) >= levelTolerance) {
+      const points = fromPlayer(outside, p, pin)
+      if (points.length > 1) {
+        points[0] = [p.x, p.z]
+        const metres = Math.ceil(pathLength(points))
+        if (metres > across && metres >= Math.abs(rise)) return { metres, walk: true }
+      }
+    }
+    return { metres: Math.hypot(across, rise), walk: false }
+  }
   function run(pin) {
     if (!pin) {
       if (active) reset()
@@ -384,7 +406,7 @@ export function guidance(game, atlas, outside) {
     }
     const direct = Math.hypot(p.x - target.x, p.z - target.z)
     const reach =
-      p.plan || p.mode === 'fly' || Math.abs(p.y - (target.y ?? floorAt(target.x, target.z))) < 1.84
+      p.plan || p.mode === 'fly' || Math.abs(p.y - (target.y ?? floorAt(target.x, target.z))) < levelTolerance
     const radius = pin.arrivalRadius ?? (p.plan ? 1.85 : 3.05)
     if (reach && !pin.room && (pin.level ?? null) === p.level && direct < radius)
       return { arrived: true }
@@ -409,8 +431,7 @@ export function guidance(game, atlas, outside) {
       if (path.length > 1) {
         const pts = [position, ...path.slice(1)]
         if (p.plan) leadTurn(p, pts)
-        metres = 0
-        for (let i = 1; i < pts.length; i++) metres += distance(pts[i - 1], pts[i])
+        metres = pathLength(pts)
         next = pts[1]
         p.path = pts
         markers.draw(pts, !!p.plan, metres, p.y, activeDoor, p.plan ? undefined : target.y)
@@ -422,5 +443,5 @@ export function guidance(game, atlas, outside) {
     const angle = p.yaw - Math.atan2(p.x - next[0], p.z - next[1])
     return { title: heading + ' · ' + Math.max(1, Math.ceil(metres)) + ' m', angle, target }
   }
-  return { run, reset, hide: markers.hide }
+  return { run, reset, outdoorDistance, hide: markers.hide }
 }

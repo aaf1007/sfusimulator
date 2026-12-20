@@ -264,7 +264,9 @@ export function explorer({ camera, atlas, data, walking, setFloor, outfit, setti
     // of the active room's furniture and floor height.
     const [x, z] = pathPoint(item.x, item.z, outside)
     const offset = Math.round(Math.hypot(item.x - x, item.z - z))
-    return { ...item, x, z, offset }
+    // A dropped pin marks one walkable grid cell. The wider place radius
+    // can announce arrival on the stairs before reaching the chosen deck.
+    return { ...item, x, z, offset, arrivalRadius: 0.48 }
   }
   function locate(x, z, yaw, pitch, mode, height = floorAt(x, z)) {
     p.ride = p.rideSpeed = p.wave = p.emote = 0

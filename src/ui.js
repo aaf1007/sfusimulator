@@ -194,6 +194,7 @@ export function interfaceUI({
         game,
         atlas,
         chart,
+        outdoorDistance: guide.outdoorDistance,
         go,
         mark,
         pin,
