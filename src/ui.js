@@ -86,17 +86,23 @@ export function interfaceUI({
     if (p.ready) chart.radar(p, pin, true)
     update()
   }
+  function panelControls() {
+    return [...panel.querySelectorAll('button,input,select,textarea,a[href],[tabindex]')].filter(
+      (el) => !el.disabled && el.tabIndex >= 0 && el.offsetWidth > 0 && !el.closest('[inert]'),
+    )
+  }
   function close() {
     visible?.dispose?.()
     visible = null
     kind = null
     scrim.hidden = true
     panel.replaceChildren()
+    canvas.inert = false
     for (const child of ui.children) child.inert = false
     document.body.classList.remove('menu-visible')
-    if (lastFocus?.isConnected && !lastFocus.closest('[hidden]'))
-      lastFocus.focus({ preventScroll: true })
-    else canvas.focus({ preventScroll: true })
+    const canRestore = lastFocus?.isConnected && lastFocus.tabIndex >= 0 && lastFocus.offsetWidth > 0
+    const target = canRestore ? lastFocus : canvas
+    target.focus({ preventScroll: true })
     lastFocus = null
   }
   function open(name) {
@@ -114,6 +120,7 @@ export function interfaceUI({
     hidden = false
     document.body.classList.remove('hide-ui')
     document.body.classList.add('menu-visible')
+    canvas.inert = true
     for (let node of ui.children) node.inert = node !== scrim
     if (name === 'pause') {
       pauseMenu(panel, game, { seats: hasSeats(p.room), board: !!boardIn(p.room)?.surface })
@@ -151,10 +158,12 @@ export function interfaceUI({
     } else if (name === 'closet') {
       visible = wardrobe(panel, { game, prefs, toast, close })
     } else menu(panel, name, { game, atlas, prefs, audio, apply: resize, renderDay })
-    if (!panel.contains(document.activeElement))
-      panel
-        .querySelector('button:not([hidden]),input')
-        ?.focus({ preventScroll: true, focusVisible: false })
+    if (!panel.contains(document.activeElement)) {
+      // Prefer a visible button so opening a menu by touch keeps the keyboard closed.
+      const controls = panelControls()
+      const first = controls.find((el) => el.tagName === 'BUTTON') || controls[0]
+      first?.focus({ preventScroll: true, focusVisible: false })
+    }
   }
   function play() {
     if (kind) close()
@@ -463,18 +472,18 @@ export function interfaceUI({
   })
   document.addEventListener('keydown', (e) => {
     if (!kind || e.key !== 'Tab') return
-    const buttons = [...panel.querySelectorAll('button,input,select,a')].filter(
-      (b) => !b.disabled && b.offsetWidth > 0,
-    )
-    if (!buttons.length) return
-    if (e.shiftKey && document.activeElement === buttons[0]) {
-      buttons.at(-1).focus()
-      e.preventDefault()
-    }
-    if (!e.shiftKey && document.activeElement === buttons.at(-1)) {
-      buttons[0].focus()
-      e.preventDefault()
-    }
+    if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey) return
+    const controls = panelControls()
+    if (!controls.length) return
+    const current = controls.indexOf(document.activeElement)
+    const next = current + (e.shiftKey ? -1 : 1)
+    // WebKit can skip the adjacent Close button when tabbing from a search
+    // field or canvas. Keep the visible controls in order, and leave radio
+    // groups and other navigation within a form to the browser.
+    if (controls[current]?.form && controls[next]) return
+    e.preventDefault()
+    const target = controls[next] || controls.at(e.shiftKey ? -1 : 0)
+    target.focus()
   })
   let last = '',
     status = ''
