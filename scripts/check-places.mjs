@@ -119,6 +119,12 @@ try {
       ['SSCC', 'building/SCC'],
       ['SSCK', 'building/SCK'],
       ['SSCP', 'building/SCP'],
+      ['Sayw', 'building/SWH'],
+      ['Saywell', 'building/SWH'],
+      ['Blusson', 'building/BLU'],
+      ['Education', 'building/EDB'],
+      ['Strand', 'building/SH'],
+      ['Transportation', 'building/TC'],
       ['SWH north', 'point/saywell-north'],
       ['Saywell Hall north entrance', 'point/saywell-north'],
       ['Shrum 9000', 'point/shrum-9000'],
@@ -463,6 +469,20 @@ try {
     assert.equal(await search.isVisible(), true)
     assert.equal(await page.evaluate(() => window.qa.game.p.level), null)
   }
+  await search.fill('Saywell')
+  const first = page.locator('[data-pick="0"]')
+  const second = page.locator('[data-pick="1"]')
+  assert.equal(await first.locator('.pick-action').innerText(), 'Floors')
+  assert.equal(await first.getAttribute('title'), 'Show floors in Saywell Hall')
+  await search.fill('AQ 3')
+  assert.match(await first.getAttribute('aria-label'), /^Travel to /)
+  assert.match(await second.getAttribute('aria-label'), /^Preview /)
+  await second.click()
+  assert.match(await first.getAttribute('aria-label'), /^Preview /)
+  assert.match(await second.getAttribute('aria-label'), /^Travel to /)
+  assert.equal(await second.locator('.pick-action').innerText(), 'Go')
+  assert.equal(await page.evaluate(() => window.qa.game.p.level), null)
+  await page.locator('#clear-finder').click()
   // A failed search should undo the last preview, even if it switched buildings.
   const floors = page.locator('#floor-choice')
   await search.fill('AQ 3182')
