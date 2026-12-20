@@ -22,15 +22,18 @@ function underpass(x) {
       box(x + side * 2.676, -9.459, z, 1.633, 0.051, 0.211, 0xffedc8, 'lit')
   }
   for (let d of [-1, 1]) {
-    // The south soffit sits below the middle level of the elevator.
-    const drop = d > 0 ? 1.17 : 0
-    box(x, -8.39 - drop, d * 14.193, 11.51, 0.28, 8.264, 0x726e61)
+    // Recess the south lights into the 2000-level slab. Pendant
+    // fittings here would hang below the roof of a campus bus.
+    const south = d > 0
+    const drop = south ? 0.98 : 0
+    const rail = south ? -9.47 : -8.577
+    box(x, south ? -9.434 : -8.39, d * 14.193, 11.51, south ? 0.15 : 0.28, 8.264, 0x726e61)
     for (let j = 0; j < 3; j++) {
       // Both north crosswalks are recessed into the portals.
       const z = d * (10.686 + j * (d < 0 ? 1.774 : 2.912))
-      box(x, -8.577 - drop, z, 11.49, 0.113, 0.194, 0x5c5853)
+      box(x, rail, z, 11.49, 0.113, 0.194, 0x5c5853)
       for (let q of [-1, 1]) {
-        box(x + q * 2.653, -8.646 - drop, z, 1.833, 0.091, 0.226, 0xffd478, 'lit')
+        box(x + q * 2.653, rail - (south ? 0.018 : 0.069), z, 1.833, 0.091, 0.226, 0xffd478, 'lit')
         wall(x + q * 5.17, -10.921 - drop / 2, z, 0.677, 5.49 - drop, 0.89, concrete)
         wall(x + q * 4.761, -12.427, z, 0.135, 1.697, 0.898, 0xe8ae27, 'plain')
       }
