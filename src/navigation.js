@@ -219,16 +219,26 @@ function openDiagonal(data, idx, width, d) {
   return openCorner(data[idx], data[a], data[b], 16 << i, 16 << j)
 }
 // A weighted A* search. Use a compact local window before expanding to campus size.
-function search(g, start, goal, margin) {
+function search(g, starts, goal, margin) {
   const { width: w, height: h, data } = g
   const gx = goal % w,
-    gz = (goal / w) | 0,
-    ax = start % w,
-    az = (start / w) | 0
-  const x0 = Math.max(0, Math.min(ax, gx) - margin),
-    z0 = Math.max(0, Math.min(az, gz) - margin)
-  const x1 = Math.min(w - 1, Math.max(ax, gx) + margin),
-    z1 = Math.min(h - 1, Math.max(az, gz) + margin)
+    gz = (goal / w) | 0
+  let left = gx,
+    right = gx,
+    top = gz,
+    bottom = gz
+  for (const { cell } of starts) {
+    const x = cell % w,
+      z = (cell / w) | 0
+    left = Math.min(left, x)
+    right = Math.max(right, x)
+    top = Math.min(top, z)
+    bottom = Math.max(bottom, z)
+  }
+  const x0 = Math.max(0, left - margin),
+    z0 = Math.max(0, top - margin)
+  const x1 = Math.min(w - 1, right + margin),
+    z1 = Math.min(h - 1, bottom + margin)
   const stride = x1 - x0 + 1,
     size = stride * (z1 - z0 + 1)
   const local = (x, z) => x - x0 + (z - z0) * stride
@@ -267,15 +277,25 @@ function search(g, start, goal, margin) {
     scores[at] = score
     return cell
   }
-  add(start, 0)
-  back[local(ax, az)] = 9
+  // The first eight codes are grid moves and the ninth is a bridge.
+  const origin = 10
+  for (const { cell, initial = 0 } of starts) {
+    const x = cell % w,
+      z = (cell / w) | 0
+    const k = local(x, z)
+    if (back[k] && dist[k] <= initial) continue
+    dist[k] = initial
+    back[k] = origin
+    add(cell, initial + Math.hypot(gx - x, gz - z) * 1.235)
+  }
   while (heap.length) {
     let i = pop()
     if (i === goal) {
       const cells = [i]
-      while (i !== start) {
-        const move = Math.abs(back[local(i % w, (i / w) | 0)]) - 1
-        i = move === 8 ? g.bridges.get(i) : i - delta[move]
+      for (;;) {
+        const move = Math.abs(back[local(i % w, (i / w) | 0)])
+        if (move === origin) break
+        i = move === 9 ? g.bridges.get(i) : i - delta[move - 1]
         cells.push(i)
       }
       return cells.reverse()
@@ -473,11 +493,42 @@ export function route(g, a, b) {
   const start = nearest(g, a.x, a.z, 1.5),
     goal = nearest(g, b.x, b.z, g.parts ? 1.53 : 4, g.parts?.[start])
   if (!start || !goal) return []
-  const cells =
-    search(g, start, goal, g.parts ? g.width + g.height : 155) ||
-    (!g.parts && search(g, start, goal, Math.max(g.width, g.height)))
-  if (!cells) return []
-  const out = [position(g, start)]
+  const cells = findPath(g, [{ cell: start }], goal)
+  return cells ? simplify(g, cells, a) : []
+}
+
+// Search from all eligible entrances back to the walker in one pass.
+// Initial costs account for the estimated distance left inside the building.
+// The grid stores both directions of each outdoor edge. Reverse the result
+// before simplifying it so the first segment starts at the actual player.
+export function routeToDoor(g, player, options) {
+  if (balconyAt(player) || inPassage(player)) return
+  const goal = nearest(g, player.x, player.z, 1.5)
+  if (!goal) return
+  const starts = []
+  for (const { door, inside } of options) {
+    if (balconyAt(door) || inPassage(door)) return
+    const cell = nearest(g, door.x, door.z, 4)
+    if (cell) starts.push({ cell, door, initial: inside / g.step })
+  }
+  if (!starts.length) return
+  // Co-located doors share a cell. Keep the cheaper starting cost first.
+  starts.sort((a, b) => a.initial - b.initial)
+  const cells = findPath(g, starts, goal)
+  if (!cells) return
+  const entry = starts.find((s) => s.cell === cells[0])
+  return { door: entry.door, line: simplify(g, cells.reverse(), player) }
+}
+
+function findPath(g, starts, goal) {
+  return (
+    search(g, starts, goal, g.parts ? g.width + g.height : 155) ||
+    (!g.parts && search(g, starts, goal, Math.max(g.width, g.height)))
+  )
+}
+
+function simplify(g, cells, a) {
+  const out = [position(g, cells[0])]
   let i = 0
   while (i < cells.length - 1) {
     let next = Math.min(cells.length - 1, i + (g.parts ? 21 : 28))

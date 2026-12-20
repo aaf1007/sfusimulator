@@ -4,7 +4,8 @@ import { scene, canvasMap, PI } from './kit.js'
 import {
   floorAt,
   footing,
-  canStep,
+  stepHeight,
+  supportHeight,
   clamp,
   inPolygon,
   crossesWall,
@@ -13,7 +14,7 @@ import {
 } from './space.js'
 import { walkGrid, wingAt, wingFor } from './inside.js'
 import { elevatorStop } from './elevators.js'
-import { nearest, position as gridPoint, route, sample } from './navigation.js'
+import { nearest, position as gridPoint, route, routeToDoor, sample } from './navigation.js'
 
 const rejoinDistance = 2.53
 const levelTolerance = 1.84
@@ -171,6 +172,12 @@ function blockedAhead(p, [x, z], limit = 0.15) {
     const t = Math.min(1, limit / d)
     if (crossesWall(p, p.x + (x - p.x) * t, p.z + (z - p.z) * t, 0.244)) return true
   }
+  // A longer trip back to the path can include stepping onto a low rim
+  // and coming down on the far side. Keep its simulated feet off the player.
+  const walker =
+    p.plan || limit <= 0.15
+      ? p
+      : { x: p.x, z: p.z, y: p.y, grounded: p.grounded, ride: p.ride }
   for (let step = 0.01; step < limit; step += 0.04) {
     const t = Math.min(1, step / d)
     const u = p.x + (x - p.x) * t,
@@ -178,8 +185,14 @@ function blockedAhead(p, [x, z], limit = 0.15) {
     if (p.plan) {
       if (!insidePlanBounds(u, v)) return true
     } else {
-      const y = footing(u, v, p.y)
-      if (!canStep(p, u, v, y, outdoorRadius)) return true
+      const y = footing(u, v, walker.y)
+      const feet = stepHeight(walker, u, v, y, outdoorRadius)
+      if (feet === undefined) return true
+      if (walker !== p) {
+        walker.x = u
+        walker.z = v
+        walker.y = supportHeight(u, v, feet, outdoorRadius)
+      }
     }
     if (t === 1) break
   }
@@ -203,8 +216,17 @@ function leadTurn(p, points) {
 }
 // The ribbon normally starts at the player and skips the centre of the
 // first grid cell. Keep that cell when it takes us clear of a corner.
-function fromPlayer(g, p, target) {
-  let line = route(g, p, target)
+function fromPlayer(g, p, target, line = route(g, p, target)) {
+  // A jump can leave the player beyond the walk grid, for example in a
+  // shallow pool. Find a clear exit before pointing through planted islands.
+  if (!line.length && !p.plan && p.grounded && !g.data[sample(g, p.x, p.z)]) {
+    const start = nearest(g, p.x, p.z, 8, 0, (i) => !blockedAhead(p, gridPoint(g, i), 12))
+    if (start) {
+      const [x, z] = gridPoint(g, start)
+      const detour = route(g, { x, y: floorAt(x, z), z }, target)
+      if (detour.length) return [[p.x, p.z], ...detour]
+    }
+  }
   if (line.length < 2 || !blockedAhead(p, line[1])) return line
   // At an angled corner even the nearest cell can be behind the wall.
   // Rejoin the grid on the player's side before following the next segment.
@@ -328,6 +350,22 @@ export function guidance(game, atlas, outside) {
     }
     return { metres: Math.hypot(across, rise), walk: false }
   }
+  function approach(pin) {
+    const options = atlas.doorsFor(pin.level, pin)
+    if (options.length === 1) return options[0].door
+    // At an eligible entrance the player can already walk in. In particular,
+    // don't send them around the building to a door nearer the classroom.
+    if (p.hint?.type === 'door' && options.some(({ door }) => door === p.hint.target))
+      return p.hint.target
+    if (outside && p.mode !== 'fly' && options.length > 1) {
+      const plan = routeToDoor(outside, p, options)
+      if (plan) {
+        path = fromPlayer(outside, p, plan.door, plan.line)
+        return plan.door
+      }
+    }
+    return atlas.closestDoor(pin.level, p.x, p.z, pin)
+  }
   function run(pin) {
     if (!pin) {
       if (active) reset()
@@ -352,7 +390,7 @@ export function guidance(game, atlas, outside) {
       stairs
     const position = [p.x, p.z]
     if (!p.plan && pin.level) {
-      activeDoor ??= atlas.closestDoor(pin.level, p.x, p.z, pin)
+      activeDoor ??= approach(pin)
       target = activeDoor || pin
       heading = activeDoor?.gallery
         ? 'AQ entrance (4000)'

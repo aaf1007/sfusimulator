@@ -13,6 +13,9 @@ try {
     let now = 1000
     Object.defineProperty(performance, 'now', { value: () => now })
     const outdoor = new Map([
+      ['North Lot', { x: 148, z: -159.7, yaw: Math.PI }],
+      ['Saywell courtyard', { x: 152, z: -108, yaw: Math.PI / 2 }],
+      ['Inside rain garden', { x: 215, z: -107, yaw: 0 }],
       ['Lower arcade', { title: 'Lower arcade', x: -177.5, z: 14.5, y: -5.08 }],
       [
         'Above parkade',
@@ -22,7 +25,7 @@ try {
     ])
     const guide = guidance(game, atlas, window.qa.walking),
       results = []
-    const test = (from, to, { hz = 60, fast = false, rides = [] } = {}) => {
+    const test = (from, to, { hz = 60, fast = false, rides = [], door } = {}) => {
       const cadence = fast ? Math.ceil(hz * 0.046) : 1
       const find = (key) =>
         outdoor.get(key) ||
@@ -60,6 +63,20 @@ try {
           if (step.arrived) {
             status = 'arrived'
             break
+          }
+          if (!p.plan && pin.level && p.hint?.type === 'door' && p.hint.target === step.target) {
+            if (door && Math.hypot(door[0] - step.target.x, door[1] - step.target.z) > 2) {
+              status = 'wrong entrance'
+              break
+            }
+            if (!game.act(pin)) {
+              status = 'entry refused'
+              break
+            }
+            levels.push(p.level)
+            last = [p.x, p.z]
+            walkedFrames = 0
+            continue
           }
           if (step.act === 'interact' && p.hint?.target?.lift) {
             const { lift } = p.hint.target
@@ -207,6 +224,14 @@ try {
         test(from, 'point/balcony', { hz, fast: true })
         test('point/balcony', from, { hz, fast: true })
       }
+    }
+    // The same room has very different approaches from the car park
+    // and the enclosed courtyard. The guide should keep both walks short.
+    for (const hz of [24, 60]) {
+      test('North Lot', 'SWH-100/9152', { hz, fast: true, door: [139.7, -137.8] })
+      test('Saywell courtyard', 'SWH-100/9152', { hz, door: [144.37, -109.62] })
+      test('Inside rain garden', 'SWH-100/9152', { hz })
+      test('Inside rain garden', 'BLU-100/9920', { hz, fast: true })
     }
     // From the Lorne Davies street entrance the east car serves the
     // gyms directly, but reaching the weights room requires changing cars.

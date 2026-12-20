@@ -639,7 +639,7 @@ export function atlas(indoors, interiors, outlines = [], sports = []) {
       .sort((a, b) => a[1] - b[1])
       .map(([v]) => v)
   }
-  const closestDoor = (level, x, z, aim, { forExit = false } = {}) => {
+  const doorsFor = (level, aim, { forExit = false } = {}) => {
     const entries = byCode[level.split('-')[0]].doors
     // A walk via the garden can save a long detour around the AQ. A direct
     // visit to Shrum 9000 should leave through a door on its own concourse.
@@ -658,10 +658,14 @@ export function atlas(indoors, interiors, outlines = [], sports = []) {
         : onFloor.length
           ? onFloor
           : entries.filter((d) => !d.wingArea)
-    const score = (q) =>
-      Math.hypot(q.x - x, q.z - z) +
-      (aim?.room || aim?.area ? Math.hypot(q.x - aim.x, q.z - aim.z) * 1.24 : 0)
-    return list.slice().sort((a, b) => score(a) - score(b))[0]
+    return list.map((door) => ({
+      door,
+      inside: aim?.room || aim?.area ? Math.hypot(door.x - aim.x, door.z - aim.z) * 1.24 : 0,
+    }))
+  }
+  const closestDoor = (level, x, z, aim, options) => {
+    const score = ({ door, inside }) => Math.hypot(door.x - x, door.z - z) + inside
+    return doorsFor(level, aim, options).sort((a, b) => score(a) - score(b))[0]?.door
   }
   const buildingAt = campusBuildings(outlines, buildings, byCode, places, sports)
   const place = (x, z, y) => {
@@ -761,6 +765,7 @@ export function atlas(indoors, interiors, outlines = [], sports = []) {
     levels,
     index,
     search,
+    doorsFor,
     closestDoor,
     buildingAt,
     place,

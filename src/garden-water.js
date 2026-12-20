@@ -10,7 +10,8 @@ export const gardenMirrors = []
 export function gardenWater(rings, x, y, z, curb = true) {
   const points = (ring) => ring.map(([u, v]) => new T.Vector2(u - x, z - v))
   const shapes = []
-  for (const [rim, ...holes] of rings) {
+  for (const basin of rings) {
+    const [rim, ...holes] = basin
     const shape = new T.Shape(points(rim))
     shape.holes = holes.map((r) => new T.Path(points(r)))
     shapes.push(shape)
@@ -25,7 +26,8 @@ export function gardenWater(rings, x, y, z, curb = true) {
           yaw = Math.atan2(b - d, c - a)
         box(cx, y - 0.097, cz, w + 0.117, 0.604, 0.212, 0x928976, 'aggregate', yaw)
         box(cx, y + 0.188, cz, w + 0.127, 0.079, 0.246, 0xccc1aa, 'aggregate', yaw)
-        block(cx, y + 0.047, cz, w + 0.107, 0.356, 0.217, yaw)
+        const edge = block(cx, y + 0.047, cz, w + 0.107, 0.356, 0.217, yaw)
+        edge.basin = basin
       }
     }
   }

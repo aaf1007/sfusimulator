@@ -10,7 +10,7 @@ import { PI, TAU, V, scene } from './kit.js'
 import {
   floorAt,
   footing,
-  canStep,
+  stepHeight,
   outdoorRadius,
   supportHeight,
   overheadHeight,
@@ -683,7 +683,9 @@ export function explorer({ camera, atlas, data, walking, setFloor, outfit, setti
     // has its height expressed relative to the destination floor.
     const transfer = p.plan && crossFlight(p.level, x, z, p.x, p.z)
     const floor = transfer?.landing ?? p.surface?.(x, z) ?? footing(x, z, p.y)
-    if (!canStep(p, x, z, floor, radius)) return false
+    const height = stepHeight(p, x, z, floor, radius)
+    if (height === undefined) return false
+    p.y = height
     if (p.ride && !rollsThrough(p, x, floor, z)) return false
     p.x = x
     p.z = z
