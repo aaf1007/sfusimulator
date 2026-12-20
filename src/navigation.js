@@ -1,4 +1,4 @@
-import { bridgeCells, inPassage, balconyAt } from './underpasses.js'
+import { bridgeCells, entranceTurn, inPassage, balconyAt } from './underpasses.js'
 import { levelsAt, social } from './flights.js'
 import { solid, floorAt, elevations, insidePlanBounds, outdoorRadius } from './space.js'
 // Footpaths are solved against the same collision geometry used for walking.
@@ -486,8 +486,22 @@ function viaPassage(g, a, b, from, to) {
   return shortest(paths)
 }
 
+// A recessed doorway and the gallery above share grid cells. Take the
+// last few metres on the lower floor from its clear, level approach.
+function throughEntrance(a, b, line) {
+  const from = entranceTurn(a)
+  const to = entranceTurn(b)
+  if (from && from === to) return [[a.x, a.z], [b.x, b.z]]
+  if (line.length && from) line.unshift([a.x, a.z])
+  if (line.length && to) line.push([b.x, b.z])
+  return line
+}
+
 export function route(g, a, b) {
   if (g.bridges) {
+    const exit = entranceTurn(a)
+    const approach = entranceTurn(b)
+    if (exit || approach) return throughEntrance(a, b, route(g, exit || a, approach || b))
     const from = balconyAt(a),
       to = balconyAt(b)
     if (from || to) return viaBalcony(g, a, b, from, to)
@@ -508,13 +522,16 @@ export function route(g, a, b) {
 // before simplifying it so the first segment starts at the actual player.
 export function routeToDoor(g, player, options) {
   if (balconyAt(player) || inPassage(player)) return
-  const goal = nearest(g, player.x, player.z, 1.5)
+  const origin = entranceTurn(player) || player
+  const goal = nearest(g, origin.x, origin.z, 1.5)
   if (!goal) return
   const starts = []
   for (const { door, inside } of options) {
     if (balconyAt(door) || inPassage(door)) return
-    const cell = nearest(g, door.x, door.z, 4)
-    if (cell) starts.push({ cell, door, initial: inside / g.step })
+    const approach = entranceTurn(door) || door
+    const cell = nearest(g, approach.x, approach.z, 4)
+    const extra = Math.hypot(approach.x - door.x, approach.z - door.z)
+    if (cell) starts.push({ cell, door, initial: (inside + extra) / g.step })
   }
   if (!starts.length) return
   // Co-located doors share a cell. Keep the cheaper starting cost first.
@@ -522,7 +539,8 @@ export function routeToDoor(g, player, options) {
   const cells = findPath(g, starts, goal)
   if (!cells) return
   const entry = starts.find((s) => s.cell === cells[0])
-  return { door: entry.door, line: simplify(g, cells.reverse(), player) }
+  const line = simplify(g, cells.reverse(), origin)
+  return { door: entry.door, line: throughEntrance(player, entry.door, line) }
 }
 
 function findPath(g, starts, goal) {

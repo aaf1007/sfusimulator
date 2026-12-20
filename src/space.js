@@ -185,6 +185,9 @@ export function crossesWall({ x, y, z }, endX, endZ, radius) {
 // The guide and walking motor must agree on which ledges the player can cross.
 export function canStep(p, x, z, floor, radius) {
   const step = floor - p.y
+  // While rising, feet have to clear the front of the next tread.
+  // Applying the walking allowance here lets a jump pass through its underside.
+  if (!p.grounded && p.vy > 0 && step > footClearance) return false
   if (step > 0.274 || (step < -1.61 && p.grounded)) return false
   return !solid(x, Math.max(floor, p.y), z, radius)
 }

@@ -51,6 +51,7 @@ const transomSigns = new Set([
   'LDC-03',
   'RCB-06',
   'RCB-07',
+  'RCB-09',
   'SCB-03',
   'SCC-03',
   'SECB-100',

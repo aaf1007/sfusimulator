@@ -10,6 +10,13 @@ export function balconyAt({ x, y, z }) {
   return mallWalks.find((walk) => x >= walk.west && x <= walk.east && Math.abs(z - walk.z) < 2.2)
 }
 
+// The grid traverses the upper landing here. Approach the recessed
+// AQ 2000 doors from the Halpern path, even for two pins at the same XZ.
+const halpernTurn = { x: -77.5, y: -6, z: -69.5 }
+export function entranceTurn({ x, y, z }) {
+  if (y < -2.3 && x > -77 && x < -70.6 && z > -71.5 && z < -67.3) return halpernTurn
+}
+
 // Short transverse connections below raised decks. The top level retains
 // the ordinary walking grid. Keep a separate link for each usable opening.
 export const underpasses = [

@@ -338,7 +338,9 @@ const placeAliases = {
   corner: ['University High Street', 'University High St', 'Cornerstone Building'],
   'saywell-north': ['SWH north', 'Saywell Hall north entrance', 'North Parking Lot to Saywell Hall'],
   'shrum-9000': ['SSC 9000', 'Shrum 9000', 'Shrum Science 9000'],
-  'biology-9000': ['Shrum Biology 9000', 'SCB 9000', 'SSCB 9000'],
+  'biology-9000': ['Biology 9000', 'Shrum Biology 9000', 'SCB 9000', 'SSCB 9000'],
+  'aq-halpern': ['Halpern to AQ', 'AQ Halpern entrance'],
+  'rcb-terrace': ['Brown Hall terrace', 'RCB upper entrance'],
   scope: ['Science Courtyard', 'Science plaza'],
 }
 const playingFields = {
@@ -576,10 +578,13 @@ export function atlas(indoors, outlines = [], sports = []) {
         kind: 'point',
         key,
         id: 'point/' + key,
-        title: door.title.replace(/\s*\/\s*/, ' · '),
-        subtitle: door.level === 'SWH-100' ? 'North Parking Lot · SWH 9000' : 'Entrance · AQ 3000 concourse',
+        title: door.title.replace(/\s*\/\s*/, ' · ') + ' entrance',
+        subtitle: door.subtitle ?? 'AQ 3000 concourse',
         aliases: guideName,
         entrance: true,
+        // The marker sits in front of the doorway. Finish the walk within
+        // reach of the Enter prompt, including approaches along the wall.
+        arrivalRadius: 1.5,
         // Leave room to read the transom in first person, with the door still in reach.
         x: x + 1.16 * Math.sin(yaw),
         y,
@@ -678,6 +683,13 @@ export function atlas(indoors, outlines = [], sports = []) {
       return balcony.side > 0
         ? ['Convocation Mall Balcony', 'South viewing balcony']
         : ['Convocation Mall', 'Fountain overlook']
+    // The neighbouring forecourts are directly below these elevated walks.
+    if (y > 0.4 && x > -97.61 && x < -76.16 && Math.abs(z - 64.098) < 2.48)
+      return ['SUB–AQ Bridge', 'Upper walkway']
+    if (y > 0.4 && x >= -76.4 && x < -68 && z > -73.46 && z < 67.41 && Math.abs(z + 0.553) > 20)
+      return ['Academic Quadrangle', 'West terrace']
+    if (y > -0.4 && x > -75.59 && x < -72.76 && z > -80.33 && z <= -73.46)
+      return ['Robert C. Brown Hall', 'Upper walkway']
     // Name the landmark at its forecourt, then fall back to the wider district.
     let nearby = null,
       radius = 8.52
@@ -704,6 +716,8 @@ export function atlas(indoors, outlines = [], sports = []) {
     if (portal && shrumConcourse(portal.level, portal.z))
       return ['Shrum Science Centre', '9000 Level entrance']
     if (portal) return [indoors[portal.level].name, 'Entrance']
+    if (y > -0.4 && z >= -100.61 && z <= -80.33 && x >= -77.12 && x <= -47.71)
+      return ['Robert C. Brown Hall', 'Upper terrace']
     if (y < -11 && Math.abs(z) < 23 && (Math.abs(x + 299.46) < 6 || Math.abs(x + 259.1) < 6))
       return ['Gaglardi Way', 'Under the Rotunda']
     if (x > -291 && x < -255 && z > -60 && z < -42)

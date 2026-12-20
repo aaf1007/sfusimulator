@@ -12,7 +12,10 @@ try {
     const { p } = game
     let now = 1000
     Object.defineProperty(performance, 'now', { value: () => now })
+    const halpern = atlas.index.get('point/aq-halpern')
     const outdoor = new Map([
+      ['Above Halpern door', { id: 'upper', title: 'Upper landing', x: halpern.x, z: halpern.z, y: 0.809 }],
+      ['RCB garden', { title: 'RCB garden', x: -55, y: -0.032, z: -91 }],
       ['North Lot', { x: 148, z: -159.7, yaw: Math.PI }],
       ['Saywell courtyard', { x: 152, z: -108, yaw: Math.PI / 2 }],
       ['Inside rain garden', { x: 215, z: -107, yaw: 0 }],
@@ -136,6 +139,8 @@ try {
         }
       }
       if (status === 'arrived' && taken !== rides.length) status = 'missed elevator'
+      if (status === 'arrived' && pin.entrance && p.hint?.target?.guideName !== pin.aliases)
+        status = 'out of reach of signed door'
       const wrongDeck = !pin.level && pin.y != null && Math.abs(p.y - pin.y) > 0.25
       const error = status !== 'arrived' || p.level !== (pin.level ?? null) || wrongDeck
       results.push({
@@ -232,6 +237,19 @@ try {
       test('Saywell courtyard', 'SWH-100/9152', { hz, door: [144.37, -109.62] })
       test('Inside rain garden', 'SWH-100/9152', { hz })
       test('Inside rain garden', 'BLU-100/9920', { hz, fast: true })
+    }
+    // The two paths cross above the Halpern door. Exercise the upper
+    // terrace, the lower approach and the full walk between the two.
+    for (const hz of [24, 60]) {
+      test('point/halpern', 'AQ-02/2111', { hz, door: [-72.232, -69.395] })
+      test('Above Halpern door', 'RCB-09/9218', { hz, door: [-72.332, -82.149] })
+      test('Above Halpern door', halpern.id, { hz })
+      test('RCB garden', 'point/rcb-terrace', { hz })
+      test(halpern.id, 'point/rcb-terrace', { hz, fast: true })
+      test('point/rcb-terrace', halpern.id, { hz, fast: true })
+      test('point/halpern', 'point/shrum-9000', { hz, fast: true })
+      test('point/halpern', 'point/biology-9000', { hz })
+      test('North Lot', 'point/saywell-north', { hz })
     }
     // Walk past three doors on the Blusson frontage with the same pin.
     // The entrance arrow should agree with each prompt as it appears.
