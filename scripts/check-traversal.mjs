@@ -370,10 +370,25 @@ try {
       [-81.42, -6, -65.69], // Halpern handrail
       [80.63, -0.52, -48.59], // Strand centre rail
       [-452.87, -19.24, 76.05], // West end of stadium
-      [29.93, 0.88, -31.71], // Leg of Blue Pyramid
       [-189.81, -5.08, 7.1], // Café chair back
     ]) {
       if (!space.solid(x, y, z, space.outdoorRadius)) issues.push({ cause: 'missing facade', x, y, z })
+    }
+    // Surveyed corners of the Blue Pyramid. The posts and the sloping
+    // tubes block walking, while the centre and the old leg stay clear.
+    for (const [x, z] of [
+      [31.795, -29.72],
+      [30.67, -34.465],
+      [25.925, -33.34],
+      [27.05, -28.595],
+    ]) {
+      const post = space.solid(x, 0.882, z, space.outdoorRadius)
+      const leg = space.solid((x + 28.86) / 2, 0.882, (z - 31.53) / 2, space.outdoorRadius)
+      if (!post || !leg) issues.push({ cause: 'pyramid support', x, z, post, leg })
+    }
+    for (const [x, z] of [[29.93, -31.71], [28.86, -31.53]]) {
+      if (space.solid(x, 0.882, z, space.outdoorRadius))
+        issues.push({ cause: 'blocked under pyramid', x, z })
     }
     // Walk at the actual speed and angle that used to put the camera
     // or the avatar's torso inside each wall, column or post.
