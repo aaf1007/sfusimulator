@@ -233,6 +233,24 @@ try {
       test('Inside rain garden', 'SWH-100/9152', { hz })
       test('Inside rain garden', 'BLU-100/9920', { hz, fast: true })
     }
+    // Walk past three doors on the Blusson frontage with the same pin.
+    // The entrance arrow should agree with each prompt as it appears.
+    const blu = atlas.index.get('room/BLU-100/BLU/9920')
+    for (const sign of [1, -1]) {
+      guide.reset()
+      game.go({ x: 232.99, z: sign > 0 ? -110.57 : -97.02, yaw: sign > 0 ? Math.PI : 0 })
+      const seen = new Set()
+      for (let i = 0; i < 137; i++) {
+        now += 1000 / 24
+        game.update(1 / 24, now / 1000, { x: 0, z: 1, rise: 0, fast: false })
+        const step = guide.run(blu)
+        if (p.hint?.type !== 'door') continue
+        const door = p.hint.target
+        if (step.target !== door) throw Error('Stale Blusson entrance at ' + p.z)
+        seen.add(door)
+      }
+      if (seen.size !== 3) throw Error('Missed a Blusson entrance on foot')
+    }
     // From the Lorne Davies street entrance the east car serves the
     // gyms directly, but reaching the weights room requires changing cars.
     test('LDC-03', 'area/LDC-01/104', { rides: ['LDC-01'] })
