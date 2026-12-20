@@ -128,24 +128,25 @@ function oval() {
 }
 
 function pyramid() {
-  const center = new T.Vector3(28.71, 0.882, -31.43)
+  // Beardslee's steel frame spans 16 feet and rises 10 feet. Its sides
+  // follow the north–south alignment visible in the aerial survey.
+  const x = 28.86,
+    y = 0.882,
+    z = -31.53
+  const radius = 4.8768 / Math.SQRT2
+  const peak = [x, y + 3.048, z]
+  const corners = Array.from({ length: 4 }, (_, i) => {
+    const q = 0.2327 + PI / 4 + (i * PI) / 2
+    return [x + radius * Math.sin(q), y + 0.082, z + radius * Math.cos(q)]
+  })
   const paint = 0x187cc0
-  for (let i = 0; i < 4; i++) {
-    const q = (i * PI) / 2 + 0.227
-    const u = center.x + 3.154 * Math.sin(q),
-      v = center.z + 3.154 * Math.cos(q)
-    const p = [u, center.y + 0.082, v]
-    cyl(u, center.y + 0.048, v, 0.122, 0.128, 0.071, 0x706e63)
-    const peak = [center.x, center.y + 2.883, center.z]
-    beam(p, peak, 0.046, paint, 'plain', 0.046, 12)
-    slopedBlock(p, peak, 0.092)
-    beam(
-      p,
-      [center.x + 3.154 * Math.cos(q), center.y + 0.082, center.z - 3.154 * Math.sin(q)],
-      0.024,
-      paint,
-    )
-    block(u, center.y + 0.493, v, 0.33, 0.976, 0.34)
+  for (const [i, foot] of corners.entries()) {
+    const [u, , v] = foot
+    cyl(u, y + 0.048, v, 0.122, 0.128, 0.071, 0x706e63)
+    beam(foot, peak, 0.046, paint, 'plain', 0.046, 12)
+    slopedBlock(foot, peak, 0.092)
+    beam(foot, corners[(i + 1) % 4], 0.024, paint)
+    block(u, y + 0.493, v, 0.33, 0.976, 0.34)
   }
 }
 

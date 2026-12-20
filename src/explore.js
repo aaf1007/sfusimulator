@@ -317,9 +317,12 @@ export function explorer({ camera, atlas, data, walking, setFloor, outfit, setti
       const point = mapPin(item)
       const height = point.id?.startsWith('placed/') ? floorAt(point.x, point.z) : point.y
       const [x, z] = nearby(point.x, point.z, height)
+      const portrait = camera.aspect < 1
+      const third = p.groundView === 'third'
       const pitch = {
         memorial: p.groundView === 'first' ? 0.029 : -0.046,
         avocado: -0.206,
+        pyramid: !third ? -0.052 : portrait ? -0.342 : -0.176,
         halpern: -0.238,
         sub: 0.134,
         library: -0.084,
@@ -341,8 +344,8 @@ export function explorer({ camera, atlas, data, walking, setFloor, outfit, setti
         gallery: -0.054,
       }
       // Keep nearby signs and sculptures clear of the avatar's silhouette.
-      const third = p.groundView === 'third'
-      const offset = item.key === 'memorial' ? -0.417 : (item.thirdYaw ?? 0)
+      const offsets = { memorial: -0.417, pyramid: portrait ? 0 : -0.406 }
+      const offset = offsets[item.key] ?? item.thirdYaw ?? 0
       locate(
         x,
         z,

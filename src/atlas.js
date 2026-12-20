@@ -54,9 +54,9 @@ export const scenes = [
     'pyramid',
     'Blue Pyramid',
     'AQ Gardens',
-    28.13,
-    -24.73,
-    -0.07,
+    29.87,
+    -20.27,
+    0.089,
     'Bridge Beardslee Energy Alignment Sculpture Golden Section',
   ],
   [
