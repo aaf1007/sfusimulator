@@ -189,6 +189,17 @@ try {
     await dispatch('touchEnd', [])
     await sprint(false)
 
+    // A player can still be holding the stick when choosing an action in the pause menu.
+    await dispatch('touchStart', [stick])
+    await dispatch('touchMove', [held])
+    await sprint(true)
+    await tap('.open-menu')
+    await tap('#panel.pause [data-act=map]')
+    await tap('#panel.directory .dismiss:visible')
+    await dispatch('touchEnd', [])
+    await phone.waitForFunction(() => qa.ui.active(), null, { timeout: 3000 })
+    await sprint(false)
+
     // Each thumb can release independently, including a second touch on the same control.
     const other = { ...stick, x: stick.x + 4, id: 2 }
     for (const first of [held, other]) {

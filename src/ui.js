@@ -613,12 +613,12 @@ export function interfaceUI({
         return false
     }
   }
-  // A second finger can tap a HUD control while the first holds the
-  // stick. Browsers only synthesize mouse clicks for the primary touch.
+  // Only the primary touch gets a synthetic click. Allow another finger to
+  // open the pause menu and choose an action while the first holds the stick.
   document.addEventListener('pointerup', (event) => {
     if (event.pointerType !== 'touch' || event.isPrimary) return
     const button = event.target.closest(
-      '#hud button[data-act], .tools button[data-act], .resume, .dismiss',
+      '#hud button[data-act], .tools button[data-act], .pause button[data-act], .dismiss',
     )
     if (!button || !button.contains(document.elementFromPoint(event.clientX, event.clientY))) return
     event.preventDefault()
