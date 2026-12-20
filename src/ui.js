@@ -519,7 +519,9 @@ export function interfaceUI({
       return
     }
     if (!p.ready) return false
-    switch (name) {
+    const land =
+      p.mode === 'fly' && (name === 'view' || (name === 'interact' && p.hint?.type === 'land'))
+    switch (land ? 'fly' : name) {
       case 'interact':
         if (hub.interact()) return
         if (p.hint?.type === 'rent') {
@@ -538,11 +540,17 @@ export function interfaceUI({
         game.toggleView()
         toast(p.mode === 'first' ? 'First person' : 'Third person')
         break
-      case 'fly':
+      case 'fly': {
         party?.cancelRound?.()
-        if (game.flight()) toast(p.mode === 'fly' ? 'Flight · Space to rise, Z to descend' : 'On foot')
-        else toast('Go outside to fly')
+        const { x, z } = p
+        if (!game.flight()) toast('Go outside to fly')
+        else if (p.mode === 'fly') toast('Flight · Space to rise, Z to descend')
+        else {
+          const distance = Math.round(Math.hypot(x - p.x, z - p.z))
+          toast(distance > 1 ? 'Landed on a path ' + distance + ' m away' : 'On foot')
+        }
         break
+      }
       case 'exit':
         if (p.plan) travel(() => game.exit(), 'Outside')
         break
@@ -571,7 +579,9 @@ export function interfaceUI({
   // stick. Browsers only synthesize mouse clicks for the primary touch.
   document.addEventListener('pointerup', (event) => {
     if (event.pointerType !== 'touch' || event.isPrimary) return
-    const button = event.target.closest('#hud button[data-act], .tools button[data-act], .resume, .dismiss')
+    const button = event.target.closest(
+      '#hud button[data-act], .tools button[data-act], .resume, .dismiss',
+    )
     if (!button || !button.contains(document.elementFromPoint(event.clientX, event.clientY))) return
     event.preventDefault()
     button.click()

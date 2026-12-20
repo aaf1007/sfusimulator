@@ -93,6 +93,7 @@ export function directory(panel, { game, atlas, chart, go, mark, pin, initial, v
     if (a.exterior && p.ready && !p.level) {
       metric = (a.address ? a.subtitle : 'Exterior') + ' · ' + metric
     }
+    if (a.offset > 1 && a.id.startsWith('placed/')) metric = 'Nearest path · ' + a.offset + ' m from tap'
     const seats = a.room?.seating?.seats.length / 3
     if (seats) metric = seats + (seats === 1 ? ' seat' : ' seats') + ' in game'
     card.innerHTML = `<div><b>${safe(a.title)}</b><span>${safe(metric)}</span></div>
@@ -395,7 +396,10 @@ export function directory(panel, { game, atlas, chart, go, mark, pin, initial, v
           choose(null)
         }
       } else if (a?.kind === 'building') showBuilding(a)
-      else choose(a || null, false)
+      else {
+        const target = game.mapPin(a)
+        choose(target || null, target?.offset > 1)
+      }
     }
     points.delete(e.pointerId)
   }

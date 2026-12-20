@@ -251,9 +251,48 @@ try {
           issues.push({ cause: 'balcony rail', x, side, y: p.y, z: p.z })
       }
     }
+    const { route, sample } = await import('/src/navigation.js')
+    const { walking, atlas } = window.qa
+    const mall = atlas.index.get('point/mall')
+    // Enclosed Shrum lawns, pools, a service yard and a road below a
+    // bridge all had room to stand but no route back to the mall.
+    for (const [x, z] of [
+      [-30, 102],
+      [33, 96.75],
+      [-28, 142],
+      [31, 139],
+      [-13, -88],
+      [215, -110],
+      [221, -93],
+      [790, 58],
+      [-298, -8],
+      [-1086, -51],
+    ]) {
+      game.go(mall)
+      game.flight()
+      p.x = x
+      p.z = z
+      game.flight()
+      tick(0)
+      if (
+        p.mode === 'fly' ||
+        blocked() ||
+        !route(walking, p, mall).length ||
+        Math.hypot(x - p.x, z - p.z) > 50
+      )
+        issues.push({ cause: 'stranded after flight', x, z, at: [p.x, p.y, p.z] })
+      const raw = { id: 'placed/' + x + '/' + z, x, z, yaw: 0 }
+      const pin = game.mapPin(raw)
+      game.go(raw)
+      if (
+        !walking.data[sample(walking, pin.x, pin.z)] ||
+        blocked() ||
+        Math.hypot(pin.x - p.x, pin.z - p.z) > 0.02
+      )
+        issues.push({ cause: 'inaccessible dropped pin', x, z, pin, at: [p.x, p.y, p.z] })
+    }
     // Restart guidance just clear of a pillar on each lower deck. A rounded
     // first waypoint can send a player into the post on the way out.
-    const { route } = await import('/src/navigation.js')
     for (const [x, z, y, toX, toZ] of [
       [-283.358, -19.109, -13.4, -277.5, -22],
       [-283.143, 8.891, -11.758, -277.5, 21.5],
