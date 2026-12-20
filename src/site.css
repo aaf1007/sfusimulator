@@ -347,6 +347,12 @@ h1 {
   backdrop-filter: var(--blur);
   -webkit-backdrop-filter: var(--blur);
 }
+@media (pointer: coarse) {
+  .tools .open-menu {
+    min-width: 44px;
+    min-height: 44px;
+  }
+}
 .tools button:not(.open-menu) {
   backdrop-filter: none;
   background: none;

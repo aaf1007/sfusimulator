@@ -135,7 +135,7 @@ export function interfaceUI({
     lesson.hide()
     if (!kind) lastFocus = document.activeElement
     if (document.pointerLockElement) document.exitPointerLock()
-    release({ keepJoystick: true })
+    release({ keepMovement: true })
     visible?.dispose?.()
     visible = null
     kind = name

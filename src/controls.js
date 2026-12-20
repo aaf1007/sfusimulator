@@ -26,6 +26,7 @@ const commands = {
 }
 export function controls(canvas, game, settings, actions) {
   const keys = new Set(),
+    shortcuts = new Set(),
     touches = new Map()
   let drag = null,
     joy = null,
@@ -39,13 +40,19 @@ export function controls(canvas, game, settings, actions) {
     knob = holder.querySelector('i')
   const pressed = (...items) => items.some((i) => keys.has(i))
   const touch = () => matchMedia('(pointer: coarse)').matches || innerWidth < 720
-  function release({ keepJoystick = false } = {}) {
-    keys.clear()
+  function release({ keepMovement = false } = {}) {
+    // A menu suspends walking until play resumes. Keyup still works in the
+    // menu, and blur or a change of location discards all held input.
+    if (keepMovement) {
+      for (const code of keys) if (!/^Key[WASD]$|^Shift/.test(code)) keys.delete(code)
+    } else {
+      keys.clear()
+      shortcuts.clear()
+    }
     touches.clear()
     drag = null
-    // Menus stop movement immediately. A thumb still on the stick can
-    // resume with a new motion. Blur and travel discard the touch entirely.
-    if (keepJoystick && joy) joy.paused = true
+    // A thumb still on the stick can resume with a new motion.
+    if (keepMovement && joy) joy.paused = true
     else joy = null
     dx = dz = touchY = 0
     run = false
@@ -72,6 +79,11 @@ export function controls(canvas, game, settings, actions) {
   window.addEventListener('keydown', (e) => {
     if (e.target.closest?.('.building-wait')) return
     if (e.ctrlKey || e.metaKey || e.altKey) return
+    // A shortcut can move focus into a text field before keyup.
+    if (e.repeat && (shortcuts.has(e.code) || keys.has(e.code))) {
+      e.preventDefault()
+      return
+    }
     if (
       e.key === 'Escape' &&
       e.target instanceof HTMLInputElement &&
@@ -79,10 +91,10 @@ export function controls(canvas, game, settings, actions) {
       e.target.value
     )
       return
-    if (e.key !== 'Escape' && e.target.matches('input,textarea,select,[contenteditable=true]')) return
+    if (e.key !== 'Escape' && e.target.matches?.('input,textarea,select,[contenteditable=true]')) return
     if (
       (e.code === 'Enter' || e.code === 'Space') &&
-      e.target.closest('button,a') &&
+      e.target.closest?.('button,a') &&
       e.target.matches(':focus-visible')
     )
       return
@@ -99,7 +111,10 @@ export function controls(canvas, game, settings, actions) {
         e.preventDefault()
         return
       }
-      if (actions.act(command) !== false) e.preventDefault()
+      if (actions.act(command) !== false) {
+        shortcuts.add(e.code)
+        e.preventDefault()
+      }
       return
     }
     if (!actions.active()) return
@@ -107,7 +122,10 @@ export function controls(canvas, game, settings, actions) {
     if (/^(Space|Control|Arrow|Key[WASDZ])/.test(e.code)) e.preventDefault()
     keys.add(e.code)
   })
-  window.addEventListener('keyup', (e) => keys.delete(e.code))
+  window.addEventListener('keyup', (e) => {
+    shortcuts.delete(e.code)
+    keys.delete(e.code)
+  })
   canvas.addEventListener('contextmenu', (e) => e.preventDefault())
   canvas.addEventListener('pointerdown', (e) => {
     if (!actions.active()) return

@@ -47,8 +47,30 @@ try {
         ?.getAnimations()
         .every((a) => a.playState !== 'running'),
     )
+  const undoDuringStroke = async (key) => {
+    const canvas = control(ink)
+    const picture = () =>
+      canvas.evaluate(async (c) => {
+        await new Promise(requestAnimationFrame)
+        return c.toDataURL()
+      })
+    await canvas.waitFor()
+    await waitStable()
+    const { x, y, width, height } = await canvas.boundingBox()
+    const before = await picture()
+    await p.mouse.move(x + width * 0.2, y + height * 0.68)
+    await p.mouse.down()
+    await p.mouse.move(x + width * 0.38, y + height * 0.77)
+    assert.ok((await picture()) !== before, 'The new stroke should be visible')
+    await p.keyboard.press(key)
+    await p.mouse.move(x + width * 0.61, y + height * 0.73, { steps: 4 })
+    await p.mouse.up()
+    assert.ok((await picture()) === before, 'Undo must restore exactly the previous marks')
+    assert.deepEqual(errors, [])
+  }
   await goto('AQ 3182')
   await p.keyboard.press('k')
+  await undoDuringStroke('Control+z')
   await control('[data-tool=type]').click()
   await control('.type-box input').fill('MATH 151    /    Calculus I')
   await p.keyboard.press('Enter')
@@ -64,6 +86,7 @@ try {
     if (i === 0) await p.mouse.down()
   }
   await p.mouse.up()
+  await undoDuringStroke('Meta+z')
   await control('[data-tool=erase]').click()
   await p.mouse.click(x + w * 0.51, y + h * 0.22)
   await control('.undo-stroke').click()
