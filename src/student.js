@@ -6,6 +6,9 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { PI, TAU, C, mat, night } from './kit.js'
 import { clamp } from './space.js'
 
+export const seatedEye = 1.22
+export const seatedTag = 1.63
+
 export const outfits = {
   hoodie: ['#c31231', '#214a66', '#5c7364', '#ffbc40', '#d9d1bd', '#302f3b', '#9978ae', '#f2a78d'],
   skin: ['#f7c499', '#d69b75', '#ac6443', '#744031', '#562f29', '#f4d8bc'],

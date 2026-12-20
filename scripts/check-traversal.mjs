@@ -789,6 +789,86 @@ try {
     }
     let crossings = 0,
       meetings = 0
+    // Free endpoints can have a desk, car, guardrail or stair opening
+    // between them. Meet from each slot, then actually walk over.
+    for (const friend of [
+      { x: -213.35, y: -5.08, z: 15.78 },
+      { x: -189.91, y: -5.08, z: 9.8 },
+      { x: -207.511, y: -9.35, z: 9.709 },
+      { x: -403, y: -9.35, z: -4 },
+      { x: -405.5, y: -12.355, z: 61.3 },
+      { x: -19.062, y: 0, z: 69.02, level: 'AQ-04', room: '4140' },
+      { x: -95.4, y: -1.925, z: 82.857, level: 'SUB-3000' },
+      { x: -95.4, y: 1.925, z: 82.977, level: 'SUB-2000' },
+    ]) {
+      const { x, y, z } = friend
+      const distance = () => Math.hypot(p.x - x, p.z - z)
+      for (let slot = 0; slot < 12; slot++) {
+        game.meet({ ...friend, a: 0, mode: 0 }, slot)
+        const start = distance()
+        const radius = p.plan ? 0.244 : space.outdoorRadius
+        if (
+          (friend.level && p.level !== friend.level) ||
+          Math.abs(p.y - friend.y) > 0.25 ||
+          start < 0.65 ||
+          start > 3 ||
+          space.solid(p.x, p.y, p.z, radius) ||
+          space.crossesWall(friend, p.x, p.z, radius)
+        )
+          issues.push({ cause: 'obstructed meeting', friend, slot, at: [p.x, p.y, p.z] })
+        for (let i = 0; i < 42 && distance() > 0.2; i++) {
+          p.yaw = Math.atan2(p.x - x, p.z - z)
+          tick(1, false, 1 / 30)
+        }
+        if (distance() > 0.3 || Math.abs(p.y - y) > 0.3 || p.level !== (friend.level ?? null))
+          issues.push({ cause: 'cannot reach friend', friend, slot, at: [p.x, p.y, p.z] })
+        meetings++
+      }
+    }
+    // Keep the visitor in sight despite the AQ 3150 door, the AQ 3153
+    // pillar and the floor transition either side of the SUB lounge.
+    const inside = await import('/src/inside.js')
+    const { onSocialLanding } = await import('/src/flights.js')
+    const { doorBetween } = await import('/src/doors.js')
+    for (const level of ['AQ-03', 'SUB-3000']) {
+      game.go(atlas.index.get('floor/' + level))
+      const seats = inside.studentSeats.filter(({ x, z }) =>
+        level === 'AQ-03'
+          ? [12.106, 37.833].some((row) => Math.hypot(x - 59.769, z - row) < 0.01)
+          : onSocialLanding(level, x, z),
+      )
+      if (seats.length !== (level === 'AQ-03' ? 2 : 10))
+        issues.push({ cause: 'missing meeting seats', level, count: seats.length })
+      for (const seat of seats) {
+        const x = seat.x,
+          z = seat.z,
+          y = seat.y - 1.18
+        const friend = { x, y, z, level, room: seat.room?.id, a: seat.angle ?? seat.view, mode: 2 }
+        for (let slot = 0; slot < 12; slot++) {
+          game.meet(friend, slot)
+          for (let i = 0; i < 6; i++) tick(0)
+          const at = [p.x, p.y, p.z]
+          if (
+            p.level !== level ||
+            space.solid(p.x, p.y, p.z, 0.244) ||
+            Math.hypot(x - p.x, z - p.z) > 5.8 ||
+            (level === 'SUB-3000' && Math.abs(p.y - y) > 0.02)
+          )
+            issues.push({ cause: 'wrong seating area', friend, slot, at })
+          if (doorBetween(p.x, p.z, x, z))
+            issues.push({ cause: 'door obscures friend', friend, slot, at })
+          const face = camera.position.clone().set(x, y + 1.24, z)
+          const n = Math.ceil(camera.position.distanceTo(face) / 0.055)
+          for (let j = 1; j <= n; j++) {
+            const pt = camera.position.clone().lerp(face, j / n)
+            if (!space.solid(pt.x, pt.y - 0.09, pt.z, 0.035, 0.19)) continue
+            issues.push({ cause: 'friend is hidden', friend, slot, at })
+            break
+          }
+          meetings++
+        }
+      }
+    }
     // Follow the route under West Mall in both directions. A straight
     // line between the two portals cuts through the gym at the bend.
     const westWalk = { x: -475, z: 19.5, y: -9.35 }
@@ -983,7 +1063,6 @@ try {
         issues.push({ cause: 'cannot step off', x, z, at: [p.x, p.y, p.z] })
     }
     // Math West's public benches have no lecture room or seating plan.
-    const inside = await import('/src/inside.js')
     const { position, nearest } = await import('/src/navigation.js')
     game.go(window.qa.atlas.index.get('floor/WMC-02'))
     const benches = inside.studentSeats.filter((seat) => seat.public && !seat.desk)

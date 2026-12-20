@@ -1,11 +1,12 @@
 import { mount, rackNearby, steer, rollsThrough } from './riding.js'
 import { canUseTransportLift, transportLift, transportStopAt } from './transport-lift.js'
 import { boardIn } from './boards.js'
+import { doorBetween } from './doors.js'
 import { nearest, position } from './navigation.js'
 import { balconyAt, stadiumRoof, inSouthCorridor } from './underpasses.js'
 import { strideLength } from './gait.js'
 import { nearPassage, shrumConcourse } from './passages.js'
-import { crossFlight, currentFlight } from './flights.js'
+import { crossFlight, currentFlight, onFlight, onSocialLanding } from './flights.js'
 import { benches } from './garden.js'
 import { PI, TAU, V, scene } from './kit.js'
 import {
@@ -43,7 +44,7 @@ import {
 import { levelName } from './atlas.js'
 import { entrances } from './mall.js'
 import { stops } from './transit.js'
-import { student } from './student.js'
+import { student, seatedEye, seatedTag } from './student.js'
 
 const north = -415,
   south = 735,
@@ -271,6 +272,22 @@ export function explorer({ camera, atlas, data, walking, setFloor, outfit, setti
     }
     return [spawn.x, spawn.z]
   }
+  function clearWalk({ x, y, z }, u, v) {
+    const radius = p.plan ? 0.244 : outdoorRadius
+    if (crossesWall({ x, y, z }, u, v, radius)) return false
+    const steps = Math.ceil(Math.hypot(x - u, z - v) / 0.06)
+    for (let i = 1; i <= steps; i++) {
+      const a = mix(x, u, i / steps),
+        b = mix(z, v, i / steps),
+        next = footing(a, b, y)
+      if (p.plan && !onSocialLanding(p.level, a, b)) {
+        if (!insidePlanBounds(a, b) || onFlight(p.level, a, b)) return false
+      }
+      if (Math.abs(y - next) > 0.265 || solid(a, Math.max(y, next), b, radius)) return false
+      y = next
+    }
+    return true
+  }
   function landing(x, z) {
     if (!walking) return nearby(x, z)
     const y = footing(x, z)
@@ -278,18 +295,8 @@ export function explorer({ camera, atlas, data, walking, setFloor, outfit, setti
     const [u, v] = pathPoint(x, z, clear, footing)
     // Keep the exact position over an open path. Check the short step to
     // its grid cell so a thin wall or a steep drop cannot separate them.
-    if (Math.hypot(x - u, z - v) <= 0.36 && clear(x, z)) {
-      let previous = y
-      for (let i = 1; i <= 6; i++) {
-        const a = mix(x, u, i / 6),
-          b = mix(z, v, i / 6),
-          next = footing(a, b, previous)
-        if (Math.abs(previous - next) > 0.265 || solid(a, Math.max(previous, next), b, outdoorRadius))
-          return [u, v]
-        previous = next
-      }
+    if (Math.hypot(x - u, z - v) <= 0.36 && clear(x, z) && clearWalk({ x, y, z }, u, v))
       return [x, z]
-    }
     return [u, v]
   }
   function mapPin(item) {
@@ -498,6 +505,79 @@ export function explorer({ camera, atlas, data, walking, setFloor, outfit, setti
     p.arrival = 0.33
     cameraUpdate(1)
   }
+  // Aim at the person, including when the visitor stands a row above
+  // a seated friend. The received height only affects the view.
+  function friendHeight({ mode, y }, deck) {
+    const base = Number.isFinite(y) ? clamp(y, deck - 1, deck + 1) : deck
+    return base + (mode === 2 ? seatedEye : 1.36)
+  }
+  function friendPitch(friend, deck, x, z) {
+    const height = friendHeight(friend, deck) - footing(x, z, deck) - eye
+    return clamp(Math.atan2(height, drag(friend, x, z)), -0.91, 0.58)
+  }
+  // A bench or desk is solid. Walk up to its edge and look over it.
+  function seesPoint(from, point, belowLimit) {
+    const origin = new V(from.x, from.y + eye, from.z)
+    const ray = point.clone().sub(origin)
+    const distance = ray.length()
+    return cameraDistance(origin, ray.normalize(), distance, belowLimit) >= distance - 0.266
+  }
+
+  // Both ends can be clear with a wall, stairwell or row of desks
+  // between them. Try a tighter circle before settling for a detour.
+  function meetingSpot(friend, deck, turn) {
+    const { x, z, mode } = friend
+    const head = mode === 2 && new V(x, friendHeight(friend, deck), z)
+    const tag = head && p.plan && new V(x, head.y - seatedEye + seatedTag, z)
+    const target = { x, y: deck, z }
+    const room = p.plan && roomAt(x, z, p.plan)
+    const radii = p.plan ? [2.04, 1.31, 0.867, 2.73, 3.54, 5.673] : [2.09, 1.31, 0.867]
+    const landing = onSocialLanding(p.level, x, z)
+    let visible, overDesk, faceOnly, fallback
+    for (const radius of radii) {
+      // A narrow aisle between desks or cars may fit the player only
+      // along the row. Include the cardinal axes on the inner circles.
+      const count = radius < 2 ? 48 : p.plan ? 4 * Math.ceil(radius * 4) : 16
+      const step = TAU / count
+      const start = radius < 2 ? Math.round(turn / step) * step : turn
+      for (let i = 0; i < count; i++) {
+        const angle = start + i * step,
+          u = x + radius * Math.sin(angle),
+          v = z + radius * Math.cos(angle)
+        if (p.plan) {
+          const clearance = radius < 2 ? 0.276 : 0.336
+          // The lounge on the SUB stair is a separate flat floor. Keep
+          // the visitor on it and off the treads that switch floors.
+          if (landing) {
+            if (!onSocialLanding(p.level, u, v) || solid(u, deck, v, clearance)) continue
+          } else if (!validSpot(u, v, clearance) || roomAt(u, v, p.plan) !== room) continue
+        } else {
+          if (!clear(u, v, deck)) continue
+          if (deck === undefined) return [u, v]
+          if (!sameDeck(footing(u, v, deck), deck)) continue
+        }
+        fallback ??= [u, v]
+        if (p.plan && !landing && doorBetween(u, v, x, z)) continue
+        if (head) {
+          const from = { x: u, y: footing(u, v, deck), z: v }
+          // Allow a desk below the sightline when every view in a
+          // lecture hall is too tight for full camera clearance.
+          const open = seesPoint(from, head)
+          if (!open && !seesPoint(from, head, 0.16)) continue
+          faceOnly ??= [u, v]
+          if (tag && !seesPoint(from, tag)) continue
+          if (!open) {
+            overDesk ??= [u, v]
+            continue
+          }
+          visible ??= [u, v]
+          const t = Math.max(0, 1 - 0.9 / radius)
+          if (clearWalk(from, mix(u, x, t), mix(v, z, t))) return [u, v]
+        } else if (clearWalk(target, u, v)) return [u, v]
+      }
+    }
+    return visible ?? overDesk ?? faceOnly ?? fallback
+  }
   function meet(friend, slot) {
     // Resolve against local collision geometry. Never take a peer's
     // height or seat as a valid arrival point.
@@ -508,14 +588,13 @@ export function explorer({ camera, atlas, data, walking, setFloor, outfit, setti
       // A pose can identify an underpass. Resolve both the deck and the
       // nearby meeting point against the local collision map.
       const deck = mode === 1 ? undefined : footing(x, z, friend.y)
-      for (let i = 0; i < 16; i++) {
-        const u = x + 2.09 * Math.sin(turn + (i * PI) / 8),
-          v = z + 2.09 * Math.cos(turn + (i * PI) / 8)
-        if (!clear(u, v, deck)) continue
-        if (deck !== undefined && !sameDeck(footing(u, v, deck), deck)) continue
+      const spot = meetingSpot(friend, deck, turn)
+      if (spot) {
+        const [u, v] = spot
         const face = yawTo(u, v, x, z)
         const offset = p.groundView === 'third' && mode !== 1 ? (camera.aspect < 1 ? 0.493 : 0.417) : 0
-        go({ x: u, y: deck, z: v, yaw: face + offset })
+        const pitch = p.groundView === 'first' && mode !== 1 ? friendPitch(friend, deck, u, v) : undefined
+        go({ x: u, y: deck, z: v, yaw: face + offset, pitch })
         p.body = face
         if (mode === 1) {
           flight()
@@ -531,19 +610,13 @@ export function explorer({ camera, atlas, data, walking, setFloor, outfit, setti
     if (!floor) return
     const room = atlas.rooms.find((q) => q.level === level && q.room.id === friend.room)
     go(room || floor)
-    const which = roomAt(x, z, p.plan)
     if (!insidePlanBounds(x, z, p.plan)) return
-    for (let radius of [2.04, 1.31, 2.73, 0.867, 3.54, 5.673])
-      for (let j = 0; j < 24; j++) {
-        const heading = turn + (j * PI) / 12,
-          u = x + radius * Math.sin(heading),
-          v = z + radius * Math.cos(heading)
-        if (!validSpot(u, v, 0.336) || roomAt(u, v, p.plan) !== which) continue
-        const yaw = yawTo(u, v, x, z)
-        locate(u, v, yaw, mode === 2 ? -0.236 : -0.121, 'first')
-        cameraUpdate(1)
-        return
-      }
+    const deck = footing(x, z)
+    const spot = meetingSpot(friend, deck, turn)
+    if (!spot) return
+    const [u, v] = spot
+    locate(u, v, yawTo(u, v, x, z), friendPitch(friend, deck, u, v), 'first')
+    cameraUpdate(1)
   }
   function toggleView() {
     if (p.mode === 'fly') {
