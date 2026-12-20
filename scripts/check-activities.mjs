@@ -87,6 +87,25 @@ try {
       ensure(Math.hypot(p.x - start.x, p.z - start.z) > 1.3, 'Cannot pedal away after walking up')
       game.mount(0)
     }
+    // A turn toward the buses used to leave a wheel below the paving
+    // at the Applied Sciences rack and at two Exchange approaches.
+    for (const [x, z, body] of [
+      [213.56, 60.46, -1.195],
+      [275.51, 2.49, 0.853],
+      [275.53, 2.5, 0.324],
+    ]) {
+      const y = space.floorAt(x, z)
+      for (const ride of [1, 2]) {
+        const rider = { x, y, z, body, ride }
+        for (let i = 0; i <= 12; i++) {
+          const u = x - 0.04 * i * Math.sin(body)
+          const v = z - 0.04 * i * Math.cos(body)
+          const h = space.footing(u, v, rider.y)
+          ensure(rollsThrough(rider, u, h, v), 'Wheel caught on the way to the Exchange')
+          rider.y = h
+        }
+      }
+    }
     // Actual descending road between two groups of bicycle stands. Follow
     // it with only the same forward, turn, sprint and brake axes as a pad.
     const near = (x, z) => bikeRacks.find((q) => Math.hypot(q.x - x, q.z - z) < 0.1)

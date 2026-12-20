@@ -174,7 +174,8 @@ function eastWalk() {
     }
   }
   slab(129.09, 2.19, -1.5, 54.2, 24.88, 0xb6b3a8, 'tile', 0.42)
-  slab(224.86, 2.19, -3.51, 137.42, 11.29, 0xc1bcb0, 'tile', 0.22)
+  // The grade rises into the Exchange east of the flat concrete walk.
+  slab(214.075, 2.19, -3.51, 115.85, 11.29, 0xc1bcb0, 'tile', 0.22)
   slab(135, 2.174, -12.6, 61, 5.3, 0xb9af9f, 'tile', 0.26)
   strand()
   for (let i = 0; i < 10; i++) {

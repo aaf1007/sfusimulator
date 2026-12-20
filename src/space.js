@@ -106,8 +106,9 @@ export function floorAt(x, z, limit = Infinity, walking = false) {
     }
   // Only step under a walkable slab where a lower deck has also
   // been specified. Solid plinths have no lower footpath.
-  if (best !== -Infinity) return best
-  return upper === -Infinity ? terrain(x, z) : upper
+  // At the uphill end of a paved walk the grass can cover the last
+  // part of the slab. Keep feet and wheels on the exposed surface.
+  return Math.max(terrain(x, z), best !== -Infinity ? best : upper)
 }
 function overlaps(q, x, z, radius) {
   const a = x - q.x,

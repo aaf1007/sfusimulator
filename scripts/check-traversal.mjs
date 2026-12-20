@@ -342,6 +342,21 @@ try {
       }
     }
     const { walking, atlas } = window.qa
+    // Check the visible ground on both sides of these buried slab edges.
+    for (const [x, z] of [
+      [293.5, 2],
+      [291, 1],
+      [280, -6],
+      [157.5, 94.5],
+      [144.5, 56.5],
+      [161, 101.5],
+      [197, 70.5],
+      [112, 176],
+    ]) {
+      const ground = space.terrain(x, z)
+      if (space.floorAt(x, z) < ground || space.footing(x, z, ground) < ground)
+        issues.push({ cause: 'buried path', x, z })
+    }
     // Each end is clear at rest. Moving downhill hits the underside
     // before the feet can drop, so routes must go around the corner.
     for (const [x, z, u, v] of [
