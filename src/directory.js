@@ -406,8 +406,10 @@ export function directory(panel, { game, atlas, chart, go, mark, pin, initial, v
   canvas.onpointercancel = (e) => points.delete(e.pointerId)
   resize()
   campus()
-  if (p.level) showBuilding(atlas.byCode[p.level.split('-')[0]], p.level)
-  else if (pin) choose(pin)
+  if (initial === 'map' && pin) {
+    if (pin.level) showBuilding(atlas.byCode[pin.level.split('-')[0]], pin.level)
+    choose(pin)
+  } else if (p.level) showBuilding(atlas.byCode[p.level.split('-')[0]], p.level)
   if (initial === 'room') {
     tab = 'rooms'
     filter = null

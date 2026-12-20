@@ -219,6 +219,26 @@ try {
     }
   }
   console.log('Full addresses and map actions fit on small phones')
+  // Reopening indoors must restore the pinned target, even on another
+  // floor or outside the building the player is currently visiting.
+  await phone.locator('#finder').fill('AQ 3182')
+  await phone.locator('#map-go').tap()
+  await phone.waitForFunction(() => qa.game.p.level === 'AQ-03' && qa.ui.active())
+  await phone.locator('.locator[data-act=map]').tap()
+  for (const [query, expected] of [
+    ['9388 Tower Rd', '9388 Tower Road'],
+    ['WMC 2830', '2830'],
+  ]) {
+    await phone.locator('#finder').fill(query)
+    await phone.locator('#mark').tap()
+    await phone.waitForFunction(() => qa.ui.active())
+    await phone.locator('.locator[data-act=map]').tap()
+    assert.equal(await phone.locator('#mark').getAttribute('aria-label'), 'Remove destination')
+    assert.ok((await phone.locator('.selected-place').innerText()).includes(expected), query)
+  }
+  await phone.locator('#map-go').tap()
+  await phone.waitForFunction(() => qa.game.p.level === 'WMC-02' && qa.ui.active())
+  console.log('Indoor map reopens on outdoor and cross-building destinations')
   assert.deepEqual(errors, [])
 } finally {
   await browser.close()
