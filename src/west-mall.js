@@ -21,9 +21,11 @@ function glazedWing(x1, x2, z1, z2, base, height, levels) {
   wall(x, 0.5 * (base + top), z, w, top - base, d, 0x425263, 'glass')
   for (let i = 0; i <= levels; i++) {
     const h = base + i * height
-    box(x, h + 0.176, z, w + 0.704, 0.642, d + 0.636, concrete)
-    box(x, h - 0.199, z, w + 0.59, 0.109, d + 0.535, shade)
-    box(x, h + 0.486, z, w + 0.748, 0.071, d + 0.675, coping)
+    // The foundation projects beyond the glass at eye level on the downhill side.
+    const band = i === 0 && base < lower ? wall : box
+    band(x, h + 0.176, z, w + 0.704, 0.642, d + 0.636, concrete)
+    band(x, h - 0.199, z, w + 0.59, 0.109, d + 0.535, shade)
+    band(x, h + 0.486, z, w + 0.748, 0.071, d + 0.675, coping)
     if (i === levels) continue
     for (let s of [-1, 1]) {
       box(x, h + height - 0.694, z + s * (d / 2 + 0.04), w, 0.086, 0.129, frame, 'plain')

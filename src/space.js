@@ -48,6 +48,13 @@ export function block(x, y, z, w, h, d, rot = 0) {
 export function overhang(x, y, z, w, h, d, rot) {
   if (!insidePlan) registerBox(x, y, z, w, h, d, rot, 'ceilings')
 }
+// The underside follows the same treads as the visible stair. Approaching
+// it from below needs head clearance even while moving horizontally.
+export function stairCeiling(x, y, z, w, h, d) {
+  if (insidePlan) return
+  const tread = registerBox(x, y, z, w, h, d, 0, 'ceilings')
+  tread.stair = true
+}
 // Follow a handrail in short rises so the low end does not create an
 // invisible wall at the height of the landing above it.
 export function railBarrier([x, y, z], [endX, endY, endZ], diameter) {
@@ -102,10 +109,19 @@ function overlaps(q, x, z, radius) {
 }
 export const outdoorRadius = 0.264
 const footClearance = 0.06
-export function solid(x, y, z, r = 0.28, h = 1.68) {
-  const walls = cells.get(key(x, z))?.walls
-  if (!walls) return false
-  for (const q of walls) {
+const bodyHeight = 1.68
+export const headHeight = 1.8
+export function solid(x, y, z, r = 0.28, h = bodyHeight) {
+  const cell = cells.get(key(x, z))
+  if (!cell) return false
+  if (h >= bodyHeight) {
+    for (const q of cell.ceilings) {
+      if (!q.stair) continue
+      const gap = q.min - y
+      if (gap > 0 && gap < headHeight - 1e-6 && overlaps(q, x, z, r)) return true
+    }
+  }
+  for (const q of cell.walls) {
     if (y + footClearance >= q.max || y + h <= q.min) continue
     if (overlaps(q, x, z, r)) return true
   }
@@ -132,7 +148,7 @@ export function crossesWall({ x, y, z }, endX, endZ, radius) {
     const walls = cells.get(bucket)?.walls
     if (!walls) continue
     for (const q of walls) {
-      if (y + footClearance >= q.max || y + 1.68 <= q.min) continue
+      if (y + footClearance >= q.max || y + bodyHeight <= q.min) continue
       const a = midX - q.x,
         b = midZ - q.z
       const u = a * q.c - b * q.s,
