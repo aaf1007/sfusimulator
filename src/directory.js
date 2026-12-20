@@ -20,7 +20,8 @@ export function directory(panel, { game, atlas, chart, outdoorDistance, go, mark
     beforeSearch = null,
     results = []
   const s = { x: -116, z: 14, scale: 1.1, level: null, player: p, selected: null }
-  let render = 0
+  let render = 0,
+    refit = null
   panel.className = 'directory'
   panel.innerHTML = `
     <section class="map-sidebar">
@@ -56,10 +57,21 @@ export function directory(panel, { game, atlas, chart, outdoorDistance, go, mark
     if (!render) render = requestAnimationFrame(paint)
   }
   function resize() {
+    const { w, h } = s
     Object.assign(s, rescale(canvas))
+    if (s.w !== w || s.h !== h) fitMap()
     const tools = $('.carto-actions')
     s.tools = { left: tools.offsetLeft, top: tools.offsetTop, bottom: tools.offsetTop + tools.offsetHeight }
     invalidate()
+  }
+  function fitMap() {
+    if (!refit) return
+    // The card can wrap to several lines. Use the visible strip between
+    // it and the floor switcher, with room for an arrow on each edge.
+    const title = $('.map-title')
+    const top = title.offsetTop + title.offsetHeight + 22
+    const bottom = card.offsetTop - 22
+    refit(Math.max(0, bottom - top), (s.h - bottom - top) / 2)
   }
   function constrain() {
     if (s.level) {
@@ -112,13 +124,21 @@ export function directory(panel, { game, atlas, chart, outdoorDistance, go, mark
     }
   }
   function choose(item, focus = true, via) {
+    refit = null
     passage = via
     selected = s.selected = item
     if (item && focus) {
       s.level = item.level || null
       s.x = item.x
       s.z = item.z
-      if (item.level) {
+      if (via && s.scale > 5) {
+        // Keep the zoom and look into the new corridor with the return
+        // arrow still within reach, even on a short screen.
+        refit = (height, offset) => {
+          s.x = via.x + (13 + via.s * Math.max(0, s.w - 210) * 0.27) / s.scale
+          s.z = via.z + (offset + via.c * height * 0.27) / s.scale
+        }
+      } else if (item.level) {
         const plan = atlas.indoors[item.level],
           coords = [...plan.halls, ...plan.rooms.map((r) => r.p)].flat(2)
         const xs = coords.map((a) => a[0]),
@@ -135,20 +155,24 @@ export function directory(panel, { game, atlas, chart, outdoorDistance, go, mark
             const zExtent = 2 * Math.max(...ring.map(([, z]) => Math.abs(z - s.z)))
             s.scale = clamp(Math.min((s.w - 91) / xExtent, (s.h - 181) / zExtent) * 0.82, 5.3, 24)
           } else s.scale = clamp(Math.min(s.w, s.h * 0.86) / 55.86, 5.3, 16)
+          s.z += 17 / s.scale
         } else {
-          // Leave the inter-building arrows clear of the floor switcher,
-          // zoom controls and destination card, including on small screens.
-          const short = s.h < 400,
-            margin = short ? 170 : 207
-          s.scale = clamp(Math.min((s.w - 127) / (w + 4), (s.h - margin) / (d + 4)), 0.39, 22)
-          s.x = x0 + w / 2 + 19 / s.scale
-          s.z = z0 + d / 2 + (short ? 3 : 5) / s.scale
+          // Keep the arrows clear of the controls and card after rotation.
+          // A manual pan or zoom takes precedence over this initial framing.
+          refit = (height, offset) => {
+            s.scale = clamp(Math.min((s.w - 127) / (w + 4), height / (d + 4)), 0.39, 22)
+            s.x = x0 + w / 2 + 19 / s.scale
+            s.z = z0 + d / 2 + offset / s.scale
+          }
         }
-      } else s.scale = Math.max(s.scale > 4.5 ? 1.67 : s.scale, 1.65)
-      s.z += 17 / s.scale
+      } else {
+        s.scale = Math.max(s.scale > 4.5 ? 1.67 : s.scale, 1.65)
+        s.z += 17 / s.scale
+      }
     }
     floorHead()
     drawCard()
+    fitMap()
     updateRows()
     invalidate()
   }
@@ -320,23 +344,15 @@ export function directory(panel, { game, atlas, chart, outdoorDistance, go, mark
   const zoom = mapInput(canvas, s, {
     limitScale: (value) => clamp(value, s.level ? 0.39 : 0.225, s.level ? 39 : 9.5),
     change() {
+      refit = null
       constrain()
       invalidate()
     },
     pick(x, y) {
       const a = chart.hit(s, x, y)
       if (a?.kind === 'passage') {
-        const door = a.peer,
-          scale = s.scale
+        const door = a.peer
         showBuilding(atlas.byCode[door.code], door.level, door)
-        if (scale > 5) {
-          // Keep the destination card and look into the new corridor.
-          // Anchor the return arrow to the doorway at any zoom, leaving
-          // room for the map controls and the card on short screens.
-          s.scale = scale
-          s.x = door.x + (13 + door.s * Math.max(0, s.w - 210) * 0.27) / scale
-          s.z = door.z + (17 + door.c * Math.max(0, s.h - 210) * 0.27) / scale
-        }
       } else if (a?.kind === 'building') showBuilding(a)
       else {
         const target = game.mapPin(a)

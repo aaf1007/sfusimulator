@@ -112,6 +112,7 @@ try {
         }
     }, east)
   for (const zoom of [false, true]) {
+    await page.setViewportSize(zoom ? { width: 1210, height: 732 } : { width: 568, height: 320 })
     await page.keyboard.press('m')
     await page.locator('#map-view').waitFor()
     await page.waitForTimeout(390)
@@ -133,6 +134,18 @@ try {
       await page.evaluate(() => document.querySelector('.selected-place span')?.textContent),
       'Via Robert C. Brown Hall',
     )
+    if (!zoom) {
+      // The card covered both return arrows after rotating to portrait.
+      await page.setViewportSize({ width: 320, height: 568 })
+      await page.waitForTimeout(390)
+      const back = await arrow()
+      assert(back, 'Missing return arrow after rotation')
+      const card = await page.locator('.selected-place').boundingBox()
+      assert(back[1] + 17 < card.y, 'Destination card covers return arrow')
+      await page.mouse.click(back[0], back[1] + 7)
+      assert.equal(await page.locator('.map-name').textContent(), 'AQ')
+      assert.equal(await page.evaluate(() => window.qa.game.p.level), 'AQ-02')
+    }
     await page.keyboard.press('Escape')
   }
   await page.evaluate(async () => {
