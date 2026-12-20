@@ -20,7 +20,7 @@ try {
     const [item, img] = await page.evaluate(async (i) => {
       const { game, atlas, update, space, entrances, renderer } = window.qa
       const d = entrances[i]
-      game.go({ x: d.x, z: d.z, yaw: d.yaw, title: d.title })
+      game.go({ x: d.x, y: d.y, z: d.z, yaw: d.yaw, title: d.title })
       update(0.027)
       const { p } = game
       const hint = p.hint?.text,

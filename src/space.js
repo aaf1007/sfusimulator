@@ -21,7 +21,8 @@ export function terrain(x, z) {
   )
 }
 
-let cells = new Map()
+const exterior = new Map()
+let cells = exterior
 export const indoorBlocks = []
 const key = (x, z) => Math.floor(x / 10) + Math.floor(z / 10) * 1024
 function put(x, z, w, d, shape, kind = 'floors') {
@@ -89,9 +90,13 @@ export function footing(x, z, feet) {
 }
 export function floorAt(x, z, limit = Infinity, walking = false) {
   if (insidePlan) return roomHeight(roomAt(x, z), x, z) + flightHeight(insidePlan.key, x, z)
+  return exteriorFloor(x, z, limit, walking)
+}
+// Pinning an outdoor path from a classroom still needs the outdoor grid's height.
+export function exteriorFloor(x, z, limit = Infinity, walking = false) {
   let best = -Infinity,
     upper = -Infinity
-  const arr = cells.get(key(x, z))?.floors
+  const arr = exterior.get(key(x, z))?.floors
   if (arr)
     for (const q of arr) {
       const a = x - q.x,
@@ -348,7 +353,6 @@ export function inPolygon(x, z, rings) {
   }
   return inside
 }
-const exterior = cells
 let insidePlan = null
 export function setInside(zone) {
   indoorBlocks.length = 0

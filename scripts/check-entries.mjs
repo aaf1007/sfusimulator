@@ -55,12 +55,20 @@ try {
     update(0.02)
     const glass = scene.getObjectByName('View into the lobby')
     for (const [i, door] of entrances.entries()) {
-      const { x, z, yaw, level } = door
+      const { x, y, z, yaw, level } = door
       const check = (ok, message) => {
         if (!ok) issues.push([i, level, message])
       }
-      game.go({ x, z, yaw })
-      const height = space.floorAt(p.x, p.z)
+      // A door can share its coordinates with an unrelated terrace.
+      const top = space.footing(x, z)
+      if (top > y + 1.5) {
+        game.go({ x, y: top, z, yaw })
+        update(0.02)
+        check(Math.abs(p.y - top) < 0.5 && p.hint?.target !== door, 'Door visible from upper deck')
+      }
+      game.go({ x, y, z, yaw })
+      const height = space.footing(p.x, p.z, p.y)
+      check(Math.abs(height - y) < 0.5, 'Wrong entrance height')
       const solids = space.solid(p.x, p.y, p.z, 0.238)
       update(0.02)
       check(p.hint?.target === door, 'Missing entrance prompt')
@@ -77,7 +85,7 @@ try {
         'Missing or mismatched lobby view',
       )
       check(
-        space.floorAt(p.x, p.z) === height && space.solid(p.x, p.y, p.z, 0.238) === solids,
+        space.footing(p.x, p.z, p.y) === height && space.solid(p.x, p.y, p.z, 0.238) === solids,
         'Walkable surface changed during preview',
       )
       check(!space.roomAt(p.x, p.z), 'Indoor collision still enabled')
@@ -102,7 +110,10 @@ try {
       game.exit()
       update(0.02)
       check(
-        !p.plan && !inside.currentFloor() && Math.hypot(p.x - x, p.z - z) < 1.55,
+        !p.plan &&
+          !inside.currentFloor() &&
+          Math.abs(p.y - y) < 0.5 &&
+          Math.hypot(p.x - x, p.z - z) < 1.55,
         'Incorrect return location',
       )
     }
