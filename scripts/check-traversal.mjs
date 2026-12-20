@@ -745,6 +745,8 @@ try {
       [-113.92, 12.081, -6, -108, 20.5],
       [-304.96, -13.5, -13.4, -299.46, 23],
       [-264.6, 12.5, -13.4, -259.1, -23],
+      [-456, 16.4, -9.35, -475, 19.5],
+      [-456, 16.4, -9.35, -394, 15.5],
     ]) {
       const start = { x, y, z }
       const path = route(window.qa.walking, start, { x: toX, z: toZ })
@@ -754,6 +756,27 @@ try {
     }
     let crossings = 0,
       meetings = 0
+    // Follow the route under West Mall in both directions. A straight
+    // line between the two portals cuts through the gym at the bend.
+    const westWalk = { x: -475, z: 19.5, y: -9.35 }
+    const courtyard = { x: -394, z: 15.5, y: -9.35 }
+    for (const [from, to] of [[westWalk, courtyard], [courtyard, westWalk]]) {
+      game.go({ ...from, yaw: 0 })
+      const path = route(walking, from, to)
+      let clear = path.length > 1
+      for (const [x, z] of path.slice(1)) {
+        const distance = () => Math.hypot(x - p.x, z - p.z)
+        for (let i = 0; clear && i < 420 && distance() > 0.16; i++) {
+          p.yaw = Math.atan2(p.x - x, p.z - z)
+          tick(1, true, 1 / 24)
+          clear = !blocked() && Math.abs(p.y - from.y) < 0.02
+        }
+        if (distance() > 0.16) clear = false
+      }
+      if (!clear || Math.hypot(p.x - to.x, p.z - to.z) > 0.2)
+        issues.push({ cause: 'West Mall south corridor', from, to, path, at: [p.x, p.y, p.z] })
+      crossings++
+    }
     for (const { start, end, xs, ceiling } of underpasses) {
       for (const x of xs) {
         const middle = (start + end) / 2,

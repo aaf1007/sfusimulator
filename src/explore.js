@@ -1,6 +1,6 @@
 import { boardIn } from './boards.js'
 import { nearest, position } from './navigation.js'
-import { balconyAt, stadiumRoof } from './underpasses.js'
+import { balconyAt, stadiumRoof, inSouthCorridor } from './underpasses.js'
 import { strideLength } from './gait.js'
 import { nearPassage, shrumConcourse } from './passages.js'
 import { crossFlight, currentFlight } from './flights.js'
@@ -209,7 +209,8 @@ export function explorer({ camera, atlas, data, walking, setFloor, outfit, setti
     return true
   }
   function clear(x, z, feet) {
-    return !solid(x, footing(x, z, feet), z, 0.312) && outside(x, z)
+    const y = footing(x, z, feet)
+    return !solid(x, y, z, 0.312) && (inSouthCorridor(x, z, y) || outside(x, z))
   }
   // At a parapet the closest free spot in plan view can be a storey
   // below. Prefer the same deck within a couple of steps.
