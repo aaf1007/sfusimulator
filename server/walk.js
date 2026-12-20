@@ -267,11 +267,11 @@ export class Walk {
     }
   }
   tick(now) {
+    // Expire both sides before awarding any catches, regardless of join order.
     for (const p of this.players.values()) {
-      if (now > p.expires || now - p.last > 24000) {
-        this.leave(p, 'Session timed out', 4002)
-        continue
-      }
+      if (now > p.expires || now - p.last > 24000) this.leave(p, 'Session timed out', 4002)
+    }
+    for (const p of this.players.values()) {
       if (p.round?.chaser === p) tickRound(p.round, now)
       // Visibility may change at the release time even if nobody moves.
       const hiding = p.round?.chaser === p && p.round.kind === 'hide' && now < p.round.release

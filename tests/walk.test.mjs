@@ -43,10 +43,10 @@ function campus() {
   const a = join('PlayerA', at(0)),
     b = join('PlayerB', at(1)),
     c = join(null, at(5))
-  function start(kind = 'tag') {
-    a.send({ type: 'challenge', kind, peer: b.id }, 100)
-    b.send({ type: 'answer', accept: true }, 200)
-    return b.last('round')
+  function start(kind = 'tag', chaser = a, runner = b) {
+    chaser.send({ type: 'challenge', kind, peer: runner.id }, 100)
+    runner.send({ type: 'answer', accept: true }, 200)
+    return runner.last('round')
   }
   return { a, b, c, start, walk, reports }
 }
@@ -72,6 +72,30 @@ test('Tag observes the head start, checks geometry and only includes the two pla
   assert.deepEqual(a.last('result'), b.last('result'))
   assert.equal(c.last('result'), undefined)
 })
+for (const kind of ['tag', 'hide']) {
+  for (const first of ['chaser', 'runner']) {
+    test(`${kind} cancels a catch when a session expires, even if the ${first} joined first`, () => {
+      for (const role of ['chaser', 'runner']) {
+        const { a, b, start, walk } = campus()
+        const [chaser, runner] = first === 'chaser' ? [a, b] : [b, a]
+        const { release } = start(kind, chaser, runner)
+        a.move(at(0), release - 10)
+        b.move(at(1), release - 10)
+        const expired = role === 'chaser' ? chaser : runner
+        expired.user.expires = release - 1
+        walk.tick(release)
+        walk.tick(release + 100)
+        assert.equal(walk.players.has(expired.id), false)
+        for (const player of [a, b]) {
+          const results = player.events.filter((event) => event.type === 'result')
+          assert.equal(results.length, 1)
+          assert.equal(results[0].reason, 'Player left')
+          assert.equal(results[0].winner, null)
+        }
+      }
+    })
+  }
+}
 test('Seekers get no hider position until the round opens, timeout goes to the hider', () => {
   const { a, b, c, start, walk } = campus()
   const { release, end } = start('hide')
