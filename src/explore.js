@@ -12,6 +12,7 @@ import {
   stepHeight,
   outdoorRadius,
   supportHeight,
+  groundSnap,
   overheadHeight,
   headHeight,
   terrain,
@@ -723,7 +724,7 @@ export function explorer({ camera, atlas, data, walking, setFloor, outfit, setti
       }
       const floor = supportHeight(p.x, p.z, p.y, radius)
       const dist = Math.hypot(p.x - x, p.z - z)
-      if (p.grounded && floor > p.y - 0.31) {
+      if (p.grounded && floor > p.y - groundSnap) {
         p.y = floor
         p.vy = 0
       } else {

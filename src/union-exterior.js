@@ -466,15 +466,20 @@ function eastCourt() {
     deciduous(-79.765, -5.316, v, 4.489 + 0.921 * (j % 3), j % 4 ? 0x6c843f : 0x998539, true)
   }
   for (let j = 0; j < 3; j++) deciduous(-92.912, -5.26, 42.061 + j * 5.881, 3.881, 0x799541, true)
-  // A guard over the lower drive, and a steel fence beside the stairs.
-  for (const [x, z, d] of [
-    [-85.979, 91.17, 24.708],
-    [-81.388, 91.209, 24.81],
-  ]) {
-    const y = x < -83 ? -6 : -9.85
-    box(x, y + 1.08, z, 0.084, 0.075, d, alloy, 'plain')
-    wall(x, y + 0.56, z, 0.034, 1.112, d, 0xaec3c3, 'clearRail')
-    for (let j = -8; j <= 8; j++) box(x, y + 0.554, z + j * 1.492, 0.044, 1.105, 0.063, rib, 'plain')
+  driveGuard(-85.979, -6, 91.17, 24.708)
+  driveGuard(-81.388, -9.85, 91.209, 24.81)
+  // Close the drop between the top of the stair rail and the Shrum wall.
+  driveGuard(-80.345, -6, 78.79, 3.83, PI / 2)
+}
+function driveGuard(x, y, z, length, yaw = 0) {
+  box(x, y + 1.08, z, 0.084, 0.075, length, alloy, 'plain', yaw)
+  wall(x, y + 0.56, z, 0.034, 1.112, length, 0xaec3c3, 'clearRail', yaw)
+  const bays = Math.round(length / 1.5)
+  for (let i = 0; i <= bays; i++) {
+    const offset = (length - 0.1) * (i / bays - 0.5)
+    const u = x + Math.sin(yaw) * offset
+    const v = z + Math.cos(yaw) * offset
+    box(u, y + 0.554, v, 0.044, 1.105, 0.063, rib, 'plain', yaw)
   }
 }
 function gradedSteps(x, z, axis) {

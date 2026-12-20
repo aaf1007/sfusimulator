@@ -289,6 +289,33 @@ try {
         }
       }
     }
+    // After a jump the garden wall at Halpern and the low roof at Brown
+    // Hall both support the player several metres above the ground grid.
+    // At the Shrum stair the same jump should stop at the glass return.
+    for (const [x, z, yaw, jumpAt, lowest] of [
+      [-81, -71, Math.PI / 2, 0, -6.43],
+      [-16, -119.5, Math.PI / 2, 0, -2.83],
+      [-79, 76.5, Math.PI * 0.75, 0.2, -6.01],
+    ]) {
+      for (const hz of [20, 30, 60]) {
+        game.go({ x, z, yaw })
+        let airborne = false
+        for (let i = 0; i < hz * 2; i++) {
+          if (i === jumpAt * hz) game.jump()
+          tick(i < hz * 1.2 ? 1 : 0, true, 1 / hz)
+          if (!p.grounded) airborne = true
+          if (blocked() || p.y < lowest) {
+            issues.push({ cause: 'ledge landing', x, z, hz, i, y: p.y })
+            break
+          }
+        }
+        const stop = [p.x, p.z]
+        if (!airborne || !p.grounded) issues.push({ cause: 'missed jump', x, z, hz })
+        for (let i = 0; i < hz / 2; i++) tick(-1, false, 1 / hz)
+        if (blocked() || Math.hypot(p.x - stop[0], p.z - stop[1]) < 0.5)
+          issues.push({ cause: 'stuck on ledge', x, z, hz, stop })
+      }
+    }
     // Step off the west side of the RCB 6100 staircase and double back.
     // The landing must support both feet beside the lowest tread.
     for (const hz of [24, 60]) {
