@@ -47,7 +47,8 @@ function wing(left, right, back, front, top, count = 2, finish = 'concrete', fac
     'glass',
   )
   wall(x, low - 0.196, z, w + 0.013, 0.425, d + 0.013, 0xb4ada2, 'soffit')
-  box(x, top - 0.313, z, w, 0.343, d, gravel, 'aggregate')
+  // The hillside rises to eye level at the edge of the projecting roof.
+  wall(x, top - 0.313, z, w, 0.343, d, gravel, 'aggregate')
   // Forked posts and the concrete belt read continuously round the corners.
   for (const [side, axis, dir, mid, u, v] of [
     ['s', false, 1, front, x, w],

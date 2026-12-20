@@ -6,7 +6,7 @@ import { addLight, indoorUniforms, irradiance } from './illumination.js'
 import * as T from 'three'
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js'
 import earcut from 'earcut'
-import { block, floor, overhang, walkSurface } from './space.js'
+import { block, floor, overhang, stairCeiling, walkSurface } from './space.js'
 
 export const TAU = Math.PI * 2,
   PI = Math.PI
@@ -679,31 +679,21 @@ export function stair(
 ) {
   const along = axis === 'x',
     step = length / n,
-    rise = (y2 - y1) / n
+    rise = (y2 - y1) / n,
+    w = along ? step : width,
+    d = along ? width : step,
+    h = Math.abs(rise) + 0.22
   for (let i = 0; i < n; i++) {
     const u = (i + 0.5) * step - length / 2,
       top = y1 + rise * i + Math.max(rise, 0),
-      h = Math.abs(rise) + 0.22
-    box(
-      x + (along ? u : 0),
-      top - h / 2,
-      z + (along ? 0 : u),
-      along ? step : width,
-      h,
-      along ? width : step,
-      color,
-      finish,
-    )
-    box(
-      x + (along ? u : 0),
-      top - 0.042,
-      z + (along ? 0 : u),
-      along ? step + 0.005 : width,
-      0.039,
-      along ? width : step + 0.005,
-      0x71685e,
-      'plain',
-    )
+      cx = x + (along ? u : 0),
+      cy = top - h / 2,
+      cz = z + (along ? 0 : u)
+    shape(cube, cx, cy, cz, w, h, d, color, finish)
+    // Each tread is too narrow for the automatic canopy check. Stop a
+    // jump and the trailing camera at its underside when walking below.
+    stairCeiling(cx, cy, cz, w, h, d)
+    box(cx, top - 0.042, cz, w + (along ? 0.005 : 0), 0.039, d + (along ? 0 : 0.005), 0x71685e, 'plain')
   }
   walkSurface(x, z, along ? length : width, along ? width : length, (a, b) => {
     const distance = (along ? a - x : b - z) + length / 2

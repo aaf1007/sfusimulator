@@ -110,6 +110,46 @@ try {
       game.update(dt, 0, { x: 0, z, rise: 0, fast })
     }
     const blocked = () => space.solid(p.x, p.y, p.z, 0.264)
+    // Strand Hall has two routes at the same coordinates. A jump below
+    // the treads must stay below them, and the top must still be climbable.
+    for (const hz of [15, 30, 60, 120]) {
+      const step = (z) => tick(z, false, 1 / hz)
+      for (const moving of [0, 1]) {
+        game.go({ x: 79.3, z: -39.15, yaw: 0 })
+        const ground = p.y
+        for (let i = 0; i < 187; i++) tick(1)
+        for (let i = 0; i < 35; i++) tick(0)
+        if (Math.abs(p.z + 48.31) > 0.1) issues.push({ cause: 'blocked below Strand stairs', hz, z: p.z })
+        game.jump()
+        for (let i = 0; i < hz; i++) {
+          step(moving)
+          const gap = space.overheadHeight(p.x, p.y, p.z, space.outdoorRadius) - p.y
+          if (blocked() || gap < space.headHeight - 1e-6 || p.y > ground + 0.8) {
+            issues.push({ cause: 'jump through Strand stairs', hz, moving, y: p.y, gap })
+            break
+          }
+        }
+        for (let i = 0; i < hz * 4; i++) step(-1)
+        if (p.z < -40 || Math.abs(p.y - ground) > 0.01)
+          issues.push({ cause: 'trapped under Strand stairs', hz, y: p.y, z: p.z })
+      }
+      game.go({ x: 79.3, z: -56, yaw: Math.PI })
+      for (let i = 0; i < hz * 6; i++) step(1)
+      if (p.z < -42 || Math.abs(p.y - 2.121) > 0.01 || blocked())
+        issues.push({ cause: 'blocked on Strand stairs', hz, y: p.y, z: p.z })
+    }
+    for (const [x, z, yaw] of [
+      [45.5, -196.388, Math.PI],
+      [-16.223, -187.5, Math.PI / 2],
+      [-378, -52.5075, Math.PI],
+    ]) {
+      game.go({ x: x + 1.5 * Math.sin(yaw), z: z + 1.5 * Math.cos(yaw), yaw })
+      for (let i = 0; i < 60; i++) tick(1)
+      const gap = space.overheadHeight(p.x, p.y, p.z, space.outdoorRadius) - p.y
+      const distance = Math.hypot(p.x - x, p.z - z)
+      if (blocked() || gap < 1.68 || distance < 0.26 || distance > 0.4)
+        issues.push({ cause: 'hillside facade', x, z, gap, distance })
+    }
     // Exercise both gates, the surrounding fence and all four nets.
     for (const [x, open] of [
       [-457.4, true],

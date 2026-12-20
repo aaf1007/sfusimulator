@@ -11,6 +11,7 @@ import {
   outdoorRadius,
   supportHeight,
   overheadHeight,
+  headHeight,
   terrain,
   solid,
   cameraDistance,
@@ -659,7 +660,7 @@ export function explorer({ camera, atlas, data, setFloor, outfit, settings, audi
         p.grounded = false
         p.vy -= 13.63 * sub
         // Stop the head at the ceiling without moving the feet below the floor.
-        const limit = p.vy > 0 ? Math.max(p.y, overheadHeight(p.x, p.y, p.z, radius) - 1.8) : Infinity
+        const limit = p.vy > 0 ? Math.max(p.y, overheadHeight(p.x, p.y, p.z, radius) - headHeight) : Infinity
         p.y += p.vy * sub
         if (p.y > limit) {
           p.y = limit
