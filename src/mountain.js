@@ -256,8 +256,8 @@ export function dressElevation(front, { id, name, x, z, yaw, width, index, roof,
   lobby(level, name, front, height)
   if (wood) {
     for (const side of [-1, 1]) {
-      level.tube([side * 2.65, 1.85, 0.18], [side * 1.69, 2.93, 1.96], 0.11, 0x805939)
-      level.tube([side * 2.65, 1.85, 0.18], [side * 3.3, 2.93, 1.96], 0.11, 0x805939)
+      level.brace([side * 2.65, 1.85, 0.18], [side * 1.69, 2.93, 1.96], 0.11, 0x805939)
+      level.brace([side * 2.65, 1.85, 0.18], [side * 3.3, 2.93, 1.96], 0.11, 0x805939)
     }
   }
 }

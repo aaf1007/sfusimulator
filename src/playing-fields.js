@@ -146,8 +146,8 @@ function tennis(mesh) {
 
 function goal(mesh, x, z, yaw, small) {
   const f = surface(x, z, yaw)
-  const w = small ? 2.15 : 3.66,
-    h = small ? 1.83 : 2.44,
+  const w = small ? 2.76 : 3.66,
+    h = small ? 2.01 : 2.44,
     d = small ? 1.19 : 1.83
   for (const s of [-1, 1]) {
     const a = w * s
@@ -301,9 +301,13 @@ export function playingFields() {
   soccer(white(), -576.18, 189.04, -0.0162, false)
   const goals = white()
   const ground = surface(635.81, -112.08, 0.235)
-  for (const s of [-1, 1]) {
-    const [x, , z] = ground.at(0, 0, 23.6 * s)
-    goal(goals, x, z, 0.235 + (s > 0 ? 0 : PI), true)
+  // Two games run across the gravel at University Highlands. The four
+  // goals sit in pairs along the long sides of the field.
+  for (const u of [-19.4, 26]) {
+    for (const s of [-1, 1]) {
+      const [x, , z] = ground.at(u, 0, 24.65 * s)
+      goal(goals, x, z, 0.235 + (s > 0 ? 0 : PI), true)
+    }
   }
   goals.finish()
   eastCourts()

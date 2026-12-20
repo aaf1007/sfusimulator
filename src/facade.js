@@ -1,4 +1,5 @@
 import { box, wall, beam, sign } from './kit.js'
+import { slopedBlock } from './space.js'
 
 export const ink = 0x222d34,
   windowBlue = 0x38566b
@@ -13,8 +14,12 @@ export function face(x, y, z, angle) {
     sign(caption, ...at(u, h, v), w, t, angle, bg, col, font)
   const solid = (u, h, v, w, t, d, color, m = 'stone') => wall(...at(u, h, v), w, t, d, color, m, angle)
   const tube = (a, b, r, col) => beam(at(...a), at(...b), r, col)
+  const brace = (a, b, r, col) => {
+    tube(a, b, r, col)
+    slopedBlock(at(...a), at(...b), 2 * r)
+  }
   const light = (u, h, v, w = 1) => part(u, h, v, w, 0.058, 0.23, 0xffe3a8, 'lit')
-  return { at, part, name, solid, tube, light }
+  return { at, part, name, solid, tube, brace, light }
 }
 export function ribbon(f, a, b, base, high, pitch, trim = ink) {
   const n = Math.round((b - a) / pitch),

@@ -22,7 +22,7 @@ import {
 } from './kit.js'
 import * as T from 'three'
 import { group, canvasMap, addMesh } from './kit.js'
-import { block, railBarrier, floor } from './space.js'
+import { block, railBarrier, floor, slopedBlock } from './space.js'
 import { bench, benches, bin, flowers, deciduous } from './garden.js'
 import { entry, entrances } from './mall.js'
 import { taskChair } from './labs.js'
@@ -336,7 +336,10 @@ function transverseStairs(s) {
     }
     // Splayed abutments frame the north and south openings.
     wall(X + t * 6.56, -9.755, Z + s * 9.403, 1.554, 4.171, 0.561, 0xbeb8b0, 'aggregate')
-    box(X + t * 5.374, -10.27, Z + s * 9.43, 0.694, 3.719, 0.561, 0xd5cdbd, 'aggregate', 0, 0, -t * 0.31)
+    const foot = X + t * 5.374,
+      z = Z + s * 9.43
+    box(foot, -10.27, z, 0.694, 3.719, 0.561, 0xd5cdbd, 'aggregate', 0, 0, -t * 0.31)
+    slopedBlock([foot - t * 0.567, -12.041, z], [foot + t * 0.567, -8.499, z], 0.561, 0.69)
     box(X + t * 5.32, -7.332, Z + s * 10.411, 1.083, 1.376, 3.328, concrete)
   }
   box(X, -8.355, Z + 9.414 * s, 13.419, 1.537, 1.015, 0xbeb8ac, 'aggregate')

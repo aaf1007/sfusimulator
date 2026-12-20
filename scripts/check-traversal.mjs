@@ -288,6 +288,16 @@ try {
       [308.08, -6.433, 142.02], // Science entrance glazing
       [558.2, 16, -195.9], // Water tower
       [123.88, 2.22, 23.55], // Observatory
+      [-283.143, -11.758, 8.891], // Rotunda stair abutment
+      [-80.39, -6, -20.41], // Base of the AQ west stair
+      [-239.75, -10, 22.75], // Concrete alongside the Mall stairs
+      [-82.26, -9.53, 87.08], // Shrum stair rail
+      [-74.97, 0.87, 19.3], // AQ gallery rail
+      [-81.42, -6, -65.69], // Halpern handrail
+      [80.63, -0.52, -48.59], // Strand centre rail
+      [-452.87, -19.24, 76.05], // West end of stadium
+      [29.93, 0.88, -31.71], // Leg of Blue Pyramid
+      [-189.81, -5.08, 7.1], // Café chair back
     ]) {
       if (!space.solid(x, y, z, space.outdoorRadius)) issues.push({ cause: 'missing facade', x, y, z })
     }
@@ -316,6 +326,18 @@ try {
       }
     }
     const { walking, atlas } = window.qa
+    // Each end is clear at rest. Moving downhill hits the underside
+    // before the feet can drop, so routes must go around the corner.
+    for (const [x, z, u, v] of [
+      [802, 159.5, 802, 160],
+      [-145, 59.5, -145.5, 59.5],
+      [-145, 60, -145.5, 60],
+    ]) {
+      const from = { x, z, y: space.floorAt(x, z) }
+      const to = { x: u, z: v, y: space.floorAt(u, v) }
+      if (route(walking, from, to).length <= 2 || route(walking, to, from).length <= 2)
+        issues.push({ cause: 'missed low ceiling', from, to })
+    }
     const mall = atlas.index.get('point/mall')
     // Enclosed Shrum lawns, pools, a service yard and a road below a
     // bridge all had room to stand but no route back to the mall.
@@ -358,7 +380,7 @@ try {
     // first waypoint can send a player into the post on the way out.
     for (const [x, z, y, toX, toZ] of [
       [-283.358, -19.109, -13.4, -277.5, -22],
-      [-283.143, 8.891, -11.758, -277.5, 21.5],
+      [-282.443, 8.891, -11.758, -277.5, 21.5],
       [-103.639, -15.099, -6, -100, -21.5],
       [-90.557, 61.081, -6, -87.5, 69],
       [-99.865, 12.581, -6, -108, 20.5],

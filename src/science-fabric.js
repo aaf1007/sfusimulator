@@ -78,7 +78,11 @@ function windows(x, z, a, w, base, rise, modern, level) {
     if (k % 5 === 0) {
       const b = level % 3 === 1 ? 0x9c9b94 : color
       part(u, center, 0.035, modern ? 0.176 : 0.286, rise - 0.079, 0.418, b, 'aggregate')
-      if (modern) part(u, top - 0.412, 0.636, 0.098, 0.191, 1.124, steel, 'trim', 0.156)
+      if (modern) {
+        part(u, top - 0.412, 0.636, 0.098, 0.191, 1.124, steel, 'trim', 0.156)
+        const c = Math.cos(a), s = Math.sin(a)
+        block(x + c * u + s * 0.636, top - 0.412, z - s * u + c * 0.636, 0.098, 0.36, 1.124, a)
+      }
     }
     if (k < n && rand(0, 1) < 0.231) {
       const h = rand(0.173, 0.654)

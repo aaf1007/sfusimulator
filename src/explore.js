@@ -249,7 +249,8 @@ export function explorer({ camera, atlas, data, walking, setFloor, outfit, setti
         const a = mix(x, u, i / 6),
           b = mix(z, v, i / 6),
           next = footing(a, b, previous)
-        if (Math.abs(previous - next) > 0.265 || solid(a, next, b, outdoorRadius)) return [u, v]
+        if (Math.abs(previous - next) > 0.265 || solid(a, Math.max(previous, next), b, outdoorRadius))
+          return [u, v]
         previous = next
       }
       return [x, z]

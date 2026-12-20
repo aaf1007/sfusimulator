@@ -1,6 +1,7 @@
 // West stair, looking uphill from Freedom Square. X is the long axis of
 // the mall. The bearings of the landing strips come from the orthophoto.
-import { PI, box, wall, slab, stair, sign, seedFor, spot, beam } from './kit.js'
+import { PI, box, wall, slab, stair, sign, seedFor, spot, beam, handrail } from './kit.js'
+import { block } from './space.js'
 import { deciduous } from './garden.js'
 import { planter } from './mall-court.js'
 
@@ -132,6 +133,8 @@ function sideGallery(s, entry) {
   cover(-89.032, a + 0.018, z - 2.39, z + 2.39, terrace, stone, 'deckTile', 0.518)
   wall(-87.341, -4.482, axis + s * 18.885, 3.299, 3.058, 2.574, 0xaaa095, 'aggregate')
   parapet(-85.021, axis + s * 19.886, 8.034, 0.237, terrace, 0.945)
+  // These steps rest on solid concrete all the way to the lower court.
+  block((a + b) / 2, (terrace - 7) / 2, face, b - a, terrace + 7, stairDepth)
   for (let i = 0; i < 28; i++) {
     const h = terrace + ((gallery - terrace) * (i + 1)) / 28
     const x = a + ((i + 0.5) * (b - a)) / 28
@@ -141,7 +144,7 @@ function sideGallery(s, entry) {
     if (i < 16) box(x, -4.641, axis + s * 19.892, (b - a) / 28 + 0.003, 3.935, 0.221, bed, 'aggregate')
   }
   const line = axis + s * 19.852
-  beam([a, terrace + 1.04, line], [b, gallery + 1.04, line], 0.036, 0x4e5354)
+  handrail([a, terrace + 1.04, line], [b, gallery + 1.04, line], 0.036, 0x4e5354)
   for (let i = 0; i <= 7; i++) {
     let x = a + ((b - a) * i) / 7,
       h = terrace + ((gallery - terrace) * i) / 7

@@ -55,21 +55,25 @@ export function stairCeiling(x, y, z, w, h, d) {
   const tread = registerBox(x, y, z, w, h, d, 0, 'ceilings')
   tread.stair = true
 }
-// Follow a handrail in short rises so the low end does not create an
-// invisible wall at the height of the landing above it.
-export function railBarrier([x, y, z], [endX, endY, endZ], diameter) {
+// Follow an inclined member in short rises. One bounding box for the
+// full span would block the space under the high end of a stair.
+export function slopedBlock([x, y, z], [endX, endY, endZ], width, height = width) {
   const dx = endX - x,
     dy = endY - y,
     dz = endZ - z
   const count = Math.max(1, Math.ceil(Math.abs(dy) / 0.15))
   const length = Math.hypot(dx, dz) / count
   const angle = Math.atan2(dx, dz)
-  const height = 1.33 + Math.abs(dy) / count
+  const span = height + Math.abs(dy) / count
   for (let i = 0; i < count; i++) {
     const t = (i + 0.5) / count
-    const top = y + dy * t + 0.5 * (diameter + Math.abs(dy) / count)
-    block(x + dx * t, top - height / 2, z + dz * t, diameter, height, length + diameter, angle)
+    block(x + dx * t, y + dy * t, z + dz * t, width, span, length + width, angle)
   }
+}
+export function railBarrier(a, b, diameter) {
+  const height = 1.33
+  const centre = ([x, y, z]) => [x, y + (diameter - height) / 2, z]
+  slopedBlock(centre(a), centre(b), diameter, height)
 }
 export function floor(x, z, w, d, y, dx = 0, dz = 0, thickness = 0, { secondary = false } = {}) {
   put(x, z, w, d, { x, z, w: w / 2, d: d / 2, y, dx, dz, thickness, secondary })

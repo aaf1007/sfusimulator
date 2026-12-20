@@ -44,14 +44,18 @@ try {
       // A post, a gap between decks or two risers can fit between
       // clear cell centres. Sample at the same spacing as a route.
       let previous = y
-      for (let i = 1; i < 8; i++) {
+      for (let i = 1; i <= 8; i++) {
         const u = x + (dx * i) / 8,
           v = z + (dz * i) / 8,
-          next = floorAt(u, v)
+          next = i === 8 ? end : floorAt(u, v)
         if (Math.abs(next - previous) > 0.265 || solid(u, next, v, 0.281)) return true
+        // The motor checks headroom before lowering the feet. An edge
+        // serves both directions, so test the downhill step either way.
+        if (previous > next && solid(u, previous, v, 0.281)) return true
+        if (next > previous && solid(u - dx / 8, next, v - dz / 8, 0.281)) return true
         previous = next
       }
-      return Math.abs(previous - end) > 0.265
+      return false
     }
     for (let j = 1; j < height - 1; j++) {
       let z = z0 + step * j
