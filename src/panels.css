@@ -275,6 +275,24 @@
   margin-top: 3.5px;
   color: #68767b;
 }
+.map-row .pick-action {
+  display: none;
+  margin-left: auto;
+  color: #a8132b;
+  font-size: 12px;
+  font-weight: 750;
+  flex-shrink: 0;
+}
+.map-row.chosen .pick-action {
+  display: block;
+}
+.map-row.chosen .quick {
+  color: #a8132b;
+}
+.map-row.chosen.building-row .quick:not(:hover) {
+  background: #fff;
+  box-shadow: inset 0 0 0 1px #a8132b30;
+}
 .map-row .quick {
   width: 33px;
   height: 33px;

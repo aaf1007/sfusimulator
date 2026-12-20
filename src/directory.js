@@ -147,8 +147,7 @@ export function directory(panel, { game, atlas, chart, outdoorDistance, go, mark
     }
     floorHead()
     drawCard()
-    for (const node of list.querySelectorAll('[data-n]'))
-      node.classList.toggle('chosen', results[+node.dataset.n] === selected)
+    updateRows()
     invalidate()
   }
   function campus() {
@@ -168,6 +167,20 @@ export function directory(panel, { game, atlas, chart, outdoorDistance, go, mark
     input.value = ''
     choose(atlas.index.get('floor/' + (lvl || zone.level)), true, via)
     rows()
+  }
+  // Search previews the first match. Activating that row travels, while
+  // activating another row previews it. Building rows always show floors.
+  function updateRows() {
+    for (const button of list.querySelectorAll('[data-pick]')) {
+      const item = results[+button.dataset.pick]
+      const chosen = item === selected
+      const row = button.parentElement
+      if (button.title && row.classList.contains('chosen') === chosen) continue
+      row.classList.toggle('chosen', chosen)
+      const action = item.kind === 'building' ? 'Show floors in' : chosen ? 'Travel to' : 'Preview'
+      button.title = action + ' ' + item.title
+      button.setAttribute('aria-label', button.title + ', ' + button.querySelector('small').textContent)
+    }
   }
   function rows() {
     const q = input.value.trim()
@@ -204,8 +217,8 @@ export function directory(panel, { game, atlas, chart, outdoorDistance, go, mark
           a.kind === 'room' && a.code !== a.title.split(' ')[0]
             ? a.subtitle.replace(/Level \d+/, a.code)
             : a.subtitle
-        return `<div data-n="${i}" class="map-row ${a === selected ? 'chosen' : ''}">
-        <button data-pick="${i}" class="pick"><span class="cell-icon">${icon(typeIcon[a.kind])}</span><span><b>${safe(a.title)}</b><small>${safe(sub)}</small></span></button>
+        return `<div data-n="${i}" class="map-row${a.kind === 'building' ? ' building-row' : ''}">
+        <button data-pick="${i}" class="pick"><span class="cell-icon">${icon(typeIcon[a.kind])}</span><span><b>${safe(a.title)}</b><small>${safe(sub)}</small></span><span aria-hidden="true" class="pick-action">${a.kind === 'building' ? 'Floors' : 'Go'}</span></button>
         <button class="quick" data-jump="${i}" title="Travel to ${safe(a.title)}" aria-label="Travel to ${safe(a.title)}">${icon('open')}</button>
       </div>`
       })
@@ -215,8 +228,9 @@ export function directory(panel, { game, atlas, chart, outdoorDistance, go, mark
       (rows ||
         `<div class="none"><strong>No matches</strong><p>Try a building code or room number, like WMC or 3182.</p></div>`)
     list.scrollTop = 0
-    if (q && results.length) choose(results[0])
-    else if (q) {
+    if (!q) updateRows()
+    else if (results.length) choose(results[0])
+    else {
       if (beforeSearch) Object.assign(s, beforeSearch)
       choose(null)
     }

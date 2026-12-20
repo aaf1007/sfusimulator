@@ -115,7 +115,7 @@ export const scenes = [
     -1.565,
     'Rain garden ASSC SWH BLU courtyard',
   ],
-  ['blusson', 'Blusson Hall', 'North court', 253.16, -57.74, -0.45, 'BLU Saywell Hall'],
+  ['blusson', 'Blusson Hall', 'North court', 253.16, -57.74, -0.45, 'BLU'],
   ['commons', 'Dining Commons', 'West end', -566.4, 0.18, PI / 2, 'Food dining residence residences'],
   ['residence', 'Courtyard Residence', 'West campus', -483.71, -23.49, 0.805, 'residences housing'],
   [
@@ -622,15 +622,19 @@ export function atlas(indoors, outlines = [], sports = []) {
     const tokens = query.trim().toLowerCase().split(/\s+/).map(normalized).filter(Boolean)
     const rank = (item) => {
       const a = item.terms
-      if (normalized(item.title) === q) return item.kind === 'building' ? 0 : 1
+      const title = normalized(item.title)
+      if (title === q) return item.kind === 'building' ? 0 : 1
       if (normalized(item.code) === q && item.kind === 'building') return 0
       if (item.room && normalized(item.room.id) === q) return 1
       if (item.otherNames.includes(q) || normalized(item.room?.feature) === q) return 1
       if (item.kind === 'floor' && floorQuery(item, q)) return /level|floor/.test(q) ? 0.5 : 1.5
-      if (a.includes(q)) return 2
-      if (a.some((t) => t.startsWith(q))) return 3
-      if (a.some((t) => t.includes(q))) return 4
-      if (tokens.every((token) => a.some((t) => t.includes(token)))) return 5
+      // A partial building name should beat directions mentioning it,
+      // such as the Education keyword on the neighbouring Brown Hall.
+      if (item.kind === 'building' && q.length >= 3 && title.startsWith(q)) return 2
+      if (a.includes(q)) return 3
+      if (a.some((t) => t.startsWith(q))) return 4
+      if (a.some((t) => t.includes(q))) return 5
+      if (tokens.every((token) => a.some((t) => t.includes(token)))) return 6
       return 10
     }
     return list
