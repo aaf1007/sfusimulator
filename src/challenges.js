@@ -181,11 +181,11 @@ export function challenges({
     const summary =
       id === 'guess'
         ? points.toLocaleString() + ' points out of 5,000.'
-        : `Finished in ${formatTime(seconds)}.${record ? ' New personal best!' : ''}`
+        : `Finished in ${formatTime(seconds)}.`
     const report = {
       id,
       title: reason ? 'Try another run' : id === 'guess' ? 'Five locations found' : 'Challenge complete',
-      summary: reason || summary,
+      summary: reason || (record ? summary + ' New personal best!' : summary),
       photos,
     }
     exit()
@@ -207,6 +207,7 @@ export function challenges({
     run.points += points
   }
   function nextGuess() {
+    if (!run?.answer) return
     close()
     advance()
     if (!run) return

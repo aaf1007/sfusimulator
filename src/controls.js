@@ -39,10 +39,14 @@ export function controls(canvas, game, settings, actions) {
     knob = holder.querySelector('i')
   const pressed = (...items) => items.some((i) => keys.has(i))
   const touch = () => matchMedia('(pointer: coarse)').matches || innerWidth < 720
-  function release() {
+  function release({ keepJoystick = false } = {}) {
     keys.clear()
     touches.clear()
-    joy = drag = null
+    drag = null
+    // Menus stop movement immediately. A thumb still on the stick can
+    // resume with a new motion. Blur and travel discard the touch entirely.
+    if (keepJoystick && joy) joy.paused = true
+    else joy = null
     dx = dz = touchY = 0
     run = false
     document.body.classList.remove('turning', 'sprinting')
@@ -144,6 +148,10 @@ export function controls(canvas, game, settings, actions) {
   function motion(e) {
     if (!actions.active()) return
     if (e.pointerId === joy?.id) {
+      if (joy.paused && Math.hypot(e.clientX - joy.lastX, e.clientY - joy.lastY) < 4) return
+      joy.paused = false
+      joy.lastX = e.clientX
+      joy.lastY = e.clientY
       const x = e.clientX - joy.x,
         y = e.clientY - joy.y,
         n = Math.hypot(x, y),

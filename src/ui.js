@@ -135,7 +135,7 @@ export function interfaceUI({
     lesson.hide()
     if (!kind) lastFocus = document.activeElement
     if (document.pointerLockElement) document.exitPointerLock()
-    release()
+    release({ keepJoystick: true })
     visible?.dispose?.()
     visible = null
     kind = name
@@ -567,6 +567,15 @@ export function interfaceUI({
         return false
     }
   }
+  // A second finger can tap a HUD control while the first holds the
+  // stick. Browsers only synthesize mouse clicks for the primary touch.
+  document.addEventListener('pointerup', (event) => {
+    if (event.pointerType !== 'touch' || event.isPrimary) return
+    const button = event.target.closest('#hud button[data-act], .tools button[data-act], .resume, .dismiss')
+    if (!button || !button.contains(document.elementFromPoint(event.clientX, event.clientY))) return
+    event.preventDefault()
+    button.click()
+  })
   document.addEventListener('click', (event) => {
     const b = event.target.closest('[data-act]')
     if (b) {

@@ -115,10 +115,27 @@ try {
       if (!p.grounded || blocked() || p.y !== base || Math.hypot(p.x - x, p.z - z) > 1)
         issues.push({ cause: 'cannot step off', x, z, at: [p.x, p.y, p.z] })
     }
-    return { crossings, meetings, jumps: obstacles.length, issues }
+    // Math West's public benches have no lecture room or seating plan.
+    const inside = await import('/src/inside.js')
+    const { position, nearest } = await import('/src/navigation.js')
+    game.go(window.qa.atlas.index.get('floor/WMC-02'))
+    const benches = inside.studentSeats.filter((seat) => seat.public && !seat.desk)
+    for (const seat of benches) {
+      const grid = inside.walkGrid
+      const [x, z] = position(grid, nearest(grid, seat.x, seat.z, 1.05))
+      Object.assign(p, { x, z })
+      tick(0)
+      if (p.hint?.target !== seat || !game.act() || p.seat !== seat || !Number.isFinite(p.yaw + p.pitch))
+        issues.push({ cause: 'public bench', x, z })
+      tick(0)
+      if (!game.act() || p.seat || Math.hypot(p.x - x, p.z - z) > 0.01)
+        issues.push({ cause: 'stand from bench', x, z })
+    }
+    return { crossings, meetings, jumps: obstacles.length, benches: benches.length, issues }
   })
-  const { crossings, meetings, jumps, issues } = result
-  console.log({ crossings, meetings, jumps, failures: issues.length })
+  const { crossings, meetings, jumps, benches, issues } = result
+  console.log({ crossings, meetings, jumps, benches, failures: issues.length })
+  assert.equal(benches, 6)
   assert.ok(crossings >= 100)
   assert.deepEqual(errors, [])
   assert.deepEqual(issues.slice(0, 6), [])

@@ -43,6 +43,7 @@ try {
       ['West Mall Complex', 'building/WMC'],
       ['WMX', 'building/WMC'],
       ['WMX 2830', 'room/WMC-02/WMC/2830'],
+      ['Computer lab', 'room/EDB-02/EDB/8504'],
       ['SSCB', 'building/SCB'],
       ['SSCC', 'building/SCC'],
       ['SSCK', 'building/SCK'],
@@ -177,6 +178,24 @@ try {
     assert.equal(await search.isVisible(), true)
     assert.equal(await page.evaluate(() => window.qa.game.p.level), null)
   }
+  // A failed search should undo the last preview, even if it switched buildings.
+  const floors = page.locator('#floor-choice')
+  await search.fill('AQ 3182')
+  await floors.selectOption('AQ-04')
+  assert.equal(await search.inputValue(), '')
+  await search.fill('LIB 2114')
+  assert.equal(await floors.inputValue(), 'LIB-02')
+  await search.pressSequentially('xxxxx')
+  assert.equal(await floors.inputValue(), 'AQ-04')
+  assert.equal(await page.locator('#map-go').count(), 0)
+  await search.fill('Bennett Library')
+  await page.locator('#here').click()
+  assert.equal(await search.inputValue(), '')
+  assert.equal(await floors.isVisible(), false)
+  assert.equal(await page.locator('#clear-finder').isVisible(), false)
+  await search.fill('WMC 2830')
+  await page.locator('#clear-finder').click()
+  assert.equal(await page.locator('.map-name').innerText(), 'Burnaby campus')
   await search.fill('SSCB 9200')
   assert.match(await page.locator('#map-list .map-row').first().innerText(), /Shrum 9000/)
   assert.deepEqual(errors, [])

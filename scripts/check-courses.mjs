@@ -212,6 +212,8 @@ async function guess(page, touch) {
     const { ui } = qa
     ui.games.begin('guess')
     ui.tick(0.01, ui.games.run.start + 1)
+    ui.games.nextGuess()
+    if (ui.games.run.index !== 0) throw Error('Skipped a round without a guess')
     ui.update()
   })
   for (let i = 0; i < 5; i++) {
@@ -237,6 +239,7 @@ async function guess(page, touch) {
     await page.evaluate(() => qa.ui.update())
   }
   assert.match(await page.locator('.course-best').innerText(), /5,?000/)
+  assert.match(await page.locator('#panel').innerText(), /New personal best!/)
   await page.locator('.course-controls [data-act=close]').click()
 }
 

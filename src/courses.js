@@ -180,7 +180,8 @@ export function planFor(id, atlas) {
 }
 
 export function formatTime(seconds) {
-  const tenths = Math.round(seconds * 10)
+  // Show completed tenths, so a successful 1:59.99 never displays the 2:00 cutoff.
+  const tenths = Math.floor(seconds * 10)
   return Math.floor(tenths / 600) + ':' + ((tenths % 600) / 10).toFixed(1).padStart(4, '0')
 }
 export const pointsFor = (distance) => Math.round(1000 * Math.exp(-Math.max(0, distance - 10) / 100))
@@ -188,7 +189,8 @@ export function bestFor(id, value) {
   const key = 'burnaby.game.' + id
   try {
     const stored = localStorage.getItem(key)
-    const valid = (v) => Number.isFinite(v) && (id === 'guess' ? v >= 0 : v > 0)
+    const valid = (v) =>
+      id === 'guess' ? Number.isInteger(v) && v >= 0 && v <= 5000 : Number.isFinite(v) && v > 0
     let best = stored?.trim() ? Number(stored) : null
     if (!valid(best)) best = null
     if (valid(value) && (best === null || (id === 'guess' ? value > best : value < best))) {

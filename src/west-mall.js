@@ -361,7 +361,9 @@ export function westCentre() {
     box(x, -3.737, 0.143, 0.217, 1.231, 5.817, frame, 'plain')
     const a = (q * PI) / 2
     sign('West Mall Centre', x + 0.124 * q, -3.496, 0.143, 5.57, 0.531, a, '#313d40')
-    sign('←   3000     /     2000   →', x + 0.125 * q, -4.028, 0.143, 4.437, 0.395, a, '#313d40')
+    // Both levels open to the north, on opposite sides of the reader at each end.
+    const levels = q > 0 ? '3000    /    2000    ↗' : '↖    3000    /    2000'
+    sign(levels, x + 0.125 * q, -4.028, 0.143, 4.437, 0.395, a, '#313d40')
     for (let i of [-1, 1]) wall(x, -4.709, 0.143 + 2.75 * i, 0.134, 2.709, 0.144, metal, 'plain')
   }
   courtyard()

@@ -53,12 +53,17 @@ try {
     profile = preferences()
     check(!profile.visits.size && profile.settings.fov === 90, 'ignore malformed visits and cap FOV')
     check(profile.settings.tutorial, 'keep tutorial for malformed visit history')
-    const { bestFor } = await import('/src/courses.js')
+    const { bestFor, formatTime } = await import('/src/courses.js')
+    check(formatTime(119.999) === '1:59.9' && formatTime(120) === '2:00.0', 'display the deadline accurately')
     for (const time of ['', ' ', '0', '-1', 'NaN', 'Infinity']) {
       localStorage.setItem('burnaby.game.run', time)
       check(bestFor('run') === null && bestFor('run', 12.5) === 12.5, 'recover bad record ' + time)
     }
     check(bestFor('run', 16) === 12.5 && bestFor('run', 11) === 11, 'keep fastest valid time')
+    for (const points of ['-1', '3.2', '5001']) {
+      localStorage.setItem('burnaby.game.guess', points)
+      check(bestFor('guess') === null, 'ignore impossible score ' + points)
+    }
     check(bestFor('guess', 0) === 0 && bestFor('guess', 200) === 200, 'zero points is valid')
     return results
   })

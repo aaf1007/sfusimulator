@@ -294,7 +294,7 @@ export async function boot(progress) {
     audio,
     draw,
     resize,
-    release: () => input?.release(),
+    release: (options) => input?.release(options),
   })
   input = controls(canvas, game, settings, ui)
   let frames = 0,
