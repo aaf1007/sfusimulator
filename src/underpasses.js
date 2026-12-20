@@ -18,6 +18,9 @@ export const underpasses = [
   { start: -12, end: -19.5, xs: [-104, -100, -96.5], ceiling: -4.1 },
   { start: 61, end: 67, xs: [-90.5, -89.5, -88.5, -87.5, -86.5, -85, -84], ceiling: -3 },
   { start: 12, end: 18.5, xs: [-119, -115.5, -111.5, -108, -104, -100, -96.5], ceiling: -4.1 },
+  // Sidewalks through both Gaglardi Way tunnels pass below the Rotunda stairs.
+  { start: -20.5, end: 19.5, xs: [-303.5, -295.5], ceiling: -11 },
+  { start: -20.5, end: 19.5, xs: [-263, -255], ceiling: -11 },
 ]
 export function bridgeCells(index) {
   const list = new Map()

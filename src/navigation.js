@@ -403,57 +403,77 @@ function viaBalcony(g, a, b, from, to) {
   }
   return shortest(paths)
 }
+// A post can divide the space beside a sidewalk into short bays. Check the
+// entire approach at the lower height, including the turn into the lane.
+function passageClear(points, height, ceiling) {
+  let previous = height
+  for (let i = 1; i < points.length; i++) {
+    const [u, v] = points[i - 1],
+      [w, h] = points[i]
+    const steps = Math.ceil(Math.hypot(w - u, h - v) / 0.09)
+    for (let j = 1; j <= steps; j++) {
+      const px = u + ((w - u) * j) / steps,
+        pz = v + ((h - v) * j) / steps
+      const y = floorAt(px, pz, ceiling)
+      if (Math.abs(y - previous) > 0.264 || solid(px, y, pz, outdoorRadius)) return false
+      previous = y
+    }
+  }
+  return true
+}
+function passageExit(passage, a, z) {
+  const { xs, ceiling, start, end } = passage
+  const first = [a.x, a.z]
+  const straight = [first, [a.x, z]]
+  if (passageClear(straight, a.y, ceiling)) return straight
+  const middle = (start + end) / 2
+  for (const x of [...xs].sort((l, r) => Math.abs(l - a.x) - Math.abs(r - a.x))) {
+    if (x === a.x) continue
+    const exit = [x, z]
+    const across = [first, [x, a.z], exit]
+    if (passageClear(across, a.y, ceiling)) return across
+    const around = [first, [a.x, middle], [x, middle], exit]
+    if (passageClear(around, a.y, ceiling)) return around
+  }
+}
+
+// The outdoor grid represents the surface above a tunnel. Enter or leave
+// that grid at a portal, even for a pin directly under the walkable deck.
+function viaPassage(g, a, b, from, to) {
+  const passage = from || to
+  if (from === to) {
+    const direct = [[a.x, a.z], [b.x, b.z]]
+    if (passageClear(direct, a.y, passage.ceiling)) return direct
+    for (const x of passage.xs) {
+      const along = [direct[0], [x, a.z], [x, b.z], direct[1]]
+      if (passageClear(along, a.y, passage.ceiling)) return along
+    }
+  }
+  const paths = []
+  for (const z of [passage.start, passage.end]) {
+    const entry = passageExit(passage, from ? a : b, z)
+    if (!entry) continue
+    const [x] = entry.at(-1)
+    const portal = { x, z }
+    const path = from ? route(g, portal, b) : route(g, a, portal)
+    if (!path.length) continue
+    // Keep the checked exit all the way past the pillars. Steering
+    // straight to a rounded grid cell can cut through the last post.
+    const [u, v] = from ? path[0] : path.at(-1)
+    if (x === u && z === v) entry.pop()
+    paths.push(from ? [...entry, ...path] : [...path, ...entry.reverse()])
+  }
+  return shortest(paths)
+}
+
 export function route(g, a, b) {
   if (g.bridges) {
     const from = balconyAt(a),
       to = balconyAt(b)
     if (from || to) return viaBalcony(g, a, b, from, to)
-  }
-  // A path that starts below a deck continues to the best landing,
-  // preserving the walker's height and existing horizontal position.
-  const sides = g.bridges && inPassage(a)
-  if (sides) {
-    const paths = []
-    for (const z of [sides.start, sides.end]) {
-      const candidates = [a.x, ...[...sides.xs].sort((l, r) => Math.abs(l - a.x) - Math.abs(r - a.x))]
-      const approach = (x) => {
-        const points = [
-          [a.x, a.z],
-          [a.x, (sides.end + sides.start) * 0.5],
-          [x, (sides.end + sides.start) * 0.5],
-          [x, z],
-        ]
-        if (x === a.x) points.splice(1, 2)
-        let previous = a.y
-        for (let i = 1; i < points.length; i++) {
-          const [u, v] = points[i - 1],
-            [w, h] = points[i]
-          const steps = Math.ceil(Math.hypot(w - u, h - v) / 0.09)
-          for (let j = 1; j <= steps; j++) {
-            const px = u + ((w - u) * j) / steps,
-              pz = v + ((h - v) * j) / steps
-            const y = floorAt(px, pz, sides.ceiling)
-            if (Math.abs(y - previous) > 0.264 || solid(px, y, pz, outdoorRadius)) return
-            previous = y
-          }
-        }
-        return points
-      }
-      let entry
-      for (const x of candidates) {
-        entry = approach(x)
-        if (entry) break
-      }
-      if (!entry) continue
-      const path = route(g, { x: entry.at(-1)[0], z }, b)
-      if (!path.length) continue
-      // Keep the checked exit all the way past the pillars. Steering
-      // straight to a rounded grid cell can cut through the last post.
-      const [x, v] = entry.at(-1)
-      if (x === path[0][0] && v === path[0][1]) entry.pop()
-      paths.push([...entry, ...path])
-    }
-    return shortest(paths)
+    const start = inPassage(a),
+      end = inPassage(b)
+    if (start || end) return viaPassage(g, a, b, start, end)
   }
   const start = nearest(g, a.x, a.z, 1.5),
     goal = nearest(g, b.x, b.z, g.parts ? 1.53 : 4, g.parts?.[start])

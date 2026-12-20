@@ -1,22 +1,36 @@
 import { box, wall, sign, cyl, beam, PI, stone, metal, glass, blob, spot, rand, pick } from './kit.js'
 import { flag } from './mall.js'
 import { flowers } from './garden.js'
-import { terrain } from './space.js'
+import { floor, terrain } from './space.js'
 const concrete = 0xaba28f,
   stoneCap = 0xc7beaa,
   black = 0x24282a
 
 function underpass(x) {
-  // Gaglardi Way passes under the pedestrian deck in two separate bores.
+  // The road continues below both the upper deck and the lower Rotunda
+  // stair landings. Keep the existing terrain and asphalt visible here.
+  floor(x, 0, 11.77, 39, -13.4)
+  box(x, -9.333, 0, 8.26, 0.212, 20.18, 0x938f83, 'soffit')
+  for (const side of [-1, 1]) {
+    const edge = x + side * 5.894
+    wall(edge, -12.068, 0, 0.32, 3.874, 20.64, concrete, 'aggregate')
+    if (x < -280 || side < 0)
+      box(edge - side * 0.174, -13.115, 0, 0.062, 0.754, 20.64, 0x787366)
+    // Drop the outer edges of the soffit below the stair treads.
+    box(x + side * 4.995, -9.771, 0, 2.037, 0.21, 20.21, concrete, 'soffit', 0, 0, -side * 0.45)
+    for (const z of [-7.2, -2.4, 2.4, 7.2])
+      box(x + side * 2.676, -9.459, z, 1.633, 0.051, 0.211, 0xffedc8, 'lit')
+  }
   for (let d of [-1, 1]) {
     box(x, -8.39, d * 14.193, 11.51, 0.28, 8.264, 0x726e61)
     for (let j = 0; j < 3; j++) {
-      const z = d * (10.686 + j * 2.912)
+      // Both north crosswalks are recessed into the portals.
+      const z = d * (10.686 + j * (d < 0 ? 1.774 : 2.912))
       box(x, -8.577, z, 11.49, 0.113, 0.194, 0x5c5853)
       for (let q of [-1, 1]) {
         box(x + q * 2.653, -8.646, z, 1.833, 0.091, 0.226, 0xffd478, 'lit')
-        box(x + q * 5.17, -10.921, z, 0.677, 5.49, 0.89, concrete)
-        box(x + q * 4.761, -12.427, z, 0.135, 1.697, 0.898, 0xe8ae27, 'plain')
+        wall(x + q * 5.17, -10.921, z, 0.677, 5.49, 0.89, concrete)
+        wall(x + q * 4.761, -12.427, z, 0.135, 1.697, 0.898, 0xe8ae27, 'plain')
       }
     }
     box(x, -8.012, d * 17.59, 11.84, 1.053, 0.52, concrete)
@@ -42,9 +56,38 @@ function underpass(x) {
     }
   }
 }
+// The service spur in the east tunnel ends at the vehicle entrance. The
+// closed grille shares the tunnel wall's collision plane.
+function centralParkade() {
+  const x = -253.39,
+    z = 1.395,
+    y = terrain(x, z)
+  const facingRoad = -PI / 2
+  box(x, y + 1.16, z, 0.098, 2.52, 4.63, 0x1d2327, 'plain')
+  for (let i = 0; i < 17; i++)
+    box(x - 0.057, y + 0.12 + i * 0.135, z, 0.026, 0.078, 4.48, 0x485052, 'plain')
+  for (const side of [-1, 1]) {
+    box(x - 0.089, y + 1.12, z + side * 2.27, 0.186, 2.55, 0.177, metal, 'plain')
+    box(x - 0.048, y + 1.12, z + side * 0.83, 0.062, 2.47, 0.045, metal, 'plain')
+  }
+  const bar = -254.1,
+    height = terrain(bar, z) + 1.95
+  // Hang the two signs together in front of the sloping soffit.
+  box(bar, height + 0.581, z, 0.233, 0.579, 4.73, black, 'plain')
+  sign('P', bar - 0.126, height + 0.581, z - 2.038, 0.51, 0.51, facingRoad, '#185290')
+  sign('Central Parkade', bar - 0.126, height + 0.581, z + 0.29, 4.02, 0.51, facingRoad, '#aa1831')
+  for (const side of [-1, 1])
+    box(bar, (height - 9.44) / 2, z + side * 1.69, 0.021, -9.44 - height, 0.021, black, 'plain')
+  wall(bar, height + 0.094, z, 0.086, 0.188, 4.064, 0xf9bc29, 'plain')
+  for (let j = -5; j <= 5; j++)
+    if (Math.abs(j) > 1)
+      box(bar - 0.051, height + 0.094, z + j * 0.362, 0.023, 0.19, 0.166, black, 'plain', 0, 0.39)
+  sign('1.95 m', bar - 0.058, height + 0.094, z, 1.048, 0.183, facingRoad, '#f7c54c', '#171715')
+}
 export function gateway() {
   underpass(-299.46)
   underpass(-259.1)
+  centralParkade()
   const x = -278.32
   // A deep header with recessed glazing below the university name.
   wall(x, -12.443, 24.48, 17.98, 3.089, 6.07, glass, 'glass')
