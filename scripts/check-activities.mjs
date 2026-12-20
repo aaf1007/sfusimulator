@@ -143,6 +143,22 @@ try {
     ensure(!p.ride, 'Controller failed to dismount')
     ensure(game.mount(1), 'Could not borrow at second rack')
     ensure(!rollsThrough(p, p.x, p.y + 0.18, p.z), 'Bicycle climbed a stair')
+    // At the rounded fountain wall a wheel can look clear 2 cm ahead,
+    // even though the first fraction of that move crosses the corner.
+    for (const yaw of [(4 * Math.PI) / 3, (5 * Math.PI) / 3]) {
+      game.go(atlas.index.get('point/fountain'))
+      p.yaw = p.body = yaw
+      step(230, { z: 1 })
+      step(50)
+      const before = { x: p.x, y: p.y, z: p.z }
+      ensure(game.mount(2), 'Board could not leave the fountain')
+      ensure(Math.hypot(before.x - p.x, before.z - p.z) < 0.56, 'Board moved too far on mount')
+      ensure(!space.crossesWall(before, p.x, p.z, space.outdoorRadius), 'Mounted across a wall')
+      const { x, z } = p
+      step(90, { z: 1 })
+      ensure(Math.hypot(p.x - x, p.z - z) > 1, 'Board stuck against the fountain')
+      game.mount(0)
+    }
     game.go(atlas.search('AQ 3182')[0])
     step()
     ensure(!p.ride && !game.mount(2) && !game.mount(1), 'Rode inside')
@@ -154,12 +170,23 @@ try {
   )
   await page.keyboard.press('i')
   await tap('[data-game=skate]')
-  await page.evaluate(() => qa.step(42, { z: 1 }))
-  assert.ok(
-    await page.evaluate(
-      () => qa.game.p.ride === 2 && qa.game.p.rideSpeed > 1 && !!qa.scene.getObjectByName('Longboard'),
-    ),
-  )
+  // From indoors the board starts at the Reflecting Pond. A short push
+  // used to pass before the front wheel stopped at the wall after 1.1 m.
+  const board = await page.evaluate(() => {
+    const { p } = qa.game
+    const { x, z } = p
+    qa.step(120, { z: 1 })
+    const distance = Math.hypot(p.x - x, p.z - z)
+    const speed = p.rideSpeed
+    qa.step(48, { z: -1 })
+    return {
+      distance,
+      speed,
+      stopped: p.rideSpeed === 0,
+      riding: p.ride === 2 && !!qa.scene.getObjectByName('Longboard'),
+    }
+  })
+  assert.ok(board.riding && board.distance > 4 && board.speed > 1 && board.stopped, JSON.stringify(board))
   await tap('.interact')
   await page.keyboard.press('c')
   for (const type of ['shoes', 'pants']) await tap(`[data-pref=${type}][data-n="3"]`)

@@ -15,9 +15,34 @@ export function rackNearby(p) {
   }
   return closest
 }
+// Compare headings with the same wheel contact and step limits as riding.
+// Use smaller samples near the start to catch a post beside a wheel.
+function openDistance(p, ride, body) {
+  const trial = { ride, body, x: p.x, y: p.y, z: p.z, grounded: true }
+  const dx = -Math.sin(body),
+    dz = -Math.cos(body)
+  let range = 0
+  for (let d = 0; d < 8.01; d += d < 2 ? 0.02 : 0.05) {
+    const x = p.x + dx * d,
+      z = p.z + dz * d
+    const y = footing(x, z, trial.y)
+    if (
+      !canStep(trial, x, z, y, outdoorRadius) ||
+      !rollsThrough(trial, x, y, z) ||
+      crossesWall(trial, x, z, outdoorRadius)
+    )
+      break
+    trial.x = x
+    trial.y = y
+    trial.z = z
+    range = d
+  }
+  return range
+}
+
 // Some racks face a building or a kerb. Aim the front wheel along an
 // open side of the rack so pressing forward works on the first try.
-function departure(p, rack) {
+function bikeHeading(p, rack) {
   const away = Math.atan2(rack.x - p.x, rack.z - p.z)
   // Near the rack, starting parallel lets both wheels clear it. Use the
   // same body radius as walking so standing right beside it still works.
@@ -26,32 +51,41 @@ function departure(p, rack) {
   let best,
     range = 1.35
   for (const body of headings) {
-    const trial = { ride: 1, body, y: p.y, grounded: true }
-    const dx = -Math.sin(body),
-      dz = -Math.cos(body)
-    // Resolve small obstructions at the wheels before comparing the open
-    // distance ahead. The rider needs enough room to start steering.
-    for (let d = 0; d < 8.01; d += d < 2 ? 0.02 : 0.15) {
-      const x = p.x + dx * d,
-        z = p.z + dz * d
-      const y = footing(x, z, trial.y)
-      if (!canStep(trial, x, z, y, outdoorRadius) || !rollsThrough(trial, x, y, z)) break
-      trial.y = y
-      if (d > range) {
-        best = body
-        range = d
-      }
+    const distance = openDistance(p, 1, body)
+    if (distance > range) {
+      best = body
+      range = distance
     }
-    if (range >= 8) break
+    if (range > 7.99) break
   }
   return best
 }
-function takeBike(p, rack) {
-  const yaw = departure(p, rack)
+
+// A scenic viewpoint can face straight into a pond or planter. Keep the
+// current heading when possible, then turn just enough to start rolling.
+function boardHeading(p) {
+  const pushOff = 7.25
+  let best = p.yaw,
+    range = openDistance(p, 2, best)
+  for (let step = 1; step <= 12 && range < pushOff; step++) {
+    const angle = (step * Math.PI) / 12
+    for (const yaw of [p.yaw + angle, p.yaw - angle]) {
+      const distance = openDistance(p, 2, yaw)
+      if (distance <= range) continue
+      best = yaw
+      range = distance
+      if (range >= pushOff) break
+    }
+  }
+  return range > 1.35 ? best : undefined
+}
+function rideStart(p, rack) {
+  const heading = rack ? bikeHeading : boardHeading
+  const yaw = heading(p, rack)
   if (yaw !== undefined) return { x: p.x, y: p.y, z: p.z, yaw }
-  // In a tight corner the rider can take one short step beside the bike.
+  // In a tight corner the rider can take one short step before mounting.
   // Never reposition across a post, wall or stair.
-  const away = Math.atan2(rack.x - p.x, rack.z - p.z)
+  const away = rack ? Math.atan2(rack.x - p.x, rack.z - p.z) : p.yaw + Math.PI
   for (const distance of [0.12, 0.3, 0.55]) {
     for (let i = 0; i < 16; i++) {
       const angle = away + (i * Math.PI) / 8
@@ -60,7 +94,7 @@ function takeBike(p, rack) {
       if (crossesWall(p, x, z, outdoorRadius)) continue
       const y = footing(x, z, p.y)
       if (Math.abs(y - p.y) > 0.082 || !canStep(p, x, z, y, outdoorRadius)) continue
-      const yaw = departure({ x, y, z }, rack)
+      const yaw = heading({ x, y, z, yaw: p.yaw }, rack)
       if (yaw !== undefined) return { x, y, z, yaw }
     }
   }
@@ -79,7 +113,7 @@ export function rentalSpot(p) {
       const y = footing(x, z, r.y)
       const spot = { x, y, z }
       if (Math.abs(r.y - y) >= 0.67 || solid(x, y, z, 0.56) || rackNearby(spot) !== r) continue
-      if (departure(spot, r) !== undefined) return { x, z, yaw, title: 'Bike rack', kind: 'point' }
+      if (bikeHeading(spot, r) !== undefined) return { x, z, yaw, title: 'Bike rack', kind: 'point' }
     }
 }
 export function mount(p, mode) {
@@ -88,10 +122,10 @@ export function mount(p, mode) {
     (p.plan || p.mode === 'fly' || p.seat || !p.grounded || p.held || p.challenge || p.competing)
   )
     return false
-  if (mode === 1) {
-    const rack = rackNearby(p)
-    if (!rack) return false
-    const start = takeBike(p, rack)
+  if (mode) {
+    const rack = mode === 1 ? rackNearby(p) : null
+    if (mode === 1 && !rack) return false
+    const start = rideStart(p, rack)
     if (!start) return false
     Object.assign(p, start)
   }
