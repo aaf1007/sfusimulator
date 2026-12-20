@@ -297,12 +297,18 @@ export function onlinePanel(node, service, { close, meet, play, open }) {
       button(
         card,
         'Meet',
-        () =>
-          meet(player.slot, () => {
-            if (!actor || view.players.get(player.slot) !== actor) return
-            const present = state.roster.some((q) => q.id === player.id && q.serial === actor.serial)
-            if (present) return actor.pose
-          }),
+        () => {
+          if (!state.me) return
+          meet(
+            state.me.slot,
+            () => {
+              if (!actor || view.players.get(player.slot) !== actor) return
+              const present = state.roster.some((q) => q.id === player.id && q.serial === actor.serial)
+              if (present) return actor.pose
+            },
+            view.players,
+          )
+        },
         '',
         'pin',
       ).disabled = !actor

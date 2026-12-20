@@ -53,6 +53,7 @@ const north = -415,
 const pi = PI,
   delta = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b))
 const eye = 1.602
+const indoorRadius = 0.244
 const ease = (a, b, k, dt) => mix(a, b, 1 - Math.exp(-k * dt))
 const viewDir = new V(),
   focus = new V()
@@ -274,15 +275,23 @@ export function explorer({ camera, atlas, data, walking, setFloor, outfit, setti
     }
     return [spawn.x, spawn.z]
   }
-  function clearWalk({ x, y, z }, u, v) {
-    const radius = p.plan ? 0.244 : outdoorRadius
+  // A stair can overlap several floors in plan view. Only the current
+  // half-flight and the landing we can walk onto belong to this visit.
+  function sameStair(flight, x, z) {
+    return !onFlight(p.level, x, z) || currentFlight({ level: p.level, x, z }) === flight
+  }
+  function clearWalk({ x, y, z }, u, v, flight) {
+    const radius = p.plan ? indoorRadius : outdoorRadius
     if (crossesWall({ x, y, z }, u, v, radius)) return false
     const steps = Math.ceil(Math.hypot(x - u, z - v) / 0.06)
     for (let i = 1; i <= steps; i++) {
       const a = mix(x, u, i / steps),
         b = mix(z, v, i / steps),
         next = footing(a, b, y)
-      if (p.plan && !onSocialLanding(p.level, a, b)) {
+      if (flight) {
+        if (crossFlight(p.level, a, b, x, z) || !sameStair(flight, a, b)) return false
+        if (!onFlight(p.level, a, b) && !insidePlanBounds(a, b)) return false
+      } else if (p.plan && !onSocialLanding(p.level, a, b)) {
         if (!insidePlanBounds(a, b) || onFlight(p.level, a, b)) return false
       }
       if (Math.abs(y - next) > 0.265 || solid(a, Math.max(y, next), b, radius)) return false
@@ -525,32 +534,61 @@ export function explorer({ camera, atlas, data, walking, setFloor, outfit, setti
     return cameraDistance(origin, ray.normalize(), distance, belowLimit) >= distance - 0.266
   }
 
+  function meetingRadii({ flight, crowded, spacing }) {
+    const radii = !p.plan ? [2.09, 1.31, 0.867] : flight ? [] : [2.04, 1.31, 0.867, 2.73]
+    // Leave room to queue on either side of the stairs. The small
+    // margin accommodates the rounding of other players' positions.
+    if (flight) {
+      for (let d = 0.68; d < 3; d += spacing + 0.01) radii.push(d)
+    }
+    if (crowded) {
+      for (let d = spacing; d < 5.67; d += spacing / 4) radii.push(d)
+    } else if (p.plan && !flight) radii.push(3.54, 5.673)
+    return radii
+  }
   // Both ends can be clear with a wall, stairwell or row of desks
   // between them. Try a tighter circle before settling for a detour.
-  function meetingSpot(friend, deck, turn) {
+  function meetingSpot(friend, deck, turn, others) {
     const { x, z, mode } = friend
     const head = mode === 2 && new V(x, friendHeight(friend, deck), z)
     const tag = head && p.plan && new V(x, head.y - seatedEye + seatedTag, z)
     const target = { x, y: deck, z }
     const room = p.plan && roomAt(x, z, p.plan)
-    const radii = p.plan ? [2.04, 1.31, 0.867, 2.73, 3.54, 5.673] : [2.09, 1.31, 0.867]
     const landing = onSocialLanding(p.level, x, z)
-    let visible, overDesk, faceOnly, fallback
-    for (const radius of radii) {
-      // A narrow aisle between desks or cars may fit the player only
-      // along the row. Include the cardinal axes on the inner circles.
-      const count = radius < 2 ? 48 : p.plan ? 4 * Math.ceil(radius * 4) : 16
+    const flight = !landing && mode === 0 && currentFlight(friend)
+    // A guest just beyond the search radius can still overlap a candidate.
+    const guests = others.filter((q) => q !== friend && q.level === friend.level && drag(q, x, z) < 6.3)
+    const crowded = guests.length > 0
+    const width = 2 * (p.plan ? indoorRadius : outdoorRadius)
+    const spacing = flight ? 0.53 : 0.62
+    let visible, overDesk, faceOnly, shared, fallback
+    let bestGap = -1
+    for (const radius of meetingRadii({ flight, crowded, spacing })) {
+      if (radius > 3 && bestGap >= width) break
+      // Include the cardinal axes along narrow rows of desks or cars.
+      // Refine the angular spacing if part of the row is occupied.
+      const aisle = flight || radius < 2 || (crowded && !head)
+      let count = p.plan ? 4 * Math.ceil(radius * 4) : 16
+      if (aisle) count = crowded ? Math.max(48, 4 * Math.ceil(radius * 16)) : 48
       const step = TAU / count
-      const start = radius < 2 ? Math.round(turn / step) * step : turn
+      const start = aisle ? Math.round(turn / step) * step : turn
       for (let i = 0; i < count; i++) {
         const angle = start + i * step,
           u = x + radius * Math.sin(angle),
           v = z + radius * Math.cos(angle)
         if (p.plan) {
-          const clearance = radius < 2 ? 0.276 : 0.336
-          // The lounge on the SUB stair is a separate flat floor. Keep
-          // the visitor on it and off the treads that switch floors.
-          if (landing) {
+          const clearance = radius < 2 || crowded ? 0.276 : 0.336
+          // Join the same half of the flight or the adjoining landing.
+          // An empty lobby across the handrail can be a floor away.
+          if (flight) {
+            const y = footing(u, v)
+            if (solid(u, y, v, 0.256) || crossFlight(p.level, u, v, u, v)) continue
+            if (!sameStair(flight, u, v)) continue
+            if (!onFlight(p.level, u, v) && (!validSpot(u, v, clearance) || roomAt(u, v, p.plan)))
+              continue
+            if (!clearWalk({ x: u, y, z: v }, x, z, flight)) continue
+          } else if (landing) {
+            // The lounge on the SUB stair has its own flat half-landing.
             if (!onSocialLanding(p.level, u, v) || solid(u, deck, v, clearance)) continue
           } else if (!validSpot(u, v, clearance) || roomAt(u, v, p.plan) !== room) continue
         } else {
@@ -559,7 +597,7 @@ export function explorer({ camera, atlas, data, walking, setFloor, outfit, setti
           if (!sameDeck(footing(u, v, deck), deck)) continue
         }
         fallback ??= [u, v]
-        if (p.plan && !landing && doorBetween(u, v, x, z)) continue
+        if (p.plan && !landing && !flight && doorBetween(u, v, x, z)) continue
         if (head) {
           const from = { x: u, y: footing(u, v, deck), z: v }
           // Allow a desk below the sightline when every view in a
@@ -574,13 +612,25 @@ export function explorer({ camera, atlas, data, walking, setFloor, outfit, setti
           }
           visible ??= [u, v]
           const t = Math.max(0, 1 - 0.9 / radius)
-          if (clearWalk(from, mix(u, x, t), mix(v, z, t))) return [u, v]
-        } else if (clearWalk(target, u, v)) return [u, v]
+          if (!clearWalk(from, mix(u, x, t), mix(v, z, t))) continue
+        } else if (!flight && !clearWalk(target, u, v)) continue
+        // On a crowded landing prefer the widest remaining gap. A player
+        // on the floor above or below doesn't take up space here.
+        let gap = spacing
+        for (const guest of guests) {
+          const d = drag(guest, u, v)
+          if (d < gap && Math.abs(guest.y - footing(u, v, deck)) < 1.7) gap = d
+        }
+        if (gap >= spacing) return [u, v]
+        if (gap > bestGap) {
+          shared = [u, v]
+          bestGap = gap
+        }
       }
     }
-    return visible ?? overDesk ?? faceOnly ?? fallback
+    return shared ?? visible ?? overDesk ?? faceOnly ?? fallback
   }
-  function meet(friend, slot) {
+  function meet(friend, slot, others = []) {
     // Resolve against local collision geometry. Never take a peer's
     // height or seat as a valid arrival point.
     const { level, x, z, a, mode } = friend
@@ -590,7 +640,7 @@ export function explorer({ camera, atlas, data, walking, setFloor, outfit, setti
       // A pose can identify an underpass. Resolve both the deck and the
       // nearby meeting point against the local collision map.
       const deck = mode === 1 ? undefined : footing(x, z, friend.y)
-      const spot = meetingSpot(friend, deck, turn)
+      const spot = meetingSpot(friend, deck, turn, others)
       if (spot) {
         const [u, v] = spot
         const face = yawTo(u, v, x, z)
@@ -614,7 +664,7 @@ export function explorer({ camera, atlas, data, walking, setFloor, outfit, setti
     go(room || floor)
     if (!insidePlanBounds(x, z, p.plan)) return
     const deck = footing(x, z)
-    const spot = meetingSpot(friend, deck, turn)
+    const spot = meetingSpot(friend, deck, turn, others)
     if (!spot) return
     const [u, v] = spot
     locate(u, v, yawTo(u, v, x, z), friendPitch(friend, deck, u, v), 'first')
@@ -651,7 +701,7 @@ export function explorer({ camera, atlas, data, walking, setFloor, outfit, setti
   function stand() {
     if (!seatFrom) return
     const { x, y, z, yaw, pitch, mode } = seatFrom
-    locate(x, z, yaw, pitch, mode, supportHeight(x, z, y, p.plan ? 0.244 : outdoorRadius))
+    locate(x, z, yaw, pitch, mode, supportHeight(x, z, y, p.plan ? indoorRadius : outdoorRadius))
   }
   function seatedView(target) {
     // Only tiered lecture seats look toward a room's presentation wall.
@@ -821,7 +871,7 @@ export function explorer({ camera, atlas, data, walking, setFloor, outfit, setti
     // Otherwise the first frame of a jump gets a full frame of ground traction.
     const slices = Math.max(1, Math.ceil(dt * 120)),
       sub = dt / slices,
-      radius = p.plan ? 0.244 : outdoorRadius
+      radius = p.plan ? indoorRadius : outdoorRadius
     let running = 0
     for (let i = 0; i < slices; i++) {
       if (p.ride) steer(p, sub, input, move)

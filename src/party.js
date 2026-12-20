@@ -187,7 +187,7 @@ export function sharedWalk({ game, atlas, camera, prefs }) {
       ({ pose }) =>
         !pose.level && !pose.mode && Math.hypot(pose.x - p.x, pose.z - p.z, pose.y - p.y) < 0.5,
     )
-    if (peer) game.meet(peer.pose, slot)
+    if (peer) game.meet(peer.pose, slot, Array.from(players.values(), (a) => a.pose))
   }
   function sample(peers, fresh = true) {
     const now = performance.now()
@@ -475,7 +475,7 @@ export function sharedWalk({ game, atlas, camera, prefs }) {
         row.innerHTML = '<span></span><b>' + names[slot] + '</b><small></small><button>Meet</button>'
         row.querySelector('small').textContent = here(a.pose)
         row.querySelector('button').onclick = () =>
-          meet(slot, () => (players.get(slot) === a ? a.pose : null))
+          meet(self, () => (players.get(slot) === a ? a.pose : null), players)
         roster.append(row)
       }
     }
