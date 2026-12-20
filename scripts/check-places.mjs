@@ -74,6 +74,15 @@ try {
       ['WMX', 'building/WMC'],
       ['WMX 2830', 'room/WMC-02/WMC/2830'],
       ['Computer lab', 'room/EDB-02/EDB/8504'],
+      ['LDC 3', 'floor/LDC-03'],
+      ['LDC 300', 'floor/LDC-03'],
+      ['Lorne Davies Complex 300', 'floor/LDC-03'],
+      ['LDC 4', 'floor/LDC-04'],
+      ['LDC 403', 'room/LDC-04/LDC/403'],
+      ['Fitness Centre', 'area/LDC-00/088'],
+      ['LDC 088', 'area/LDC-00/088'],
+      ['LDC 8', 'area/LDC-0/8'],
+      ['High Performance Center', 'area/LDC-0/8'],
       ['Great Hall', 'room/FPGH-1000/FPGH/1002'],
       ['Ceremonial Hall', 'room/FPGH-1000/FPGH/1002'],
       ['Gathering Hall', 'room/FPGH-1000/FPGH/1002'],
@@ -82,6 +91,11 @@ try {
       ['SSCC', 'building/SCC'],
       ['SSCK', 'building/SCK'],
       ['SSCP', 'building/SCP'],
+      ['Shrum 9000', 'point/shrum-9000'],
+      ['Shrum Science Centre / 9000', 'point/shrum-9000'],
+      ['SSC 9000', 'point/shrum-9000'],
+      ['Biology / 9000', 'point/biology-9000'],
+      ['Shrum Biology 9000', 'point/biology-9000'],
       ['SSCB 9200', 'room/AQ-03/SCB/B9200'],
       ['AQ room 3182', 'room/AQ-03/ETA/3182'],
       ['Room 3182', 'room/AQ-03/ETA/3182'],
@@ -276,7 +290,22 @@ try {
       check('landing', scene.title, Math.hypot(p.x - scene.x, p.z - scene.z) < 0.2, true)
       game.update(1 / 60, 0, { x: 0, z: 0, rise: 0, fast: false })
       check('third-person arrival', scene.title, p.mode === 'third' && game.model.root.visible, true)
-      check('place', scene.title, game.place()[0], scene.title)
+      if (scene.entrance) {
+        check('door location', scene.title, game.place()[0], 'Shrum Science Centre')
+        check('door prompt', scene.title, p.hint?.target?.guideName, scene.aliases)
+        check('door marker', scene.title, hit(scene.x, scene.z, 3)?.id, scene.id)
+        // The first-person arrival needs to show the sign above the doorway.
+        const { camera } = window.qa
+        const { x, y, z, yaw } = p.hint.target
+        game.toggleView()
+        game.go(scene)
+        game.update(1 / 60, 0, { x: 0, z: 0, rise: 0, fast: false })
+        camera.updateMatrixWorld()
+        const top = camera.position.clone()
+        top.set(x - 1.3 * Math.sin(yaw), y + 2.85, z - 1.3 * Math.cos(yaw)).project(camera)
+        check('entrance sign', scene.title, Math.abs(top.y) < 0.95 && top.z < 1, true)
+        game.toggleView()
+      } else check('place', scene.title, game.place()[0], scene.title)
       check('collision', scene.title, space.solid(p.x, p.y, p.z, 0.264), false)
     }
     // Both entrances have a sign on the glazed panel above the door.
