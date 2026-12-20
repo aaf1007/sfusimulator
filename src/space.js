@@ -181,6 +181,19 @@ export function canStep(p, x, z, floor, radius) {
   if (step > 0.274 || (step < -1.61 && p.grounded)) return false
   return !solid(x, Math.max(floor, p.y), z, radius)
 }
+export function stepHeight(p, x, z, floor, radius) {
+  if (canStep(p, x, z, floor, radius)) return p.y
+  // A jump can land in the rain garden. Step up onto the low coping
+  // from the water side only. The dry path still stops at the edge.
+  if (!p.grounded || p.plan || p.ride) return
+  const walls = cells.get(key(x, z))?.walls
+  if (!walls) return
+  for (const edge of walls) {
+    if (!edge.basin || edge.max <= p.y || edge.max - p.y > 0.3) continue
+    if (!overlaps(edge, x, z, radius) || !inPolygon(p.x, p.z, edge.basin)) continue
+    if (!solid(x, edge.max, z, radius)) return edge.max
+  }
+}
 // A jump can clear the side of a bench or planter. Its top must then
 // support the same footprint until the player walks off the edge.
 export function supportHeight(x, z, feet, radius) {

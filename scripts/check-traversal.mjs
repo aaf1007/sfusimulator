@@ -166,6 +166,24 @@ try {
       game.update(dt, 0, { x: 0, z, rise: 0, fast })
     }
     const blocked = () => space.solid(p.x, p.y, p.z, 0.264)
+    // The rain garden rim stops an ordinary walk. After jumping in,
+    // walking back out should never require a second jump.
+    for (const hz of [24, 60]) {
+      const step = (z) => tick(z, false, 1 / hz)
+      for (const jump of [false, true]) {
+        game.go({ x: 207.95, z: -113.47, yaw: -Math.PI / 2 })
+        for (let i = 0; i < hz && p.x < 208.85; i++) step(1)
+        if (jump) game.jump()
+        for (let i = 0; i < hz; i++) step(1)
+        for (let i = 0; i < hz; i++) step(0)
+        if (!p.grounded || blocked() || (jump ? p.x < 210.5 : p.x > 209.55))
+          issues.push({ cause: 'rain garden approach', hz, jump, x: p.x })
+        p.yaw = Math.PI / 2
+        for (let i = 0; i < hz * 2; i++) step(1)
+        if (p.x >= 209.35 || !p.grounded || blocked())
+          issues.push({ cause: 'stuck in rain garden', hz, jump, x: p.x })
+      }
+    }
     // Strand Hall has two routes at the same coordinates. A jump below
     // the treads must stay below them, and the top must still be climbable.
     for (const hz of [15, 30, 60, 120]) {
