@@ -237,20 +237,27 @@ function arrow(ctx, x, y, angle) {
   ctx.stroke()
   ctx.restore()
 }
+// The open SUB stair and named spaces such as gyms have their own signs.
+// Keep the corridor clearances here in sync with the placement search.
+export function directorySite(plan, x, z) {
+  if (plan.section && x > -106 && z > 66) return false
+  return !plan.areas.some((q) => q.label && inPolygon(x, z, q.p))
+}
+
 export function wayfinding(plan, coordinates, high) {
   for (const [x, z, axis, width, front, back] of plan.directions || []) {
-    if (plan.section && x > -106 && z > 66) continue
-    if (plan.areas.some((q) => q.label && inPolygon(x, z, q.p))) continue
+    if (!directorySite(plan, x, z)) continue
     const yaw = (axis * PI) / 2
     const F = coordinates(x, z, yaw),
       { part } = F
     const h = Math.min(0.553, width * 0.352),
-      mid = 2.308 + h * 0.5
+      // Keep a line of sight under the red strip to the next stair sign.
+      mid = 2.46 + h * 0.5
     for (let s of [-1, 1]) {
       const top = mid + h * 0.5
       part(s * width * 0.368, (high + top) * 0.5, 0, 0.018, high - top, 0.018, 0x373738)
       const list = s === 1 ? front : back
-      art(
+      const sign = art(
         F,
         yaw,
         0,
@@ -281,6 +288,7 @@ export function wayfinding(plan, coordinates, high) {
         null,
         s,
       )
+      sign.name = 'Corridor directory'
     }
     part(0, mid, 0, width + 0.036, h + 0.036, 0.116, 0x202427)
     part(0, mid - h * 0.5 - 0.031, 0, width + 0.025, 0.044, 0.126, 0xbf1135)

@@ -12,6 +12,7 @@ try {
   const result = await page.evaluate(async () => {
     const { indoors, space } = window.qa
     const floors = await import('/src/inside.js')
+    const { directorySite } = await import('/src/notices.js')
     const { boardIn } = await import('/src/boards.js')
     const seating = {}
     const { onFlight } = await import('/src/flights.js')
@@ -75,6 +76,16 @@ try {
         while (t < 8.93 && hall(x + dx * t, z + dz * t) === part) t += 0.244
         return t
       }
+      function crowdsAccess({ x, z, angle }, station) {
+        if (Math.hypot(x - station.x, z - station.z) < 2.69) return true
+        // Parallel hanging signs need a longer setback than an elevator
+        // call point. Leave both readable from six metres down the hall.
+        if (station.lift || station.yaw == null) return false
+        if (Math.round((2 * station.yaw) / Math.PI) % 2 !== angle) return false
+        const dx = Math.abs(x - station.x),
+          dz = Math.abs(z - station.z)
+        return (angle ? dx : dz) < 4.5 && (angle ? dz : dx) < 1.69
+      }
       function choose(wing) {
         const features = []
         for (let q of wing.rooms) {
@@ -109,7 +120,8 @@ try {
                 if (
                   onFlight(key, x, z, 1.51) ||
                   hall(x, z) !== wing.part ||
-                  wing.stations.some((d) => dist(ref, d) < 2.69) ||
+                  !directorySite(p, x, z) ||
+                  wing.stations.some((d) => crowdsAccess(ref, d)) ||
                   features.some((d) => dist(ref, d) < 2.96)
                 )
                   continue
