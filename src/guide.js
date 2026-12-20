@@ -341,7 +341,8 @@ export function guidance(game, atlas, outside) {
     }
     const direct = Math.hypot(p.x - target.x, p.z - target.z)
     const reach = !p.plan && p.mode !== 'fly' ? Math.abs(p.y - floorAt(target.x, target.z)) < 1.84 : true
-    if (reach && !pin.room && (pin.level ?? null) === p.level && direct < (p.plan ? 1.85 : 3.05))
+    const radius = pin.arrivalRadius ?? (p.plan ? 1.85 : 3.05)
+    if (reach && !pin.room && (pin.level ?? null) === p.level && direct < radius)
       return { arrived: true }
     let next = [target.x, target.z],
       metres = direct

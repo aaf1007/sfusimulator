@@ -102,7 +102,14 @@ function crossings(lines) {
 }
 export function street(items) {
   layer('out')
-  const lines = []
+  // Cross the mouths of the loading lanes into the exchange, keeping
+  // the paint on the ground as it climbs toward East Campus Road.
+  const lines = [
+    [278.65, -43.18, PI / 2, 30.2],
+    [268.9, -12.42, PI / 2 + 0.43, 9.7],
+    [277.68, -12, PI / 2, 7.92],
+    [285.67, -12, PI / 2, 7.92],
+  ]
   for (const [kind, x, z, angle, w] of items) {
     const y = floorAt(x, z)
     if (solid(x, y, z, 0.51) || Math.abs(y - terrain(x, z)) > 3.2) continue

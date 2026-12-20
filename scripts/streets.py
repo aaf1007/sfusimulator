@@ -89,6 +89,18 @@ for start,end,z,walk in [
         x=start+(i+.5)*(end-start)/count+(1.4 if walk<z else -1.4)
         aprons.append(((x,z),(x,walk),.87))
 aprons.append(((651,135.5),(730,135.5),1.18))
+# Bus loading islands and pedestrian crossings. Keep the bays paved out
+# to the kerbs even where only the centre of the sidewalk was mapped.
+for x,r in [(262.35,2.6),(272.3,3.66),(281.86,1.79),(292.5,4.86),(298.83,1.78)]:
+    aprons.append(((x,-40.25),(x,-14.84),r))
+aprons.extend([
+    ((263.18,-43.13),(298.51,-43.13),1.84),
+    ((264.14,-12.63),(297.88,-12.63),1.99),
+    ((-278.54,-56.65),(-286.83,-34.4),5.86),
+    ((-274.16,-57.45),(-266.21,-44.47),4.4),
+    ((-264.78,-54.7),(-257.41,-41.25),3.32),
+    ((-292.8,-60.81),(-261.74,-60.06),1.8),
+])
 for a,b,r in aprons:
     strip(fields[0],a,b,r)
 pixels=[Image.fromarray(np.clip(128+q*80,0,255).astype('uint8')) for q in fields]

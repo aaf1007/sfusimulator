@@ -15,6 +15,7 @@ try {
     window.qa.manual = true
     const { cartography } = await import('/src/cartography.js')
     const { stops } = await import('/src/transit.js')
+    const { busBays, exchangeShelters } = await import('/src/bus-bays.js')
     const { outdoorInteraction } = await import('/src/explore.js')
     const data = await (await fetch('/campus.json')).json()
     const chart = cartography(data, atlas, [])
@@ -57,7 +58,14 @@ try {
       ['bus loop', 'point/transit'],
       ['SFU Transit Exchange', 'point/transit'],
       ['west bus loop', 'point/west-transit'],
+      ['145', 'point/bay-1'],
+      ['R5', 'point/bay-2'],
+      ['N35', 'point/bay-2'],
+      ['143', 'point/bay-3'],
       ['144', 'point/bay-4'],
+      ['SFU Transportation Centre Bay 1', 'point/west-outbound'],
+      ['TC Bay 2', 'point/west-transit'],
+      ...busBays.map(({ stop, key }) => [stop, 'point/' + key]),
       ['residence', 'point/residence'],
       ['residences', 'point/residence'],
       ['The SUB', 'building/SUB'],
@@ -122,6 +130,7 @@ try {
       [-726, 2, 'point/housing'],
       [-396, 130, 'point/stadium'],
       [285, -39, 'point/transit'],
+      ...busBays.map(({ approach, key }) => [...approach, 'point/' + key, 3.25]),
       [458, 45, 'point/univercity'],
       [426, 424, 'point/discovery-park'],
       [560, -156.3, 'point/bolton', 1.68],
@@ -161,8 +170,8 @@ try {
       const heights = rings[0].map(([x, z]) => space.floorAt(x, z))
       check('field grade', id, Math.max(...heights) - Math.min(...heights) < 0.02, true)
     }
-    // The gallery and covered footbridges have their own support geometry.
-    const custom = new Set(['737379800', '1039764755', '1575167805'])
+    // The gallery, bus bays and covered footbridges have custom supports.
+    const custom = new Set(['737379800', '1039764755', '1575167805', ...exchangeShelters])
     for (const [id, , type, , [ring]] of data.b) {
       if (type !== 'roof' || custom.has(id)) continue
       for (const [x, z] of ring) {
@@ -281,13 +290,27 @@ try {
     check('map', 'shared floor', atlas.index.get('floor/AQ-03').title, '3000 · SSC 9000')
     check('place', 'south gallery', atlas.place(-126.6, 15, -2.688)[0], 'Freedom Square')
     check('place', 'lower court', atlas.place(-126.6, 15, -6)[1], 'Lower court')
-    check('place', 'west stops', atlas.place(-280, -49.6)[0], 'Transportation Centre')
+    check('place', 'west stops', atlas.place(-280, -49.6)[0], 'Transportation Centre Bay 1')
     check(
       'bus',
       'outbound bay',
       outdoorInteraction({ x: -279, y: space.floorAt(-279, -49.6), z: -49.6 })?.type === 'bus',
       false,
     )
+    for (const bay of busBays) {
+      game.go(atlas.scenes.find((s) => s.key === bay.key))
+      game.update(1 / 60, 0, { x: 0, z: 0, fast: false, rise: 0 })
+      check('arrival at bay', bay.key, p.hint?.target?.key, bay.link ? bay.key : undefined)
+      if (bay.link !== 'west') continue
+      // Duplicate roof posts and a bench used to block the far approach.
+      const [x, z] = bay.pole
+      for (const side of [-1, 1]) {
+        for (let i = 6; i <= 28; i++) {
+          const at = z + (i / 5) * side
+          check('platform', [bay.key, at], !!space.solid(x, space.floorAt(x, at), at, 0.28), false)
+        }
+      }
+    }
     for (const stop of stops) {
       let boarded = false
       for (let i = 0; i < 16 && !boarded; i++) {
