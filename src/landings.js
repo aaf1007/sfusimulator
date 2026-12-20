@@ -179,7 +179,7 @@ export function markAccess(plan, stations, coordinates) {
     if (overlapping) continue
     for (let side of [-1, 1]) {
       part(side * 0.45, (2.94 + ceiling) * 0.5, 0, 0.018, Math.max(0.12, ceiling - 2.94), 0.018, metal)
-      label(
+      const plate = label(
         type === 'terrace' ? '↑   Rooftop terrace' : '↗   Stairs',
         0,
         2.743,
@@ -190,6 +190,7 @@ export function markAccess(plan, stations, coordinates) {
         '#fcf6e9',
         side === 1 ? 0 : PI,
       )
+      plate.name = 'Landing sign'
     }
     part(0, 2.743, 0, wide + 0.015, 0.39, 0.106, 0x222f34)
     part(0, 2.54, 0, wide, 0.041, 0.105, 0xd41b3b)
