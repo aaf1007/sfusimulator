@@ -125,6 +125,10 @@ try {
       ['Education', 'building/EDB'],
       ['Strand', 'building/SH'],
       ['Transportation', 'building/TC'],
+      ['MBC 2000', 'floor/MBC-02'],
+      ['MBC 2000 entrance', 'point/mbc-2000'],
+      ['Bookstore', 'area/MBC-02/2100'],
+      ['Textbooks', 'area/MBC-01/1010'],
       ['SWH north', 'point/saywell-north'],
       ['Saywell Hall north entrance', 'point/saywell-north'],
       ['Shrum 9000', 'point/shrum-9000'],
@@ -340,6 +344,7 @@ try {
           'biology-9000': 'Shrum Science Centre',
           'aq-halpern': 'Academic Quadrangle',
           'rcb-terrace': 'Robert C. Brown Hall',
+          'mbc-2000': 'Maggie Benston Centre',
         }[scene.key]
         check('door location', scene.title, game.place()[0], site)
         check('door prompt', scene.title, p.hint?.target?.guideName, scene.aliases)

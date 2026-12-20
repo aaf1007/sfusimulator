@@ -25,7 +25,7 @@ try {
       visits = new Uint8Array(max)
     const pos = (x, z) => Math.round((x - left) / res) + Math.round((z - top) / res) * w
     const cell = (i) => [left + (i % w) * res, top + Math.floor(i / w) * res]
-    const { bridgeCells, entranceTurn, underpasses } = await import('/src/underpasses.js')
+    const { bridgeCells, entranceTurn, inPassage, underpasses } = await import('/src/underpasses.js')
     const bridges = bridgeCells(pos)
     const sample = (i) => {
       if (data[i] !== -1e5) return data[i]
@@ -79,10 +79,20 @@ try {
       // For a door under a terrace, connect to the grid outside the
       // overhang and walk the covered portion at the door's own height.
       const turn = entranceTurn(a)
-      if (turn) approaches.push([turn.x, turn.z, x, z, y])
-      let u = turn ? pos(turn.x, turn.z) : pos(x, z),
-        clear = 0,
-        errors = []
+      const passage = inPassage(a)
+      let u = pos(x, z)
+      if (turn) {
+        u = pos(turn.x, turn.z)
+        approaches.push([turn.x, turn.z, x, z, y])
+      } else if (passage?.exits?.length === 1) {
+        // Enter the lower gallery from the open court, then turn into
+        // the door. The ordinary grid here is on Convocation Mall above.
+        const [[startX, startZ]] = passage.exits
+        u = pos(startX, startZ)
+        approaches.push([startX, startZ, x, startZ, y], [x, startZ, x, z, y])
+      }
+      let clear = 0
+      const errors = []
       for (let j = -3; j <= 3; j++)
         for (let i = -3; i <= 3; i++)
           if (visits[u + i + w * j] && Math.abs(y - sample(u + i + w * j)) < 0.46) clear++

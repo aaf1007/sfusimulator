@@ -68,6 +68,8 @@ const southCorridor = {
   ceiling: -7.4,
 }
 
+export const parkadeBay = { west: -213.4, east: -188.16, north: 8.63, south: 18.32 }
+
 // The east arm comes back to the ordinary grid in the open courtyard.
 // At the lift shaft it sits between the bus island and the Rotunda.
 const transportWalk = {
@@ -87,7 +89,8 @@ function corridorAt(x, z, y) {
     return southCorridor
   if (y < -10.6 || y >= transportWalk.ceiling) return
   if (
-    (x > -381.1 && x < -212.6 && z > 14.01 && z < 17.9) ||
+    (x > -381.1 && x < parkadeBay.west && z > 14.01 && z < 17.9) ||
+    (x >= parkadeBay.west && x <= parkadeBay.east && z > parkadeBay.north && z < parkadeBay.south) ||
     (x > -266.14 && x < -262.9 && z > 10.1 && z <= 14.01)
   )
     return transportWalk

@@ -260,6 +260,14 @@ try {
       test(mall.id, 'point/fountain', { ...options, limit: 45 })
       test('point/fountain', mall.id, { ...options, limit: 45 })
       test('point/fountain', 'point/balcony', { ...options, limit: 125 })
+      // The same bookstore is accessible from two storeys. Avoid a
+      // trip back to the bus island when the right door is close by.
+      const parkade = [-192.74, 16.48]
+      test('point/parkade-walk', 'point/mbc-2000', { ...options, limit: 26 })
+      test('point/parkade-walk', 'MBC-02/2296', { ...options, door: parkade, limit: 108 })
+      test('point/parkade-walk', 'area/MBC-02/2100', { ...options, door: parkade, limit: 66 })
+      test(street.id, 'area/MBC-02/2350', { ...options, rides: [middle.id], door: parkade, limit: 162 })
+      test('Lower arcade', 'area/MBC-02/2100', { ...options, door: [-202, 16.66], limit: 90 })
     }
     // The upper and lower destinations have identical map coordinates.
     // The guide must lead the player around the stair turn in both directions.
