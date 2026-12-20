@@ -283,7 +283,9 @@ export function guidance(game, atlas, outside) {
     markers = trail()
   let active,
     activeLevel,
+    wasFlying,
     activeDoor,
+    entrances,
     selectedLeg,
     path = [],
     recheck = 0
@@ -351,30 +353,38 @@ export function guidance(game, atlas, outside) {
     return { metres: Math.hypot(across, rise), walk: false }
   }
   function approach(pin) {
-    const options = atlas.doorsFor(pin.level, pin)
-    if (options.length === 1) return options[0].door
-    // At an eligible entrance the player can already walk in. In particular,
-    // don't send them around the building to a door nearer the classroom.
-    if (p.hint?.type === 'door' && options.some(({ door }) => door === p.hint.target))
-      return p.hint.target
-    if (outside && p.mode !== 'fly' && options.length > 1) {
-      const plan = routeToDoor(outside, p, options)
-      if (plan) {
-        path = fromPlayer(outside, p, plan.door, plan.line)
-        return plan.door
-      }
-    }
-    return atlas.closestDoor(pin.level, p.x, p.z, pin)
+    if (entrances.length === 1) return entrances[0].door
+    const plan = outside && p.mode !== 'fly' && entrances.length > 1
+      ? routeToDoor(outside, p, entrances)
+      : null
+    if (!plan) return activeDoor ?? atlas.closestDoor(pin.level, p.x, p.z, pin)
+
+    path = fromPlayer(outside, p, plan.door, plan.line)
+    if (!activeDoor || activeDoor === plan.door) return plan.door
+    // On a detour, keep the current door if the walks are nearly tied.
+    // Compare routes around the walls only when the straight line can win.
+    const limit = pathLength(path) + rejoinDistance
+    if (Math.hypot(activeDoor.x - p.x, activeDoor.z - p.z) > limit) return plan.door
+    const previous = fromPlayer(outside, p, activeDoor)
+    if (!previous.length || pathLength(previous) > limit) return plan.door
+    path = previous
+    return activeDoor
+  }
+  function deviation() {
+    return path.length > 1 ? advance(p, path) : Infinity
   }
   function run(pin) {
     if (!pin) {
       if (active) reset()
       return null
     }
-    if (active !== pin || activeLevel !== p.level) {
+    const flying = p.mode === 'fly'
+    if (active !== pin || activeLevel !== p.level || wasFlying !== flying) {
       reset()
       active = pin
       activeLevel = p.level
+      wasFlying = flying
+      entrances = !p.plan && pin.level ? atlas.doorsFor(pin.level, pin) : []
     }
     function prompt(title, act) {
       p.path = null
@@ -389,8 +399,19 @@ export function guidance(game, atlas, outside) {
       target = pin,
       stairs
     const position = [p.x, p.z]
+    let error = deviation()
     if (!p.plan && pin.level) {
-      activeDoor ??= approach(pin)
+      // Reconsider the entrance after a detour. A usable door already
+      // in reach takes priority, even between scheduled route checks.
+      const here = p.hint?.type === 'door' ? p.hint.target : null
+      const enter = here && entrances.some(({ door }) => door === here)
+      const offRoute = error > rejoinDistance && performance.now() > recheck
+      if (!activeDoor || (here !== activeDoor && (enter || offRoute))) {
+        path = []
+        activeDoor = enter ? here : approach(pin)
+        error = deviation()
+        recheck = 0
+      }
       target = activeDoor || pin
       heading = activeDoor?.gallery
         ? 'AQ entrance (4000)'
@@ -399,6 +420,11 @@ export function guidance(game, atlas, outside) {
       if (!pin.level) return prompt('Go outside', 'exit')
       const split = p.level === 'AQ-04' || p.level === 'SWH-100' || p.level === 'TASC2-9000'
       if (p.level !== pin.level || (split && hall(p.level, p) !== hall(p.level, pin))) {
+        // Offer a direct ride when someone stops at an elevator. Walking
+        // past the button on a stair route should leave the ribbon intact.
+        const lift = p.hint?.target?.lift
+        if (p.level !== pin.level && lift?.levels.includes(pin.level) && Math.hypot(p.vx, p.vz) < 0.12)
+          return prompt('Elevator to ' + atlas.index.get('floor/' + pin.level).title, 'interact')
         selectedLeg ??= nextLeg(pin)
         if (!selectedLeg) return changeFloor()
         if (selectedLeg.station) {
@@ -444,19 +470,18 @@ export function guidance(game, atlas, outside) {
     }
     const direct = Math.hypot(p.x - target.x, p.z - target.z)
     const reach =
-      p.plan || p.mode === 'fly' || Math.abs(p.y - (target.y ?? floorAt(target.x, target.z))) < levelTolerance
+      p.plan || flying || Math.abs(p.y - (target.y ?? floorAt(target.x, target.z))) < levelTolerance
     const radius = pin.arrivalRadius ?? (p.plan ? 1.85 : 3.05)
     if (reach && !pin.room && (pin.level ?? null) === p.level && direct < radius)
       return { arrived: true }
     let next = [target.x, target.z],
       metres = direct
-    if (p.mode === 'fly') {
+    if (flying) {
       markers.hide()
       path = []
       p.path = null
     } else {
       const g = p.plan ? walkGrid : outside
-      const error = path.length > 1 ? advance(p, path) : Infinity
       if (
         g &&
         performance.now() > recheck &&

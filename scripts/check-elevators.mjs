@@ -21,7 +21,8 @@ try {
     const guide = guidance(game, atlas, window.qa.walking)
     const banks = new Set()
     let stops = 0,
-      directions = 0
+      directions = 0,
+      approaches = 0
     window.qa.manual = true
     function advance(frames, z) {
       for (let i = 0; i < frames; i++) game.update(1 / 60, i / 60, { x: 0, z, rise: 0, fast: false })
@@ -57,6 +58,26 @@ try {
           advance(63, 1)
           if (p.level !== floor.level || Math.hypot(p.x - start.x, p.z - start.z) < 1)
             throw Error(name + ' faces a wall')
+          // Start directions away from the car, then walk back to it with
+          // the same pin. The original route may have led to stairs.
+          advance(23, 1)
+          advance(26, 0)
+          if (p.level !== floor.level || p.hint?.target?.lift)
+            throw Error(name + ' could not walk clear of the call button')
+          const level = lift.levels.find((key) => key !== floor.level)
+          const pin = atlas.index.get('floor/' + level)
+          guide.run(pin)
+          for (let i = 0; i < 180 && Math.hypot(p.x - start.x, p.z - start.z) > 0.18; i++) {
+            p.yaw = Math.atan2(p.x - start.x, p.z - start.z)
+            advance(1, 1)
+            guide.run(pin)
+          }
+          advance(28, 0)
+          const step = guide.run(pin)
+          if (p.hint?.target?.lift !== lift || step.act !== 'interact' || step.title !== 'Elevator to ' + pin.title)
+            throw Error(name + ' on approach suggests ' + step.title)
+          approaches++
+          guide.reset()
           // Walkers at either car of a paired bank should get the same call button.
           for (const side of lift.spacing ? [-1, 1] : [0]) {
             const u = (side * lift.spacing) / 2
@@ -78,9 +99,9 @@ try {
       }
     }
     window.qa.manual = false
-    return { banks: banks.size, stops, directions }
+    return { banks: banks.size, stops, directions, approaches }
   })
-  assert.deepEqual(coverage, { banks: 36, stops: 131, directions: 416 })
+  assert.deepEqual(coverage, { banks: 36, stops: 131, directions: 416, approaches: 131 })
 
   // The north-east Library elevator ends at six. Q and All floors still offer seven.
   await page.evaluate(async () => {
