@@ -22,7 +22,7 @@ import {
 } from './kit.js'
 import * as T from 'three'
 import { group, canvasMap, addMesh } from './kit.js'
-import { block, floor } from './space.js'
+import { block, railBarrier, floor } from './space.js'
 import { bench, benches, bin, flowers, deciduous } from './garden.js'
 import { entry, entrances } from './mall.js'
 import { taskChair } from './labs.js'
@@ -121,9 +121,12 @@ function artwork(side) {
   })
   return new T.MeshLambertMaterial({ map, emissiveMap: map, emissive: 0x777777 })
 }
-function handrail(x1, y1, z1, x2, y2, z2, collide = false) {
+function handrail(x1, y1, z1, x2, y2, z2) {
   const n = Math.ceil(Math.hypot(x2 - x1, z2 - z1) / 1.52)
-  beam([x1, y1 + 0.941, z1], [x2, y2 + 0.941, z2], 0.034, rail, 'plain', 0.034, 8)
+  const a = [x1, y1 + 0.941, z1],
+    b = [x2, y2 + 0.941, z2]
+  beam(a, b, 0.034, rail, 'plain', 0.034, 8)
+  railBarrier(a, b, 0.068)
   for (let j = 0; j <= n; j++) {
     const t = j / n,
       x = x1 + (x2 - x1) * t,
@@ -131,15 +134,6 @@ function handrail(x1, y1, z1, x2, y2, z2, collide = false) {
       z = z1 + (z2 - z1) * t
     beam([x, y - 0.109, z], [x, y + 0.941, z], 0.023, rail)
   }
-  if (collide)
-    block(
-      (x1 + x2) / 2,
-      (y1 + y2) / 2 + 0.31,
-      (z1 + z2) / 2,
-      Math.abs(x1 - x2) + 0.068,
-      1.33 + Math.abs(y1 - y2),
-      Math.abs(z1 - z2) + 0.068,
-    )
 }
 function staircase(xa, xb, ya, yb, n, centre) {
   const w = 13.306,
@@ -156,7 +150,7 @@ function staircase(xa, xb, ya, yb, n, centre) {
     box(xc, yc - 0.019, Z + s * 6.665, Math.hypot(run, rise), 0.529, 0.18, cap, 'stone', 0, 0, a)
   }
   if (centre) {
-    handrail(xa, ya, Z, xb, yb, Z, true)
+    handrail(xa, ya, Z, xb, yb, Z)
     for (let s of [-1, 1])
       box(
         rise > 0 ? xb - 0.15 : xa + 0.15,
@@ -445,9 +439,25 @@ function wing(s) {
 }
 
 function centralDeck() {
-  const plate = rectangle(-295.341, Z - 9.606, -262.613, Z + 9.606)
+  const west = -295.341,
+    east = -262.613,
+    half = 9.606,
+    opening = 3.107
+  const plate = rectangle(west, Z - half, east, Z + half)
+  // The concourse overhead has a real opening. Keep the camera below the
+  // plate on the stairs and leave the skylight clear at the centre.
+  const soffit = (a, b, c, d) => block((a + b) / 2, top - 0.253, (c + d) / 2, b - a, 0.506, d - c)
+  soffit(west, X - opening, Z - half, Z + half)
+  soffit(X + opening, east, Z - half, Z + half)
+  soffit(X - opening, X + opening, Z - half, Z - opening)
+  soffit(X - opening, X + opening, Z + opening, Z + half)
+  for (let i = 0; i < 4; i++) {
+    const a = ((i + 0.5) * PI) / 2
+    const [x, z] = point(opening + 0.7, a)
+    block(x, top - 0.253, z, 2 * opening, 0.506, 1.4, a)
+  }
   const octagon = (r) => Array.from({ length: 8 }, (_, i) => point(r, ((i + 0.5) * PI) / 4))
-  polygon([plate, circle(3.107)], top, concrete, 'aggregate', 0.189)
+  polygon([plate, circle(opening)], top, concrete, 'aggregate', 0.189)
   polygon([plate, octagon(3.799)], top - 0.188, 0xb8bfc5, 'aggregate', 0.32)
   polygon([plate, octagon(3.798)], top - 0.506, 0xbac3ca, 'aggregate')
   polygon([octagon(3.814), circle(3.109)], top - 0.19, 0x756f69, 'aggregate')
@@ -486,7 +496,7 @@ function centralDeck() {
       flowers(e, -3.08, Z + t * 8.61, Math.abs(x - edge) - 0.211, 1.967, 29)
       box(edge, -6.913, Z + t * 8.679, 0.668, 1.289, 2.55, concrete)
     }
-    box(e, -6.404, Z, Math.abs(edge - x) + 0.081, 0.286, 18.64, 0xb9b6af)
+    wall(e, -6.404, Z, Math.abs(edge - x) + 0.081, 0.286, 18.64, 0xb9b6af)
     for (let i = -3; i <= 3; i++) {
       const h = Z + 2.056 * i
       box(edge, -6.456, h, 0.423, 0.269, 1.938, 0x554e46, 'plain')
@@ -508,7 +518,7 @@ function centralDeck() {
     glazedRoof(s < 0 ? -299.533 : -258.951)
     // The fascia identifies both the lower route and the upper bypass.
     const title = s > 0 ? 'WEST MALL CENTRE' : 'CONVOCATION MALL'
-    box(edge + 0.287 * s, -6.199, Z, 0.221, 0.674, 8.739, dark, 'plain')
+    wall(edge + 0.287 * s, -6.199, Z, 0.221, 0.674, 8.739, dark, 'plain')
     sign(title, edge + 0.407 * s, -6.198, Z, 8.366, 0.623, (s * PI) / 2, '#282f2f')
   }
   for (let i = -4; i <= 4; i++) {

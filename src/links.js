@@ -14,7 +14,7 @@ import {
   lightStone,
   layer,
 } from './kit.js'
-import { block, terrain } from './space.js'
+import { block, railBarrier, terrain } from './space.js'
 import { entry, entrances } from './mall.js'
 import { deciduous, bench, bin, flowers, lamp } from './garden.js'
 
@@ -38,7 +38,10 @@ function staircase(x, start, end, y1, y2, width) {
   stair(x, (end + start) / 2, y1, y2, run, width, 'z', n)
   for (let q of [-1, 1]) {
     let px = x + q * (width / 2 - 0.21)
-    beam([px, y1 + 0.84, start], [px, y2 + 0.84, end], 0.046, metal)
+    const a = [px, y1 + 0.84, start],
+      b = [px, y2 + 0.84, end]
+    beam(a, b, 0.046, metal)
+    railBarrier(a, b, 0.092)
     for (let j = 0; j <= 6; j++) {
       let z = start + (run * j) / 6,
         h = y1 + ((y2 - y1) * j) / 6

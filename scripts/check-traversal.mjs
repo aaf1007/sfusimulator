@@ -12,15 +12,103 @@ try {
   await page.waitForFunction(() => window.ready, null, { timeout: 90000 })
   await page.locator('[data-act=start]').click()
   const result = await page.evaluate(async () => {
-    const { underpasses } = await import('/src/underpasses.js')
+    const { underpasses, clearance } = await import('/src/underpasses.js')
     const { game, space, camera } = window.qa
     window.qa.manual = true
     const { p } = game
     const issues = []
+    // A corner of the AQ stair rises one tread at a time from either edge.
+    // Sample the whole corner so a low wedge between flights cannot hide.
+    for (const [west, east, base, top, count, halfWidth] of [
+      [-94.432, -91.691, -6, -4.864, 8, 8.221],
+      [-76.679, -72.892, -2.762, -1.411, 9, 9.276],
+    ]) {
+      const depth = (east - west) / count
+      for (const side of [-1, 1]) {
+        for (let i = 0; i < count; i++) {
+          for (let j = 0; j < count; j++) {
+            const x = west + (i + 0.5) * depth
+            const z = -0.553 + side * (halfWidth + (count - j - 0.5) * depth)
+            const expected = base + ((Math.min(i, j) + 1) * (top - base)) / count
+            const y = space.floorAt(x, z)
+            if (Math.abs(y - expected) > 0.01)
+              issues.push({ cause: 'uneven AQ stair corner', x, z, y, expected })
+          }
+        }
+      }
+    }
+    // Approach the Knoll stairs from either lawn, including between treads.
+    for (const [x, z, length, width, axis] of [
+      [19.731, 21.14, 4.522, 1.61, 'x'],
+      [15.87, 27.529, 4.34, 1.44, 'z'],
+      [27.085, 11.831, 3.837, 1.415, 'x'],
+      [24.12, 35.144, 3.885, 1.662, 'z'],
+    ]) {
+      for (const side of [-1, 1]) {
+        for (let u = -length / 2; u < length / 2; u += 0.025) {
+          const across = (offset) => {
+            const v = side * (width / 2 + offset)
+            return axis === 'x' ? space.floorAt(x + u, z + v) : space.floorAt(x + v, z + u)
+          }
+          const lip = Math.abs(across(-0.002) - across(0.002))
+          if (lip > 0.274) issues.push({ cause: 'unclimbable Knoll step', x, z, side, u, lip })
+        }
+      }
+    }
+    // The ambient walkers sample straight segments and reverse only at the ends.
+    const walkers = await (await fetch('/walkers.json')).json()
+    for (const { id, points } of walkers) {
+      let previousY
+      for (let i = 1; i < points.length; i++) {
+        const [a, b] = points[i - 1],
+          [x, z] = points[i]
+        const dx = x - a,
+          dz = z - b
+        const limit = clearance(points[i - 1], points[i])
+        const steps = Math.ceil(Math.hypot(dx, dz) / 0.25)
+        if (i > 1) {
+          const [u, v] = points[i - 2]
+          const cosine = (dx * (a - u) + dz * (b - v)) / (Math.hypot(dx, dz) * Math.hypot(a - u, b - v))
+          if (cosine < -0.9) issues.push({ cause: 'walker doubles back', id, a, b })
+        }
+        for (let k = 0; k <= steps; k++) {
+          const u = a + (dx * k) / steps,
+            v = b + (dz * k) / steps
+          const y = space.floorAt(u, v, limit)
+          if (!Number.isFinite(y) || space.solid(u, y, v, 0.28) || Math.abs(y - previousY) > 0.35) {
+            issues.push({ cause: 'walker obstructed', id, u, y, v })
+            break
+          }
+          previousY = y
+        }
+      }
+    }
     const tick = (z, fast = false, dt = 1 / 60) => {
       game.update(dt, 0, { x: 0, z, rise: 0, fast })
     }
     const blocked = () => space.solid(p.x, p.y, p.z, 0.264)
+    // Run at both handrails along each flight. The player must stop near
+    // the visible rail even where the neighbouring lawn is several metres below.
+    let rails = 0
+    for (const [centre, start, end, offset] of [
+      [0, -83.9, -68.39, 8.02],
+      [-236.5, -34.05, -18.49, 2.94],
+      [-236.5, 18.49, 34.05, 2.94],
+      [-477, -34, -16.91, 2.69],
+      [-393.45, -64.58, -51.86, 2.475],
+    ]) {
+      for (const side of [-1, 1]) {
+        for (const t of [0.05, 0.2, 0.37, 0.5, 0.66, 0.8, 0.94]) {
+          const z = start + (end - start) * t
+          game.go({ x: centre + side * (offset - 1.2), z, yaw: (-Math.PI / 2) * side })
+          for (let i = 0; i < 28; i++) tick(1, true, 1 / 30)
+          const gap = offset - (p.x - centre) * side
+          if (gap < 0.26 || gap > 0.5 || blocked())
+            issues.push({ cause: 'misaligned handrail', centre, z, side, gap })
+          rails++
+        }
+      }
+    }
     let crossings = 0,
       meetings = 0
     for (const { start, end, xs, ceiling } of underpasses) {
@@ -82,6 +170,44 @@ try {
     if (p.y !== -6 || camera.position.y > -3.16)
       issues.push({ cause: 'underpass camera', feet: p.y, camera: camera.position.y })
 
+    // The low Rotunda landings, AQ arcades and entrance canopies should
+    // limit jumps and the camera while keeping the walking surface below.
+    const groundView = p.groundView
+    for (const [x, z, y, ceiling, yaw = Math.PI / 2] of [
+      [-258, 0, -8.577, -6.547],
+      [-298, 2, -8.856, -6.547, -Math.PI / 2],
+      [-293, -2, -9.511, -6.516],
+      [-66.29, 55.831, 2.08, 5.414],
+      [-221.045, 15.422, -5.08, -1.165],
+      [-459.013, 13.333, -6.03, -2.978],
+      [-576.45, -2.827, -5.865, -2.59],
+      [-178.342, -18.689, -5.08, -2.494, 1.161],
+      [-10.388, 65.076, 2.08, 5.33, 1.412],
+      [97.584, -19.569, 2.179, 5.322, Math.PI],
+      [307.809, 141.96, -6.433, -2.962, -0.12],
+    ]) {
+      for (const mode of ['first', 'third']) {
+        p.groundView = mode
+        game.go({ x, z, yaw })
+        p.pitch = -0.94
+        for (let i = 0; i < 24; i++) tick(0, false, 1 / 30)
+        game.jump()
+        let peak = y
+        for (let i = 0; i < 34; i++) {
+          tick(0, false, 1 / 30)
+          peak = Math.max(p.y, peak)
+          if (camera.position.y > ceiling - 0.05 || p.y + 1.68 > ceiling || blocked()) {
+            issues.push({ cause: 'ceiling clip', mode, x, z, camera: camera.position.y, feet: p.y })
+            break
+          }
+        }
+        if (peak < y + 0.1 || !p.grounded || Math.hypot(p.x - x, p.y - y, p.z - z) > 0.05)
+          issues.push({ cause: 'jump under cover', mode, x, z, peak })
+        if (mode === 'third' && p.distance < 1.5) issues.push({ cause: 'camera too close', x, z })
+      }
+    }
+    p.groundView = groundView
+
     // Walk the gallery itself and lean against both parapets.
     for (const side of [-1, 1]) {
       const z = -0.553 + side * 15.694
@@ -131,10 +257,20 @@ try {
       if (!game.act() || p.seat || Math.hypot(p.x - x, p.z - z) > 0.01)
         issues.push({ cause: 'stand from bench', x, z })
     }
-    return { crossings, meetings, jumps: obstacles.length, benches: benches.length, issues }
+    return {
+      crossings,
+      meetings,
+      rails,
+      jumps: obstacles.length,
+      benches: benches.length,
+      walks: walkers.length,
+      issues,
+    }
   })
-  const { crossings, meetings, jumps, benches, issues } = result
-  console.log({ crossings, meetings, jumps, benches, failures: issues.length })
+  const { crossings, meetings, rails, jumps, benches, walks, issues } = result
+  console.log({ crossings, meetings, rails, jumps, benches, walks, failures: issues.length })
+  assert.equal(rails, 70)
+  assert.ok(walks >= 62)
   assert.equal(benches, 6)
   assert.ok(crossings >= 100)
   assert.deepEqual(errors, [])

@@ -46,7 +46,7 @@ function wing(left, right, back, front, top, count = 2, finish = 'concrete', fac
     0x4a5d61,
     'glass',
   )
-  box(x, low - 0.196, z, w + 0.013, 0.425, d + 0.013, 0xb4ada2, 'soffit')
+  wall(x, low - 0.196, z, w + 0.013, 0.425, d + 0.013, 0xb4ada2, 'soffit')
   box(x, top - 0.313, z, w, 0.343, d, gravel, 'aggregate')
   // Forked posts and the concrete belt read continuously round the corners.
   for (const [side, axis, dir, mid, u, v] of [
@@ -452,9 +452,9 @@ function classroomApproaches() {
     deck(left, x + 0.47, z - 3.307, z + 3.307, y, 0.582)
     const rear = (x + end) * 0.5
     wall(rear + 0.031, y + 1.678, z, end - x - 0.315, 3.646, 7.517, 0x45504e, 'doorGlass')
-    box(rear - 0.573, y + 3.424, z, end - x + 2.814, 0.702, 8.773, cast, 'aggregate')
+    wall(rear - 0.573, y + 3.424, z, end - x + 2.814, 0.702, 8.773, cast, 'aggregate')
     box(rear - 0.574, y + 3.802, z, end - x + 2.825, 0.059, 8.783, cream, 'plain')
-    box(x - 1.003, y + 3.064, z, 2.36, 0.183, 8.529, stone, 'soffit')
+    wall(x - 1.003, y + 3.064, z, 2.36, 0.183, 8.529, stone, 'soffit')
     box(x - 1.443, y + 2.943, z, 0.204, 0.052, 2.193, 0xffeabd, 'lit')
     for (const a of [-1, 1]) {
       wall(x - 1.559, y + 1.474, z + a * 3.28, 0.56, 3.082, 0.539, cast, 'aggregate')

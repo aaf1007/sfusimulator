@@ -222,9 +222,10 @@ function showCode(code, scale) {
   if (scale < 0.34) return ['LIB', 'AQ', 'WMC', 'ASB', 'SUB', 'RCB', 'DC'].includes(code)
   return scale > 0.45 || code.length < 4
 }
-function showPoint(key, scale) {
+function showPoint({ key, exterior }, scale) {
+  if (exterior) return scale >= 1.8
   if (scale >= 0.69 && ['univercity', 'housing', 'discovery-park'].includes(key)) return false
-  if (scale < 0.9 && ['grove', 'square', 'bay-4'].includes(key)) return false
+  if (scale < 0.9 && ['grove', 'gardens', 'square', 'bay-4'].includes(key)) return false
   return scale >= 0.62 || !['quad', 'sub', 'gallery', 'science', 'alumni', 'gathering'].includes(key)
 }
 export function screenPoint(x, z, s) {
@@ -618,9 +619,9 @@ export function cartography(data, atlas, trees) {
     labelsOn(ctx, s)
     if (s.level) drawPassages(ctx, s)
     if (!s.level && !s.mini)
-      for (let q of atlas.scenes) {
+      for (let q of atlas.places) {
         const [x, z] = screenPoint(q.x, q.z, s)
-        if (!showPoint(q.key, s.scale)) continue
+        if (!showPoint(q, s.scale)) continue
         if (s.selected === q) continue
         marker(ctx, x, z, false)
       }
@@ -660,7 +661,7 @@ export function cartography(data, atlas, trees) {
     for (const [key, a, b] of labels) if (showCode(key, s.scale)) pick(atlas.byCode[key], a, b, key)
     for (const [name, a, b, id, minScale] of features)
       if (s.scale >= minScale) pick(atlas.index.get(id), a, b, name)
-    for (const q of atlas.scenes) if (showPoint(q.key, s.scale) || s.selected === q) pick(q, q.x, q.z)
+    for (const q of atlas.places) if (showPoint(q, s.scale) || s.selected === q) pick(q, q.x, q.z)
     if (found) return found
     const building = atlas.buildingAt(u, v)
     if (building) return building
@@ -677,15 +678,17 @@ export function cartography(data, atlas, trees) {
   const mini = document.getElementById('radar')
   let previous = {}
   function radar(p, pin, force = false) {
+    const span = p.plan ? 32 : p.mode === 'fly' ? Math.max(204, Math.round(p.y * 4)) : 173
     if (
       !force &&
       previous.level === p.level &&
+      previous.span === span &&
       previous.pin === pin &&
       Math.abs(p.x - previous.x) + Math.abs(p.z - previous.z) < 0.09 &&
       Math.abs(p.yaw - previous.a) < 0.011
     )
       return
-    previous = { x: p.x, z: p.z, a: p.yaw, level: p.level, pin }
+    previous = { x: p.x, z: p.z, a: p.yaw, level: p.level, pin, span }
     const w = mini.clientWidth || 146
     paint(mini, {
       mini: true,
@@ -695,7 +698,7 @@ export function cartography(data, atlas, trees) {
       player: p,
       x: p.x,
       z: p.z,
-      scale: w / (p.plan ? 32 : p.mode === 'fly' ? Math.max(204, p.y * 4) : 173),
+      scale: w / span,
       level: p.level,
       selected: pin,
     })

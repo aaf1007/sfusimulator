@@ -20,6 +20,12 @@ const ramp = (x, start, end) => clamp((x - start) / (end - start))
 const top = 5.59,
   lower = 2.077,
   middle = 3.807
+const knollStairs = [
+  [19.731, 21.14, top + 0.047, middle + 0.052, 4.522, 1.61, 'x'],
+  [15.87, 27.529, top + 0.047, middle + 0.052, 4.34, 1.44, 'z'],
+  [27.085, 11.831, middle + 0.061, lower + 0.047, 3.837, 1.415, 'x'],
+  [24.12, 35.144, middle + 0.04, lower + 0.052, 3.885, 1.662, 'z'],
+]
 const terraceRadius = (x, z) => Math.max(Math.abs(x - 14.26), Math.abs(z - 22.31))
 const strip = (x, z, x1, x2, z1, z2) => x >= x1 && x <= x2 && z >= z1 && z <= z2
 
@@ -41,15 +47,16 @@ export function courtGround(x, z) {
     (lower - 0.807) * ramp(d, 21.43, 18.87) +
     (middle - lower) * ramp(d, 14.63, 10.92) +
     (top - middle) * ramp(d, 7.32, 3.68)
-  // Cut the earth back from the four flights, including their nosings.
-  if (strip(x, z, 17.18, 22.42, 19.86, 22.42))
-    mound = Math.min(mound, top - 0.146 - (top - middle) * ramp(x, 17.49, 21.87))
-  if (strip(x, z, 14.47, 17.17, 24.93, 30.31))
-    mound = Math.min(mound, top - 0.146 - (top - middle) * ramp(z, 25.39, 29.52))
-  if (strip(x, z, 24.92, 29.6, 10.33, 13.28))
-    mound = Math.min(mound, middle - 0.148 - (middle - lower) * ramp(x, 25.19, 29.03))
-  if (strip(x, z, 22.85, 25.54, 32.37, 38.35))
-    mound = Math.min(mound, middle - 0.16 - (middle - lower) * ramp(z, 33.22, 37.06))
+  // Follow the same grade as each flight, just below the nosings. Leave
+  // half a metre for the lawn mesh to meet the steps on both sides.
+  for (const [cx, cz, high, low, length, width, axis] of knollStairs) {
+    const along = axis === 'x' ? x - cx : z - cz
+    const across = axis === 'x' ? z - cz : x - cx
+    const edge = Math.max(Math.abs(along) - length / 2, Math.abs(across) - width / 2)
+    if (edge > 1) continue
+    const grade = high - 0.042 - (high - low) * clamp(along / length + 0.5)
+    mound += (grade - mound) * (1 - ramp(edge, 0.5, 1))
+  }
   return Math.max(lawn, x < -8.24 ? 0 : Math.max(approach, mound))
 }
 
@@ -163,20 +170,20 @@ function summit() {
   const landing = (x, z, y, w, d) => slab(x, y + 0.047, z, w, d, chalk, 'tile', 0.197)
   // Follow the orthophoto's paths, including the turn off the diagonal walk.
   landing(14.42, 22.292, top, 6.153, 6.182)
-  stair(19.731, 21.14, top + 0.047, middle + 0.052, 4.522, 1.61, 'x', 11, chalk)
+  stair(...knollStairs[0], 11, chalk)
   landing(23.218, 21.14, middle, 2.526, 1.61)
   landing(24.13, 21.121, middle, 1.12, 21.329)
   landing(20.323, 31.356, middle, 8.57, 1.081)
   landing(16.566, 30.292, middle, 2.592, 1.26)
-  stair(15.87, 27.529, top + 0.047, middle + 0.052, 4.34, 1.44, 'z', 11, chalk)
+  stair(...knollStairs[1], 11, chalk)
   landing(24.46, 12.031, middle, 1.626, 1.758)
-  stair(27.085, 11.831, middle + 0.061, lower + 0.047, 3.837, 1.415, 'x', 11, chalk)
+  stair(...knollStairs[2], 11, chalk)
   landing(29.422, 11.827, lower, 1.192, 1.482)
   landing(29.689, 9.853, lower, 1.186, 4.755)
   for (let i = 0; i < 6; i++) landing(29.87 + i * 0.392, 7.665 - i * 0.43, lower, 1.16, 1.276)
   landing(31.797, 3.075, lower, 1.183, 4.797)
   landing(24.122, 32.188, middle, 1.867, 2.09)
-  stair(24.12, 35.144, middle + 0.04, lower + 0.052, 3.885, 1.662, 'z', 11, chalk)
+  stair(...knollStairs[3], 11, chalk)
   landing(24.098, 37.574, lower, 2.51, 1.1)
   // Terrace edges have short basalt benches with flush stone caps.
   for (const side of [-1, 1]) {

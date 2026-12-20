@@ -9,11 +9,16 @@ try {
     const { guidance } = await import('/src/guide.js')
     const { game, atlas, space } = window.qa
     const { p } = game
+    let now = 1000
+    Object.defineProperty(performance, 'now', { value: () => now })
     const guide = guidance(game, atlas, null),
       results = []
-    const test = (from, to) => {
+    const test = (from, to, { hz = 60, fast = false } = {}) => {
+      const cadence = fast ? Math.ceil(hz * 0.046) : 1
       const find = (key) =>
-        atlas.index.get('floor/' + key) || atlas.rooms.find((q) => q.level + '/' + q.room.id === key)
+        atlas.index.get(key) ||
+        atlas.index.get('floor/' + key) ||
+        atlas.rooms.find((q) => q.level + '/' + q.room.id === key)
       const item = find(from),
         pin = find(to)
       guide.reset()
@@ -28,31 +33,34 @@ try {
         distance = 0,
         step
       for (let i = 0; i < 13000; i++) {
-        step = guide.run(pin)
-        if (step.arrived) {
-          status = 'arrived'
-          break
-        }
-        if (step.act === 'interact' && p.hint?.type === 'passage') {
-          const next = p.hint.target.peer.level
-          game.act(pin)
-          if (p.level !== next) {
-            status = 'wrong passage'
+        now += 1000 / hz
+        if (i % cadence === 0 || !p.path) {
+          step = guide.run(pin)
+          if (step.arrived) {
+            status = 'arrived'
             break
           }
-          levels.push(p.level)
-          last = [p.x, p.z]
-          continue
+          if (step.act === 'interact' && p.hint?.type === 'passage') {
+            const next = p.hint.target.peer.level
+            game.act(pin)
+            if (p.level !== next) {
+              status = 'wrong passage'
+              break
+            }
+            levels.push(p.level)
+            last = [p.x, p.z]
+            continue
+          }
+          if (step.act || !p.path?.length) {
+            status = 'no route'
+            break
+          }
+          const [x, z] = p.path[1]
+          p.yaw = Math.atan2(p.x - x, p.z - z)
         }
-        if (step.act || !p.path?.length) {
-          status = 'no route'
-          break
-        }
-        const [x, z] = p.path[1]
-        p.yaw = Math.atan2(p.x - x, p.z - z)
         const u = p.x,
           v = p.z
-        game.update(1 / 60, i / 60, { x: 0, z: 1, rise: 0, fast: false })
+        game.update(1 / hz, i / hz, { x: 0, z: 1, rise: 0, fast })
         distance += Math.hypot(p.x - u, p.z - v)
         if (p.level !== levels.at(-1)) levels.push(p.level)
         if (space.solid(p.x, p.y, p.z, 0.229) || !space.insidePlanBounds(p.x, p.z)) {
@@ -141,6 +149,19 @@ try {
       test(b, a)
     }
     for (const id of ['2200', '2202', '2810', '2820', '2830']) test('South walk', 'WMC-02/' + id)
+    // At the HUD cadence, a sprint can pass a turn between updates.
+    for (const [from, to, hz] of [
+      ['AQ-02/2111', 'AQ-02', 22],
+      ['area/AQ-02/2009.2', 'AQ-02/2104', 22],
+      ['ASB-08/8800', 'ASB-08', 24],
+      ['DIS1-2000/2510', 'DIS1-2000', 24],
+      ['area/LIB-03/3050', 'LIB-03', 50],
+      ['building/AQ', 'AQ-04/4115', 50],
+      ['building/AQ', 'AQ-02/2111', 24],
+      ['building/AQ', 'AQ-02/2113', 24],
+      ['LIB-05/5041', 'LIB-05/5079', 30],
+    ])
+      test(from, to, { hz, fast: true })
     return results
   })
   for (const r of results) {

@@ -6,7 +6,7 @@ import { addLight, indoorUniforms, irradiance } from './illumination.js'
 import * as T from 'three'
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js'
 import earcut from 'earcut'
-import { block, floor, walkSurface } from './space.js'
+import { block, floor, overhang, walkSurface } from './space.js'
 
 export const TAU = Math.PI * 2,
   PI = Math.PI
@@ -604,13 +604,17 @@ export function facadeTrim(x, y, z, w, h, d, color, material, yaw) {
 }
 export function box(x, y, z, w, h, d, color = stone, material = 'stone', yaw = 0, pitch = 0, roll = 0) {
   shape(cube, x, y, z, w, h, d, color, material, yaw, pitch, roll)
+  // Broad horizontal panels in the outdoor architecture include the
+  // underside of arcades, entrance canopies and raised corridors.
+  const overhead = w >= 1 && d >= 1 && w * d >= 4 && h >= 0.025
+  if (overhead && region !== 'indoors' && !scope && !pitch && !roll) overhang(x, y, z, w, h, d, yaw)
 }
 export function wall(x, y, z, w, h, d, color = stone, material = 'stone', yaw = 0) {
-  box(x, y, z, w, h, d, color, material, yaw)
+  shape(cube, x, y, z, w, h, d, color, material, yaw)
   block(x, y, z, w, h, d, yaw)
 }
 export function slab(x, y, z, w, d, color = stone, material = 'tile', thick = 0.24) {
-  box(x, y - thick / 2, z, w, thick, d, color, material)
+  shape(cube, x, y - thick / 2, z, w, thick, d, color, material)
   floor(x, z, w, d, y, 0, 0, thick)
 }
 export function cyl(x, y, z, rt, rb, h, c, m = 'plain', n = 10, yaw = 0, pitch = 0, roll = 0) {
@@ -991,6 +995,7 @@ export function dropGroup(key) {
   layers.delete(key)
 }
 // Repeating facade modules use local facade metres, plus a surveyed roof elevation.
+export const facadeStyle = { siding: 3, punched: 4, spandrel: 5, louvres: 6, panels: 7, metal: 8, tower: 9, cladding: 10 }
 export const elevationMaterial = finish(
   'elevation',
   `
@@ -999,13 +1004,19 @@ export const elevationMaterial = finish(
   float u=fract(p.x),v=fract(p.y);
   vec2 cell=floor(p);
   vec3 nr=texture2D(uNoise,(cell+floor(P.xz*.01)+.5)/256.).rgb;
-  float shade=smoothstep(.07,.2,v)*(1.-smoothstep(.78,.98,v));
-  float glassTop=style>1.5?.985:.78;
-  float bot=style>1.5?.045:.21;
-  float side=style<.5?.19:style<1.5?.036:.017;
+  int family=int(style+.5);
+  bool siding=family==${facadeStyle.siding};
+  bool punched=family==${facadeStyle.punched};
+  bool spandrel=family==${facadeStyle.spandrel};
+  bool louvres=family==${facadeStyle.louvres};
+  bool tower=family==${facadeStyle.tower};
+  bool cladding=family==${facadeStyle.cladding};
+  bool closed=family==${facadeStyle.panels}||family==${facadeStyle.metal};
+  float glassTop=family==2?.985:spandrel?.94:louvres?.66:tower?.91:cladding?.88:.78;
+  float bot=family==2?.045:spandrel?.26:louvres?.30:tower?.13:cladding?.15:.21;
+  float side=family==0?.19:family==1?.036:siding?.108:punched?.225:spandrel?.27:tower?.052:cladding?.314:.017;
   float fw=min(.12,max(fwidth(p.x),fwidth(p.y))*.62+.002);
   float win=smoothstep(side-fw,side+fw,min(u,1.-u))*smoothstep(bot-fw,bot+fw,v)*(1.-smoothstep(glassTop-fw,glassTop+fw,v));
-  float light=clamp(dot(N,uSun)*.5+.5,.2,1.);
   vec3 reflected=reflect(normalize(P-cameraPosition),N);
   vec3 sky=mix(vec3(.024,.06,.085),uHaze*.37,smoothstep(-.16,.35,reflected.y+nr.g*.14));
   vec3 pane=sky*(.42+nr.r*.58)*(1.-.86*uNight);
@@ -1013,10 +1024,23 @@ export const elevationMaterial = finish(
   pane+=vec3(1.5,.85,.46)*pow(max(0.,dot(uSun,reflected)),122.)*(1.-uNight);
   float bar=(1.-smoothstep(.006,.015+fw,abs(u-.5)))*min(1.,.016/fw);
   float rail=(1.-smoothstep(.004,.009+fw,abs(v-.602)))*min(1.,.012/fw);
-  pane=mix(pane,outgoingLight*.29,max(bar,rail));
+  if(tower) pane=mix(pane,vec3(.078,.15,.19)*(1.-uNight),.18);
+  pane=mix(pane,outgoingLight*.29,cladding?rail:max(bar,rail));
+  win*=smoothstep(.31,.41,vModule.w);
   vec3 concrete=outgoingLight*(.77+.22*smoothstep(.03,.6,v)+.09*nr.r);
   concrete*=1.-.28*gridline(p,.009);
-  outgoingLight=mix(concrete,pane,win);
+  if(siding||louvres||cladding) concrete*=1.-.29*gridline(vec2(.5,p.y*17.),.056);
+  if(family==${facadeStyle.metal}) concrete*=1.-.43*gridline(vec2(p.x*14.,.5),.09);
+  if(spandrel&&v<bot&&abs(u-.5)<.23) concrete*=vec3(.75,.27,.074)*(.72+.45*nr.g);
+  if(siding||punched||spandrel||louvres||cladding) {
+    vec3 trim=spandrel?outgoingLight*.063:louvres?outgoingLight*vec3(1.5,.94,.19):
+      siding?vec3(.55,.57,.56)*(.18+.82*max(0.,dot(N,uSun)))*(1.-.88*uNight):outgoingLight*1.1;
+    float inset=min(min(u,1.-u)-side,min(v-bot,glassTop-v));
+    float edge=1.-smoothstep(.012-fw,.023+fw,abs(inset));
+    concrete=mix(concrete,trim,edge);
+    pane=mix(pane,trim,max(max(bar,rail),edge));
+  }
+  outgoingLight=closed?concrete:mix(concrete,pane,win);
 `,
   { vertexColors: true, side: T.DoubleSide },
 )
@@ -1024,9 +1048,9 @@ const initBuilding = elevationMaterial.onBeforeCompile
 elevationMaterial.onBeforeCompile = (s) => {
   initBuilding(s)
   s.vertexShader =
-    'attribute vec3 moduleInfo; varying vec3 vModule;\n' +
+    'attribute vec4 moduleInfo; varying vec4 vModule;\n' +
     s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vModule=moduleInfo;')
-  s.fragmentShader = 'varying vec3 vModule;\n' + s.fragmentShader
+  s.fragmentShader = 'varying vec4 vModule;\n' + s.fragmentShader
 }
 
 finish(
