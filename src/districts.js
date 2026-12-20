@@ -249,8 +249,9 @@ function alumni() {
       const [x, , v] = f.at(2.87 * side, 0, z),
         g = terrain(x, v)
       wall(x, (g + y + 3.13) / 2 - 0.29, v, 0.27, y + 3.71 - g, 0.28, 0x9b846b, 'cedar', angle)
-      f.tube([side * 2.87, 2.34, z], [side * 1.88, 3.2, z], 0.119, 0x9b846b)
+      f.brace([side * 2.87, 2.34, z], [side * 1.88, 3.2, z], 0.119, 0x9b846b)
     }
+    block(...f.at(side * 2.74, 0.32, 4.385), 0.095, 1.04, 6.27, angle)
     for (let h of [0.41, 0.79]) {
       f.tube([side * 2.74, h, 1.3], [side * 2.74, h, 7.47], 0.047, aluminum)
     }

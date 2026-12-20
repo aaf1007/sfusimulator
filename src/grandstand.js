@@ -1,5 +1,5 @@
 import { box, wall, slab, beam, stair, sign, spot, metal, stone, PI, tint } from './kit.js'
-import { block, floor, railBarrier } from './space.js'
+import { block, floor, railBarrier, slopedBlock } from './space.js'
 import { benches } from './garden.js'
 
 const turf = -19.38,
@@ -104,6 +104,12 @@ function section(x, width, banks, rows, count) {
       'stone',
       0,
       angle,
+    )
+    slopedBlock(
+      [u, top - 0.618, back],
+      [u, first - 0.618, startZ + pitch / 2],
+      0.204,
+      1.283 / Math.cos(angle),
     )
     handrail([u, top + 1, back], [u, first + 1, startZ + pitch / 2], 0.052)
     for (let i = 0; i < rows; i++) {
@@ -240,9 +246,13 @@ export function grandstand() {
   pressBox(top + 0.075)
   canopy()
   scoreboard()
-  // Athletics pits to the west of the running oval.
-  for (let z of [92.38, 155.12]) slab(-493.64, turf + 0.081, z, 4.55, 9.76, 0xcaba92, 'tile')
-  slab(-493.76, turf + 0.075, 123.84, 2.52, 53.13, 0xae493b, 'plain')
+  // The single runway sits west of the double runway and sand pits.
+  slab(-501.39, turf + 0.075, 123.16, 1.6, 48.58, 0xae493b, 'plain')
+  for (const side of [-1, 1]) {
+    box(-501.39 + side * 0.745, turf + 0.091, 123.16, 0.054, 0.029, 48.49, 0xeae5cf, 'plain')
+  }
+  for (const z of [92.42, 155.1]) slab(-493.625, turf + 0.081, z, 4.62, 9.75, 0xcaba92, 'tile')
+  slab(-493.805, turf + 0.075, 123.77, 2.69, 53.1, 0xae493b, 'plain')
   for (let i = -1; i <= 1; i++)
-    box(-493.76 + i * 1.238, turf + 0.091, 123.84, 0.071, 0.029, 53, 0xeae5cf, 'plain')
+    box(-493.805 + i * 1.29, turf + 0.091, 123.77, 0.071, 0.029, 52.9, 0xeae5cf, 'plain')
 }

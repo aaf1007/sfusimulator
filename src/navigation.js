@@ -363,7 +363,7 @@ function clearLine(g, from, to, origin) {
     const next = floorAt(x, z)
     if (
       Math.abs(next - y) > 0.264 ||
-      solid(x, next, z, g.parts ? 0.289 : 0.281) ||
+      solid(x, Math.max(y, next), z, g.parts ? 0.289 : 0.281) ||
       !insidePlanBounds(x, z)
     )
       return false

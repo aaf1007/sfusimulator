@@ -17,6 +17,8 @@ def shelf(x1,z1,x2,z2,level,extend):
  h[:]=h*(1-a)+a*level
 shelf(-484,82,-307,178,-19.4,12)
 shelf(-648,149,-510,230,-20.3,10)
+# The two runways west of the stadium share a flat apron with the sand pits.
+shelf(-504,84,-484,164,-19.4,6)
 shelf(-860,104,-728,176,-20.3,15)
 # Beedie Field and its dugouts are one terrace below Fields 2 and 4.
 shelf(-720,136,-644,212,-21.28,4)

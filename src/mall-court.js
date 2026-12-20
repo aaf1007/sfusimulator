@@ -62,6 +62,7 @@ function chair(x, y, z, a, paint) {
   }
   bar([-0.203, 0.358, -0.089], [0.203, 0.358, -0.089])
   spot(x, y, z, 1.055, 0.91, a)
+  block(x, y + 0.407, z, 0.438, 0.814, 0.486, a)
   sit(x, y, z, a, true)
 }
 function bistro(x, z, a, n = 3) {

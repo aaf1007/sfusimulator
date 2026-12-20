@@ -4,7 +4,7 @@ import {
   layer,
   box,
   wall,
-  beam,
+  beam, handrail,
   slab,
   stair,
   sign,
@@ -166,6 +166,7 @@ function eastWalk() {
       theta,
     )
     box((a + b) / 2, y + r / 2 - 2.5, q * 10.88, b - a, 5, 0.3, stone, 'stone', 0, 0, theta)
+    block((a + b) / 2, y - 2.5, q * 10.88, b - a, 5, 0.3)
     for (let x of [71, 76, 81, 86, 91]) {
       const h = 2.08 + (x - a) * slope
       wall(x, h + 0.26, q * 10.46, 4.99, 0.52, 0.8, 0xc7bdaa)
@@ -403,7 +404,7 @@ function lightCourt() {
   slab(85.431, h, -40.804, 14.068, 3.057, 0xb5ada1, 'tile', 0.337)
   slab(86.193, h, -36.407, 3.248, 6.024, 0xb5ada1, 'tile', 0.334)
   for (let x of [78.616, 80.63, 82.644]) {
-    beam([x, y + 0.947, bottom], [x, h + 0.947, top], 0.045, metal)
+    handrail([x, y + 0.947, bottom], [x, h + 0.947, top], 0.045, metal)
     for (let j = 0; j <= 7; j++) {
       let z = bottom + (len * j) / 7,
         H = y + ((h - y) * j) / 7

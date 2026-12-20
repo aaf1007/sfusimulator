@@ -14,7 +14,7 @@ import {
   lightStone,
   layer,
 } from './kit.js'
-import { block, railBarrier, terrain } from './space.js'
+import { block, railBarrier, terrain, slopedBlock } from './space.js'
 import { entry, entrances } from './mall.js'
 import { deciduous, bench, bin, flowers, lamp } from './garden.js'
 
@@ -48,8 +48,10 @@ function staircase(x, start, end, y1, y2, width) {
       beam([px, h, z], [px, h + 0.84, z], 0.035, metal)
     }
     const theta = -Math.atan((y2 - y1) / run)
+    const edge = px + q * 0.29
+    slopedBlock([edge, y1 - 0.18, start], [edge, y2 - 0.18, end], 0.23, 0.78 / Math.cos(theta))
     box(
-      px + q * 0.29,
+      edge,
       (y1 + y2) / 2 - 0.18,
       (end + start) / 2,
       0.23,

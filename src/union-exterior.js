@@ -6,7 +6,7 @@ import { block, floor } from './space.js'
 import {
   PI,
   box,
-  beam,
+  beam, handrail,
   wall,
   slab,
   stair,
@@ -475,7 +475,8 @@ function gradedSteps(x, z, axis) {
       const k = s * (w / 2 - 0.082)
       const start = a - t * 6,
         end = a + t * 6
-      for (const h of [0.588, 1.001]) beam(point(start, y1 + h, k), point(end, y2 + h, k), 0.036, alloy)
+      handrail(point(start, y1 + 1.001, k), point(end, y2 + 1.001, k), 0.036, alloy)
+      beam(point(start, y1 + 0.588, k), point(end, y2 + 0.588, k), 0.036, alloy)
       for (let j = 0; j <= 4; j++) {
         const [a, b, c] = point(start + j * t * 3, y1 - 0.48125 * j, k)
         wall(a, b + 0.5, c, 0.053, 1.015, 0.056, rib, 'plain')
@@ -485,8 +486,9 @@ function gradedSteps(x, z, axis) {
   slab(x, high - 1.925, z, axis === 'x' ? 1.453 : w, axis === 'x' ? w : 1.453, 0xc0bbb6, 'deckTile')
   for (const s of [-1, 1]) {
     const k = s * (w / 2 - 0.082)
-    for (const h of [0.588, 1.001])
-      beam(point(-0.726, high - 1.925 + h, k), point(0.726, high - 1.925 + h, k), 0.036, alloy)
+    const landing = high - 1.925
+    handrail(point(-0.726, landing + 1.001, k), point(0.726, landing + 1.001, k), 0.036, alloy)
+    beam(point(-0.726, landing + 0.588, k), point(0.726, landing + 0.588, k), 0.036, alloy)
   }
 }
 function southDrive(entry) {

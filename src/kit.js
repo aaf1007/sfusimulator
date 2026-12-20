@@ -6,7 +6,7 @@ import { addLight, indoorUniforms, irradiance } from './illumination.js'
 import * as T from 'three'
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js'
 import earcut from 'earcut'
-import { block, floor, overhang, stairCeiling, walkSurface } from './space.js'
+import { block, floor, overhang, stairCeiling, walkSurface, railBarrier } from './space.js'
 
 export const TAU = Math.PI * 2,
   PI = Math.PI
@@ -552,6 +552,10 @@ export function beam(a, b, r, c = metal, m = 'plain', r2 = r, n = 7) {
   transform.scale.set(s, v.length(), s)
   transform.quaternion.setFromUnitVectors(new V(0, 1, 0), v.normalize())
   batch((geos[id] ??= new T.CylinderGeometry(a0, b0, 1, n)), m, c)
+}
+export function handrail(a, b, radius, color = metal) {
+  beam(a, b, radius, color)
+  railBarrier(a, b, 2 * radius)
 }
 export function blob(x, y, z, w, h, d, c, m = 'leaf', detail = 0, yaw = 0, pitch = 0, roll = 0) {
   if (!geos['b' + detail]) {

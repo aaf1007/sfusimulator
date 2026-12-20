@@ -176,10 +176,22 @@ try {
     // These are single-level playing surfaces, including the sloped
     // school site. Measure the field itself, not its bounding rectangle.
     for (const [id, sport, , rings] of data.sport) {
-      if (!['tennis', 'softball', 'basketball', 'roller_hockey', 'soccer'].includes(sport)) continue
+      if (!['tennis', 'softball', 'basketball', 'roller_hockey', 'soccer', 'athletics'].includes(sport))
+        continue
       if (!rings) throw new Error('No playing surface for ' + id)
       const heights = rings[0].map(([x, z]) => space.floorAt(x, z))
       check('field grade', id, Math.max(...heights) - Math.min(...heights) < 0.02, true)
+    }
+    // The school field has two pairs of goals facing across its width.
+    for (const [x, z, sign] of [
+      [611.21, -131.54, -1],
+      [622.68, -83.60, 1],
+      [655.36, -142.11, -1],
+      [666.84, -94.16, 1],
+    ]) {
+      const y = space.floorAt(x, z)
+      check('goal clearance', x, space.solid(x, y, z, space.outdoorRadius), false)
+      check('goal net', x, space.solid(x + sign * 0.28, y, z + sign * 1.16, 0.15), true)
     }
     // The gallery, bus bays and covered footbridges have custom supports.
     const custom = new Set(['737379800', '1039764755', '1575167805', ...exchangeShelters])

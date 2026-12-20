@@ -7,7 +7,7 @@ import {
   stair,
   polygon,
   PI,
-  beam,
+  beam, handrail,
   cyl,
   sign,
   layer,
@@ -232,7 +232,8 @@ function grounds() {
   stair((a + b) * 0.5, axis, level, -6, d, 4.593, 'x', 16, 0xbfb8af, 'stepStone')
   for (const s of [-1, 1]) {
     const z = axis + s * 2.171
-    for (const offset of [0.56, 0.983]) beam([a, level + offset, z], [b, -6 + offset, z], 0.033, steel)
+    handrail([a, level + 0.983, z], [b, -6 + 0.983, z], 0.033, steel)
+    beam([a, level + 0.56, z], [b, -6 + 0.56, z], 0.033, steel)
     for (let j = 0; j <= 4; j++) {
       const x = a + (d * j) / 4,
         h = level + ((-6 - level) * j) / 4

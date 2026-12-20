@@ -40,12 +40,14 @@ export function deciduous(x, y, z, h = 9, color = pick(maples), slim = false) {
   for (let k = 0; k < 11; k++) {
     const a = k * 2.4,
       level = k / 11,
-      b = h * (0.42 + 0.51 * level) + rand(-0.045, 0.045) * h
+      b = Math.max(Math.min(2.4, h * 0.79), h * (0.42 + 0.51 * level + rand(-0.045, 0.045)))
     const reach = h * w * (0.77 - 0.45 * level) * rand(0.66, 1)
     const dx = reach * Math.sin(a),
       dz = reach * Math.cos(a)
     const branch = [x + dx, y + b, z + dz]
-    beam([x + 0.02 * h, y + b * 0.47, z], branch, 0.39 * r, trunk, 'bark', r * 0.13, 6)
+    // Keep the low forks of the small courtyard maples above the path.
+    const fork = Math.min(h * 0.68, Math.max(2.03, b * 0.47))
+    beam([x + (0.04 * fork) / 0.73, y + fork, z], branch, 0.39 * r, trunk, 'bark', r * 0.13, 6)
     const s = h * w * (1 - 0.42 * level) * rand(0.44, 0.74)
     if (!slim)
       blob(
@@ -64,7 +66,7 @@ export function deciduous(x, y, z, h = 9, color = pick(maples), slim = false) {
         d = rand(0.18, 1.03) * s,
         scale = rand(0.72, 1.44) * s
       const endX = x + dx + d * Math.sin(a2),
-        endY = y + b + rand(-0.65, 0.66) * s,
+        endY = y + Math.max(Math.min(2.05, h * 0.71), b + rand(-0.65, 0.66) * s),
         endZ = z + dz + d * Math.cos(a2)
       if (j % 4 === 0) beam(branch, [endX, endY, endZ], 0.022, trunk, 'bark', 0.009, 4)
       leaves(
