@@ -131,7 +131,7 @@ export const stops = [
   {
     where: 'scope',
     name: 'Trottier Observatory',
-    place: 'Science courtyard',
+    place: 'Science Courtyard',
     day: 2.045,
     a: [102.584, 3.871, 11.055, 119.756, 6.325, 23.438, 59],
     b: [108.252, 3.859, 10.063, 119.977, 6.22, 23.582, 55],
@@ -154,7 +154,7 @@ export const stops = [
     b: [-391.92, -7.644, 11.911, -392.878, -4.911, -16.191, 64],
   },
   {
-    where: 'pond',
+    where: 'gardens',
     name: 'AQ Gardens',
     place: 'The quadrangle in snow',
     day: 2.65,
@@ -163,7 +163,7 @@ export const stops = [
     b: [-21.358, 1.764, -13.41, -38.091, 3.973, -25.187, 47],
   },
   {
-    where: 'pond',
+    where: 'quad',
     name: 'Academic Quadrangle',
     place: 'Burnaby Mountain at dusk',
     day: 3.196,

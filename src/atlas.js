@@ -17,6 +17,7 @@ export const scenes = [
     'CML Convocation graduation mall plaza',
   ],
   ['quad', 'Academic Quadrangle', 'Upper gallery', -54, 4, -PI / 2, 'AQ courtyard'],
+  ['gardens', 'AQ Gardens', 'West garden', -20.8, -10.5, 0.72, 'Academic Quadrangle garden'],
   ['grove', 'Quadrangle Garden', 'Northeast grove', 29.47, -14.37, 0.051, 'AQ courtyard square garden'],
   [
     'knoll',
@@ -440,7 +441,7 @@ export function atlas(indoors, outlines = []) {
       if (normalized(item.title) === q) return item.kind === 'building' ? 0 : 1
       if (normalized(item.code) === q && item.kind === 'building') return 0
       if (item.room && normalized(item.room.id) === q) return 1
-      if (item.otherNames.includes(q)) return 1
+      if (item.otherNames.includes(q) || normalized(item.room?.feature) === q) return 1
       if (item.kind === 'floor' && floorQuery(item, q)) return /level|floor/.test(q) ? 0.5 : 1.5
       if (a.includes(q)) return 2
       if (a.some((t) => t.startsWith(q))) return 3

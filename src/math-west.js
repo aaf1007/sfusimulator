@@ -415,7 +415,8 @@ function southWalk(coordinates) {
     const { part, label } = coordinates(x, 14.031, PI / 2)
     part(0, 2.471, 0, 2.454, 0.371, 0.075, ink)
     label('Math West     ↑', 0, 2.478, 0.052, 2.242, 0.252, '#262b31', '#fff')
-    label('Rotunda    /    AQ     ↑', 0, 2.478, -0.052, 2.253, 0.277, '#262b31', '#fff', PI)
+    const east = x < -278 ? 'Rotunda    /    AQ     ↑' : 'Convocation Mall    /    AQ     ↑'
+    label(east, 0, 2.478, -0.052, 2.253, 0.277, '#262b31', '#fff', PI)
     for (let s of [-1, 1]) part(s * 0.817, 2.788, 0, 0.019, 0.412, 0.023, silver)
   }
   const turn = coordinates(-259.431, 9.197, 0)

@@ -79,13 +79,12 @@ try {
         const features = []
         for (let q of wing.rooms) {
           const { room: r } = q
-          const title =
-            r.feature ||
-            (['SCP', 'SCC', 'SCB', 'SCK'].includes(r.b) ? 'SSC ' + r.id : floors.roomName(r))
+          const title = r.feature || floors.roomName(r)
           features.push({ ...q, title })
         }
         for (let q of wing.areas) {
           const title =
+            q.area.label ||
             {
               'Library Stacks': 'Book stacks',
               'Library Study Area': 'Study space',

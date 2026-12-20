@@ -19,8 +19,13 @@ try {
   await page.keyboard.press('ArrowLeft')
   await page.keyboard.press('Escape')
   assert.ok(await button('start').isVisible())
-  const { stops, clipped } = await page.evaluate(() => {
+  const { stops, clipped } = await page.evaluate(async () => {
     const q = window.qa
+    const { stops } = await import('/src/tour.js')
+    for (const [index, stop] of stops.entries()) {
+      const point = q.atlas.scenes.find((scene) => scene.title === stop.name)
+      if (point && point !== q.tour.items[index]) throw Error('Wrong tour destination for ' + stop.name)
+    }
     q.manual = true
     const clipped = []
     for (let i = 0; i < q.tour.items.length; i++)

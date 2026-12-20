@@ -215,7 +215,10 @@ export function directory(panel, { game, atlas, chart, go, mark, pin, initial, v
         `<div class="none"><strong>No matches</strong><p>Try a building code or room number, like WMC or 3182.</p></div>`)
     list.scrollTop = 0
     if (q && results.length) choose(results[0])
-    else if (q) choose(null)
+    else if (q) {
+      if (beforeSearch) Object.assign(s, beforeSearch)
+      choose(null)
+    }
   }
   list.addEventListener('click', (e) => {
     const jump = e.target.closest('[data-jump]'),
@@ -287,13 +290,15 @@ export function directory(panel, { game, atlas, chart, go, mark, pin, initial, v
   $('#zoom-in').onclick = () => setScale(s.scale * 1.6)
   $('#zoom-out').onclick = () => setScale(s.scale / 1.6)
   $('#here').onclick = () => {
-    choose(null)
+    input.value = ''
+    filter = p.plan?.code || null
+    tab = p.level ? 'rooms' : 'point'
     s.x = p.x
     s.z = p.z
     s.level = p.level
     s.scale = p.plan ? 8 : 2.35
-    floorHead()
-    invalidate()
+    choose(null)
+    rows()
   }
   canvas.addEventListener(
     'wheel',

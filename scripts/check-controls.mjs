@@ -82,6 +82,58 @@ try {
     return checks
   })
   console.log(result)
+  await page.close()
+  const phone = await browser.newPage({
+    viewport: { width: 360, height: 740 },
+    isMobile: true,
+    hasTouch: true,
+  })
+  phone.on('pageerror', (e) => errors.push(e.message))
+  await phone.goto(site)
+  await phone.waitForFunction(() => window.qa?.game, null, { timeout: 90000 })
+  await phone.locator('[data-act=start]').first().tap()
+  await phone.locator('#stick').waitFor()
+  const cdp = await phone.context().newCDPSession(phone)
+  const dispatch = (type, touchPoints) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints })
+  const center = async (selector, id) => {
+    const button = phone.locator(selector).first()
+    await button.waitFor({ state: 'visible', timeout: 3000 })
+    const { x, y, width, height } = await button.boundingBox()
+    return { x: x + width / 2, y: y + height / 2, id }
+  }
+  for (const [width, height] of [
+    [360, 740],
+    [740, 360],
+  ]) {
+    await phone.setViewportSize({ width, height })
+    await phone.evaluate(
+      () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))),
+    )
+    const stick = await center('#stick', 1)
+    const held = { ...stick, y: stick.y - 70 }
+    const tap = async (selector) => {
+      const finger = await center(selector, 2)
+      await dispatch('touchStart', [held, finger])
+      await dispatch('touchEnd', [finger])
+    }
+    const sprint = (value) =>
+      phone.waitForFunction((on) => document.body.classList.contains('sprinting') === on, value, {
+        timeout: 3000,
+      })
+    await dispatch('touchStart', [stick])
+    await dispatch('touchMove', [held])
+    await sprint(true)
+    await tap('.open-menu')
+    await sprint(false)
+    await tap('.resume')
+    await phone.waitForFunction(() => qa.ui.active(), null, { timeout: 3000 })
+    assert.equal(await phone.locator('#stick i').evaluate((el) => el.style.transform), '')
+    await dispatch('touchMove', [{ ...held, x: held.x + 16 }])
+    await sprint(true)
+    await dispatch('touchEnd', [])
+    await sprint(false)
+  }
+  console.log('Second-finger pause and joystick recovery passed in portrait and landscape')
   assert.deepEqual(errors, [])
 } finally {
   await browser.close()

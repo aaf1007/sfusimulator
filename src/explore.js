@@ -468,7 +468,8 @@ export function explorer({ camera, atlas, data, setFloor, outfit, settings, audi
     locate(x, z, yaw, pitch, mode, supportHeight(x, z, y, p.plan ? 0.244 : 0.264))
   }
   function seatedView(target) {
-    if (target.desk || target.outdoor) return [target.angle, target.desk ? -0.144 : 0.016]
+    // Only tiered lecture seats look toward a room's presentation wall.
+    if (target.desk || !target.room) return [target.angle, target.desk ? -0.144 : 0.016]
     const [u, v, , , , rise, rows] = target.room.fit
     return [
       yawTo(target.x, target.z, u, v),
