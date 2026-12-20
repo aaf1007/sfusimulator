@@ -14,10 +14,12 @@ import {
 } from './space.js'
 import { walkGrid, wingAt, wingFor } from './inside.js'
 import { elevatorStop } from './elevators.js'
+import { inPassage } from './underpasses.js'
 import { canUseTransportLift, transportLift, transportStopAt } from './transport-lift.js'
 import { nearest, position as gridPoint, route, routeToDoor, sample } from './navigation.js'
 
 const rejoinDistance = 2.53
+const liftCost = 12
 const levelTolerance = 1.84
 const distance = ([x, z], [u, v]) => Math.hypot(x - u, z - v)
 function pathLength(points) {
@@ -295,7 +297,7 @@ function liftTrip(g, p, target, walk) {
   const across = (a) => Math.hypot(a.x - stops[0].x, a.z - stops[0].z)
   // Avoid extra searches unless the lift could save at least a few
   // seconds, even with an unobstructed path to and from the car.
-  const limit = walk.length ? pathLength(walk) - 12 : Infinity
+  const limit = walk.length ? pathLength(walk) - liftCost : Infinity
   if (across(p) + across(target) >= limit) return
 
   function shortest(point, routeFor, budget) {
@@ -402,23 +404,42 @@ export function guidance(game, atlas, outside) {
     }
     return { metres: Math.hypot(across, rise), walk: false }
   }
-  function approach(pin) {
-    if (entrances.length === 1) return entrances[0].door
-    const plan = outside && p.mode !== 'fly' && entrances.length > 1
-      ? routeToDoor(outside, p, entrances)
-      : null
-    if (!plan) return activeDoor ?? atlas.closestDoor(pin.level, p.x, p.z, pin)
-
-    path = fromPlayer(outside, p, plan.door, plan.line)
-    if (!activeDoor || activeDoor === plan.door) return plan.door
-    // On a detour, keep the current door if the walks are nearly tied.
-    // Compare routes around the walls only when the straight line can win.
-    const limit = pathLength(path) + rejoinDistance
-    if (Math.hypot(activeDoor.x - p.x, activeDoor.z - p.z) > limit) return plan.door
+  // A multi-source grid search cannot distinguish an entrance in the
+  // parkade from one on the plaza above it. Compare the actual approaches,
+  // including the two walking legs of a ride on the bus island lift.
+  function stackedApproach() {
+    let best
+    for (const { door, inside } of entrances) {
+      const line = fromPlayer(outside, p, door)
+      const ride = liftTrip(outside, p, door, line)
+      if (!ride && !line.length) continue
+      const metres = ride ? ride.metres + liftCost : pathLength(line)
+      const cost = metres + inside - (door === activeDoor ? rejoinDistance : 0)
+      if (!best || cost < best.cost) best = { door, line, ride, cost }
+    }
+    return best
+  }
+  // On a detour, keep the current door if the walks are nearly tied.
+  // Only trace the previous route if even the straight line could win.
+  function retainDoor({ door, line }) {
+    const current = { door, line: fromPlayer(outside, p, door, line) }
+    if (!activeDoor || activeDoor === door) return current
+    const limit = pathLength(current.line) + rejoinDistance
+    if (Math.hypot(activeDoor.x - p.x, activeDoor.z - p.z) > limit) return current
     const previous = fromPlayer(outside, p, activeDoor)
-    if (!previous.length || pathLength(previous) > limit) return plan.door
-    path = previous
-    return activeDoor
+    if (!previous.length || pathLength(previous) > limit) return current
+    return { door: activeDoor, line: previous }
+  }
+  function approach(pin) {
+    const fallback = () => ({ door: activeDoor ?? atlas.closestDoor(pin.level, p.x, p.z, pin) })
+    if (entrances.length === 1) return { door: entrances[0].door }
+    if (!outside || p.mode === 'fly' || !entrances.length) return fallback()
+    if (entrances.some(({ door }) => inPassage(door))) return stackedApproach() ?? fallback()
+    const plan = routeToDoor(outside, p, entrances)
+    if (!plan) return fallback()
+
+    const { door, line } = retainDoor(plan)
+    return { door, line, ride: line.length ? liftTrip(outside, p, door, line) : null }
   }
   function deviation() {
     return path.length > 1 ? advance(p, path) : Infinity
@@ -463,10 +484,10 @@ export function guidance(game, atlas, outside) {
       const enter = here && entrances.some(({ door }) => door === here)
       const offRoute = error > rejoinDistance && performance.now() > recheck
       if (!activeDoor || (here !== activeDoor && (enter || offRoute))) {
-        path = []
-        activeDoor = enter ? here : approach(pin)
-        transfer = path.length && !enter ? liftTrip(outside, p, activeDoor, path) : null
-        if (transfer) path = transfer.path
+        const plan = enter ? { door: here } : approach(pin)
+        activeDoor = plan.door
+        transfer = plan.ride
+        path = transfer?.path ?? plan.line ?? []
         error = deviation()
         recheck = 0
       }

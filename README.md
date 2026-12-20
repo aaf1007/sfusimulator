@@ -35,7 +35,9 @@ For a longer walk, start in **AQ 3149** and pin **BLU 10031**. Follow the dots t
 
 At an elevator, press <kbd>E</kbd> or tap **Elevator** to see the floors it serves. The guide highlights **Destination** for a direct ride or **Change here** when you need a second elevator. Follow the guide to the next car after you step out. Inside a building, select **All floors** or press <kbd>Q</kbd> to switch wings or choose any floor.
 
-At the Transportation Centre, search for **TC Elevator** or tap its map pin to choose the bus island (1000), the south corridor to West Mall and Central Parkade (2000), or the upper walk to Convocation Mall (3000). **Exit here** marks the stop where you continue on foot. **Central Parkade Walk** leads to the pedestrian side. **Central Parkade** takes you to the vehicle gate on Gaglardi Way.
+At the Transportation Centre, search for **TC Elevator** or tap its map pin to choose the bus island (1000), the south corridor to West Mall and Central Parkade (2000), or the upper walk to Convocation Mall (3000). **Exit here** marks the stop where you continue on foot. **Central Parkade** takes you to the vehicle gate on Gaglardi Way.
+
+For the SFU Bookstore and MBC Food Court, follow **Central Parkade Walk** past the parked cars and enter Maggie Benston Centre on Level 2000. Search **MBC 2000 entrance** to go straight to the doors. The entrance on Convocation Mall opens onto Level 3000.
 
 ## Controls
 

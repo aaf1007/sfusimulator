@@ -2,7 +2,7 @@ import { PI, box, wall, slab, sign } from './kit.js'
 import { floor } from './space.js'
 import { elevatorFront } from './elevators.js'
 import { transportLift } from './transport-lift.js'
-import { parked } from './vehicles.js'
+import { parkadeBay } from './underpasses.js'
 
 const middle = transportLift.stops[1].y
 const concrete = 0xb8af9e,
@@ -74,41 +74,14 @@ function southWindows() {
   box(x, middle + 1.12, 17.292, 86.74, 0.051, 0.113, frame, 'plain')
 }
 
-// The mapped Central Parkade path ends under Convocation Mall, well
-// south of the car ramp. The public walk stops at the parking screen.
-function parkadeLanding() {
-  const x = -212.57
-  slab(-208.84, middle, 12.97, 9, 8.912, 0x6f6d69, 'plaza')
-  for (const [z, colour, kind] of [
-    [10.51, 0xa9b2bf, 1],
-    [13.24, 0x263746, 0],
-    [15.93, 0x963e33, 0],
-  ]) {
-    parked(-207.45, middle, z, -PI / 2, colour, kind)
-    box(-207.46, middle + 0.01, z - 1.306, 5.56, 0.02, 0.097, 0xeee3bd, 'plain')
-  }
-  box(-210.8, middle + 3.28, 13.05, 0.473, 0.178, 8.05, 0xffefda, 'lit')
-  for (const u of [-213.82, -219.19]) {
-    wall(u, middle + 1.694, 13.067, 0.736, 3.447, 0.799, concrete)
-    box(u, middle + 1.713, 13.067, 0.749, 0.448, 0.835, red, 'plain')
-  }
-  wall(x, middle + 1.85, 15.115, 0.154, 3.732, 4.733, 0xa4b4b7, 'clearRail')
-  for (let i = -4; i <= 4; i++) {
-    box(x - 0.076, middle + 1.714, 15.115 + i * 0.516, 0.102, 3.509, 0.044, frame, 'plain')
-  }
-  for (const h of [0.162, 1.021, 2.34, 2.921])
-    box(x - 0.106, middle + h, 15.113, 0.138, 0.095, 4.734, frame, 'plain')
-  sign('Central Parkade', x - 0.187, middle + 2.444, 15.633, 2.761, 0.505, -PI / 2, '#a51c31')
-}
-
 export function transportWalk() {
   const start = -326.47,
-    end = -212.54
+    end = parkadeBay.west
   slab((start + end) / 2, middle, 15.837, end - start, 3.635, 0xc0b9ae, 'tile', 0.15)
   wall(-296.3, middle + 1.303, 14.183, 60.34, 2.797, 0.366, concrete)
   wall(-253.42, middle + 1.303, 14.183, 19.231, 2.797, 0.366, concrete)
   // The sheltered stretch under the mall is narrower than the parking bay.
-  wall(-228.25, middle + 1.442, 13.893, 31.51, 3.11, 0.384, concrete)
+  wall((-244 + end) / 2, middle + 1.442, 13.893, end + 244, 3.11, 0.384, concrete)
   for (const [a, b] of [
     [start, -266.13],
     [-262.99, -244],
@@ -146,5 +119,4 @@ export function transportWalk() {
   }
   southWindows()
   islandLift()
-  parkadeLanding()
 }

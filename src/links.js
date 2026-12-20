@@ -1,4 +1,6 @@
 import { cores } from './arcades.js'
+import { centralParkade } from './central-parkade.js'
+import { parkadeBay } from './underpasses.js'
 import { PI, box, wall, slab, cyl, sign, stone, glass, lightStone, layer } from './kit.js'
 import { terrain } from './space.js'
 import { staircase } from './exterior-stairs.js'
@@ -54,18 +56,18 @@ function concourse() {
   const plinth = (west, east, north, south, top, base) =>
     wall((west + east) / 2, (top + base) / 2, (north + south) / 2,
       east - west, top - base, south - north, 0x998e7e)
-  for (const [west, east, edge, back, top] of [
+  for (const [west, east, edge, back, top, south = 17.218] of [
     [-244, -221.4445, 18.15, 13.84, -6.1],
-    [-221.4445, -213.4, 19, 13.84, -5.14],
-    [-213.4, -204.38, 19, 8.63, -5.14],
+    [-221.4445, parkadeBay.west, 19, 13.84, -5.14],
+    [parkadeBay.west, parkadeBay.east, 19, parkadeBay.north, -5.14, parkadeBay.south],
   ]) {
     const base = top - 9.72
     plinth(west, east, -edge, back, top, base)
-    plinth(west, east, 17.218, edge, top, base)
-    plinth(west, east, back, 17.218, top, top - 0.52)
-    plinth(west, east, back, 17.218, -9.587, base)
+    plinth(west, east, south, edge, top, base)
+    plinth(west, east, back, south, top, top - 0.52)
+    plinth(west, east, back, south, -9.587, base)
   }
-  plinth(-204.38, -130.1075, -19, 19, -5.14, -14.86)
+  plinth(parkadeBay.east, -130.1075, -19, 19, -5.14, -14.86)
   plinth(-129.985, -95.115, -18.605, 18.605, -6.1, -15.82)
   staircase(-236.5, 18.49, 34.05, -6, terrain(-236.5, 34.05), 6.3)
   staircase(-236.5, -18.49, -34.05, -6, terrain(-236.5, -34.05), 6.3)
@@ -92,5 +94,6 @@ export function links(indoors) {
   layer('out')
   concourse()
   departments()
+  centralParkade(entry)
   for (const door of entrances) if (!indoors[door.level]) throw Error('Unknown floor ' + door.level)
 }

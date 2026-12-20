@@ -49,6 +49,7 @@ const transomSigns = new Set([
   'DAC-100',
   'DC-3000',
   'LDC-03',
+  'MBC-02',
   'RCB-06',
   'RCB-07',
   'RCB-09',

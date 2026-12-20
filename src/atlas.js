@@ -356,6 +356,7 @@ const placeAliases = {
   'biology-9000': ['Biology 9000', 'Shrum Biology 9000', 'SCB 9000', 'SSCB 9000'],
   'aq-halpern': ['Halpern to AQ', 'AQ Halpern entrance'],
   'rcb-terrace': ['Brown Hall terrace', 'RCB upper entrance'],
+  'mbc-2000': ['MBC 2000 entrance', 'MBC parkade', 'Bookstore entrance'],
   scope: ['Science Courtyard', 'Science plaza'],
 }
 const playingFields = {
@@ -616,6 +617,7 @@ export function atlas(indoors, outlines = [], sports = []) {
     const { title, code, aliases, room } = item
     const names = item.kind === 'building' ? buildingAliases[code] : placeAliases[item.key]
     item.otherNames = (names || []).map(normalized)
+    if (title.startsWith('SFU ')) item.otherNames.push(normalized(title.slice(4)))
     item.terms = [
       title,
       code,
@@ -668,8 +670,11 @@ export function atlas(indoors, outlines = [], sports = []) {
     // A walk via the garden can save a long detour around the AQ. A direct
     // visit to Shrum 9000 should leave through a door on its own concourse.
     const concourse = forExit && aim && shrumConcourse(level, aim.z, aim.room)
+    // The bookstore and mall entrances face stacked walks. Either
+    // entrance leads to the MBC lifts, so compare both on the way in.
+    const stacked = !forExit && level.startsWith('MBC-')
     const onFloor = entries.filter((q) =>
-      q.gallery ? !concourse && (level !== 'AQ-04' || q.gallery.south) : q.level === level,
+      q.gallery ? !concourse && (level !== 'AQ-04' || q.gallery.south) : stacked || q.level === level,
     )
     const matched = onFloor.filter(
       (d) => d.wingRooms?.includes(aim?.room?.id) || (d.wingArea && d.wingArea === aim?.area?.id),
@@ -682,10 +687,12 @@ export function atlas(indoors, outlines = [], sports = []) {
         : onFloor.length
           ? onFloor
           : entries.filter((d) => !d.wingArea)
-    return list.map((door) => ({
-      door,
-      inside: aim?.room || aim?.area ? Math.hypot(door.x - aim.x, door.z - aim.z) * 1.24 : 0,
-    }))
+    return list.map((door) => {
+      const walk = aim?.room || aim?.area ? Math.hypot(door.x - aim.x, door.z - aim.z) * 1.24 : 0
+      // Prefer the right storey when the extra walk is less than a flight of stairs.
+      const stairs = stacked && door.level !== level ? 12 : 0
+      return { door, inside: walk + stairs }
+    })
   }
   const closestDoor = (level, x, z, aim, options) => {
     const score = ({ door, inside }) => Math.hypot(door.x - x, door.z - z) + inside
@@ -736,8 +743,6 @@ export function atlas(indoors, outlines = [], sports = []) {
       }
     }
     if (nearby) return [nearby.title, nearby.subtitle]
-    if (inSouthCorridor(x, z, y) && x >= -326.47)
-      return [x < -244 ? 'Transportation Centre' : 'Central Parkade', 'South corridor']
     let portal = null,
       dist = 6.08
     for (const door of entrances) {
@@ -750,7 +755,11 @@ export function atlas(indoors, outlines = [], sports = []) {
     }
     if (portal && shrumConcourse(portal.level, portal.z))
       return ['Shrum Science Centre', '9000 Level entrance']
+    if (portal?.level.startsWith('MBC-'))
+      return [indoors[portal.level].name, levelName(portal.level, indoors[portal.level]) + ' entrance']
     if (portal) return [indoors[portal.level].name, 'Entrance']
+    if (inSouthCorridor(x, z, y) && x >= -326.47)
+      return [x < -244 ? 'Transportation Centre' : 'Central Parkade', 'South corridor']
     if (y > -0.4 && z >= -100.61 && z <= -80.33 && x >= -77.12 && x <= -47.71)
       return ['Robert C. Brown Hall', 'Upper terrace']
     if (y < -11 && Math.abs(z) < 23 && (Math.abs(x + 299.46) < 6 || Math.abs(x + 259.1) < 6))
