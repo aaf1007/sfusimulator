@@ -372,8 +372,20 @@ try {
   // Cornerstone has a manually modelled podium. The other stepped
   // apartments have 41 upper levels with their own starting elevation.
   assert.ok(result.terraces >= 41)
+  // At short landscape sizes the first close button may be hidden by CSS.
+  await page.setViewportSize({ width: 720, height: 420 })
   await page.keyboard.press('m')
   const search = page.locator('#finder')
+  await search.waitFor()
+  assert.ok(await search.evaluate((input) => document.activeElement === input))
+  for (const key of ['Shift+Tab', 'Tab']) {
+    await page.keyboard.press(key)
+    assert.ok(await page.evaluate(() => document.activeElement.closest('#panel') !== null))
+  }
+  await page.keyboard.press('Escape')
+  assert.ok(await page.evaluate(() => document.activeElement === document.querySelector('#world')))
+  await page.setViewportSize({ width: 1320, height: 820 })
+  await page.keyboard.press('m')
   await search.waitFor()
   for (const clear of ['button', 'delete', 'escape']) {
     await search.fill('AQ 3182')
@@ -406,6 +418,17 @@ try {
   assert.equal(await page.locator('.map-name').innerText(), 'Burnaby campus')
   await search.fill('SSCB 9200')
   assert.match(await page.locator('#map-list .map-row').first().innerText(), /Shrum 9000/)
+  await search.press('Escape')
+  await page.keyboard.press('Escape')
+  await page.evaluate(() => window.qa.game.go(window.qa.atlas.search('AQ 3182')[0]))
+  await page.keyboard.press('j')
+  const picker = page.locator('.seat-picker canvas')
+  await picker.waitFor({ timeout: 5000 })
+  assert.ok(await picker.evaluate((canvas) => document.activeElement === canvas))
+  await page.keyboard.press('Shift+Tab')
+  assert.ok(await page.evaluate(() => document.activeElement.matches('#panel .dismiss')))
+  await page.keyboard.press('Tab')
+  assert.ok(await picker.evaluate((canvas) => document.activeElement === canvas))
   assert.deepEqual(errors, [])
 } finally {
   await browser.close()

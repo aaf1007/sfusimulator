@@ -415,7 +415,7 @@ export function directory(panel, { game, atlas, chart, go, mark, pin, initial, v
     filter = null
     rows()
     input.focus({ preventScroll: true })
-  } else if (initial !== 'levels' && innerWidth > 820 && matchMedia('(pointer:fine)').matches)
+  } else if (initial !== 'levels' && matchMedia('(pointer:fine)').matches)
     input.focus({ preventScroll: true })
   const observer = new ResizeObserver(resize)
   observer.observe(canvas)
