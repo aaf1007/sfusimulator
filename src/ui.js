@@ -185,10 +185,11 @@ export function interfaceUI({
         atlas,
         pin,
         change: (item) => {
-          const move = () => {
-            guide.reset()
-            travel(() => game.go(item, null, item.wing ? null : pin), item.title)
-          }
+          const move = () =>
+            travel(() => {
+              guide.reset()
+              game.go(item, null, item.wing ? null : pin)
+            }, item.title)
           if (item.level) visit([item.level], move)
           else move()
         },
@@ -251,6 +252,11 @@ export function interfaceUI({
     pin = null
     state()
   }
+  function roundBlocksTravel() {
+    if (!p.competing) return false
+    toast('Choose End round in Campus before travelling.')
+    return true
+  }
   async function travel(fn, label) {
     if (transition) return
     lesson.hide()
@@ -261,6 +267,8 @@ export function interfaceUI({
     release()
     await nextFrame()
     try {
+      // An opponent can accept between closing the map and the fade.
+      if (roundBlocksTravel()) return
       fn()
       audio.tap(true)
       state()
@@ -297,12 +305,12 @@ export function interfaceUI({
   }
   function go(item) {
     if (hub.blocks('go')) return toast('End the challenge before using fast travel.')
-    if (!item || transition) return
+    if (!item || transition || roundBlocksTravel()) return
     visit([item.level], () => {
-      party?.cancelRound?.()
-      pin = null
-      guide.reset()
+      party?.withdrawChallenge?.()
       travel(() => {
+        pin = null
+        guide.reset()
         if (!p.ready) game.start()
         game.go(item)
       }, item.title)
@@ -415,6 +423,7 @@ export function interfaceUI({
       tour.act(name, go)
       return
     }
+    if (['levels', 'outside', 'fly'].includes(name) && roundBlocksTravel()) return
     if (hub.blocks(name)) {
       toast('Finish or end the challenge first.')
       return
@@ -585,7 +594,7 @@ export function interfaceUI({
         toast(p.mode === 'first' ? 'First person' : 'Third person')
         break
       case 'fly': {
-        party?.cancelRound?.()
+        party?.withdrawChallenge?.()
         const { x, z } = p
         if (!game.flight()) toast('Go outside to fly')
         else if (p.mode === 'fly') toast('Flight · Space to rise, Z to descend')

@@ -445,9 +445,8 @@ export function onlineCampus(view) {
       state.tab = state.me ? 'chat' : 'campus'
       actions.open('friends')
     },
-    cancelRound() {
-      if (state.round) send({ type: 'cancel', invitation: state.round.invitation })
-      else if (state.challenge?.outgoing) send({ type: 'cancel', invitation: state.challenge.invitation })
+    withdrawChallenge() {
+      if (state.challenge?.outgoing) send({ type: 'cancel', invitation: state.challenge.invitation })
     },
   }
 }

@@ -84,9 +84,9 @@ export function challenges({
     result = null
   }
   function free(id) {
+    if (p.competing) return toast('Finish the current game first.')
     const needGym = id === 'ball' && (!courtAt(p) || p.seat)
     if (needGym && !atlas.interiors.ready('LDC-01')) return visit(['LDC-01'], () => free(id))
-    if (p.competing) return toast('Finish the current game first.')
     if (!p.ready) play()
     else close()
     games.reset()

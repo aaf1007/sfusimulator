@@ -134,7 +134,23 @@ async function delayedMeet(event) {
     } else {
       if (event === 'round') {
         await el('.match-banner').waitFor()
+        // Map browsing is still available. Neither a travel shortcut
+        // nor a selected destination should end the other player's game.
+        await click('.locator')
+        await el('#finder').fill('AQ 3182')
+        await el('[data-pick="0"]').waitFor()
+        await page.keyboard.press('Enter')
+        await see('#message.visible', 'End round')
+        await button('Close map')
+        for (const key of ['r', 'f']) {
+          await page.keyboard.press(key)
+          await see('#message.visible', 'End round')
+        }
         assert.equal(await page.evaluate(() => net.results.length), 0)
+        await click('.match-banner')
+        await button('End round')
+        await wait(() => net.results.length === 1)
+        assert.equal(await page.evaluate(() => net.results[0].reason), 'Round cancelled')
       } else {
         await el('.campus-panel h2').waitFor()
         await button('Close')
@@ -153,7 +169,7 @@ async function delayedMeet(event) {
 
 try {
   for (const event of ['move', 'leave', 'change floor', 'round']) await delayedMeet(event)
-  console.log('Delayed Meet follows room changes, preserves routes, and yields to accepted rounds')
+  console.log('Delayed Meet follows room changes and preserves routes. Active rounds block fast travel')
   const a = await visitor(false),
     b = await visitor(true)
   // A browser error should increase a category without sending its text.
