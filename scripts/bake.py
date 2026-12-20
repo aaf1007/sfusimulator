@@ -120,7 +120,18 @@ shelf(192,-72,276,-60,3.017,7)
 shelf(304,125,349,158,-6.712,4)
 shelf(346,126,356,157,-6.699,4)
 shelf(304,137,313,151,-6.549,5)
+# Keep the uphill lawn clear of the ASB bike rack. Cut the bank back
+# from the lower walk and the last step by the north doors.
+shelf(208,64,220,64,2.06,4)
+shelf(160,68,236,68,-1.51,4)
+# The east end of the Kinesiology walk meets a steep bank. The two
+# landings and the stair across the garden sit on different terraces.
+shelf(144,56,144,60,-3.08,4)
+shelf(156,88,156,104,-5.67,4)
+shelf(160,96,164,104,-2.95-2.82*np.clip((Z-95)/7,0,1),4)
+shelf(164,88,168,92,-2.65,4)
 # Keep the slopes outside the concrete landings at the science complex.
+shelf(112,176,112,180,-10.84,4)
 shelf(156,200,160,204,-11.366,4)
 shelf(200,212,208,216,-12.052,4)
 shelf(216,184,221,187,-9.246,4)
