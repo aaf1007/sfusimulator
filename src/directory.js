@@ -59,6 +59,8 @@ export function directory(panel, { game, atlas, chart, outdoorDistance, go, mark
   }
   function resize() {
     Object.assign(s, rescale(canvas))
+    const tools = $('.carto-actions')
+    s.tools = { left: tools.offsetLeft, top: tools.offsetTop, bottom: tools.offsetTop + tools.offsetHeight }
     invalidate()
   }
   function constrain() {
@@ -170,8 +172,8 @@ export function directory(panel, { game, atlas, chart, outdoorDistance, go, mark
           // zoom controls and destination card, including on small screens.
           const short = s.h < 400,
             margin = short ? 170 : 207
-          s.scale = clamp(Math.min((s.w - 113) / (w + 4), (s.h - margin) / (d + 4)), 0.39, 22)
-          s.x = x0 + w / 2 + 13 / s.scale
+          s.scale = clamp(Math.min((s.w - 127) / (w + 4), (s.h - margin) / (d + 4)), 0.39, 22)
+          s.x = x0 + w / 2 + 19 / s.scale
           s.z = z0 + d / 2 + (short ? 3 : 5) / s.scale
         }
       } else s.scale = Math.max(s.scale > 4.5 ? 1.67 : s.scale, 1.65)
@@ -356,14 +358,16 @@ export function directory(panel, { game, atlas, chart, outdoorDistance, go, mark
     pick(x, y) {
       const a = chart.hit(s, x, y)
       if (a?.kind === 'passage') {
-        const { level, code, point, s: dx, c: dz } = a.peer,
+        const door = a.peer,
           scale = s.scale
-        showBuilding(atlas.byCode[code], level, a.peer)
+        showBuilding(atlas.byCode[door.code], door.level, door)
         if (scale > 5) {
+          // Keep the destination card and look into the new corridor.
+          // Anchor the return arrow to the doorway at any zoom, leaving
+          // room for the map controls and the card on short screens.
           s.scale = scale
-          s.x = point.x + (dx * s.w * 0.213) / scale
-          s.z = point.z + (dz * s.h * 0.197 + 17) / scale
-          choose(null)
+          s.x = door.x + (13 + door.s * Math.max(0, s.w - 210) * 0.27) / scale
+          s.z = door.z + (17 + door.c * Math.max(0, s.h - 210) * 0.27) / scale
         }
       } else if (a?.kind === 'building') showBuilding(a)
       else {
