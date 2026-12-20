@@ -121,7 +121,8 @@ async function delayedMeet(event) {
       pose = pond
       await wait(() => net.frames.at(-1)?.peers[0]?.pose.level === '')
     } else {
-      racer.send({ type: 'answer', accept: true })
+      const { invitation } = racer.messages.findLast((m) => m.type === 'challenge')
+      racer.send({ type: 'answer', accept: true, invitation })
       await wait(() => net.rounds.length === 1)
       await dialog.waitFor({ state: 'detached' })
     }

@@ -280,7 +280,8 @@ export function onlinePanel(node, service, { close, meet, play, open }) {
       }
     } else
       button(card, 'End round', () => {
-        send({ type: 'cancel' })
+        if (state.round !== match) return
+        send({ type: 'cancel', invitation: match.invitation })
         close()
       })
   }

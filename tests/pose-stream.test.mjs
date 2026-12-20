@@ -147,7 +147,8 @@ test('a hidden or blocked player leaves the cache and reappears with a fresh bas
   b.move(pose(8), 0)
   walk.tick(0)
   a.send({ type: 'challenge', peer: b.id, kind: 'hide' }, 100)
-  b.send({ type: 'answer', accept: true }, 200)
+  const { invitation } = b.events.findLast((m) => m.type === 'challenge')
+  b.send({ type: 'answer', accept: true, invitation }, 200)
   const { release } = b.user.round
   walk.tick(300)
   assert.deepEqual(a.last().packet, ['f', 0])

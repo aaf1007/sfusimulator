@@ -45,7 +45,8 @@ function campus() {
     c = join(null, at(5))
   function start(kind = 'tag', chaser = a, runner = b) {
     chaser.send({ type: 'challenge', kind, peer: runner.id }, 100)
-    runner.send({ type: 'answer', accept: true }, 200)
+    const { invitation } = runner.last('challenge')
+    runner.send({ type: 'answer', accept: true, invitation }, 200)
     return runner.last('round')
   }
   return { a, b, c, start, walk, reports }
@@ -140,7 +141,7 @@ test('Declining a challenge suppresses a repeat prompt', () => {
   const { a, b } = campus()
   const m = { type: 'challenge', kind: 'tag', peer: b.id }
   a.send(m)
-  b.send({ type: 'answer', accept: false })
+  b.send({ type: 'answer', accept: false, invitation: b.last('challenge').invitation })
   a.send(m, 500)
   assert.equal(b.events.filter((q) => q.type === 'challenge').length, 1)
   assert.ok(!a.user.round)
@@ -164,6 +165,45 @@ for (const kind of ['tag', 'hide']) {
     a.send({ type: 'challenge', peer: c.id, kind }, 12400)
     c.send({ type: 'answer', accept: true, invitation: c.last('challenge').invitation }, 12500)
     assert.equal(c.last('round').peer, a.id)
+  })
+  test(`${kind} ignores late replies without an ID when another player has invited the runner`, () => {
+    const { a, b, c } = campus()
+    a.send({ type: 'challenge', peer: b.id, kind })
+    a.send({ type: 'cancel', invitation: a.last('challengeSent').invitation }, 200)
+    c.send({ type: 'challenge', peer: b.id, kind }, 300)
+    const { invitation } = b.last('challenge')
+    for (const accept of [true, false]) {
+      b.send({ type: 'answer', accept }, 400)
+      assert.equal(b.user.invite?.id, invitation)
+      assert.equal(c.user.invite?.id, invitation)
+      assert.match(b.last('notice').text, /reload/i)
+      assert.ok(!b.user.round && !c.user.round)
+    }
+    b.send({ type: 'answer', accept: true, invitation }, 500)
+    assert.equal(b.last('round').peer, c.id)
+  })
+  test(`${kind} limits withdrawal and acceptance to the current rematch`, () => {
+    const { a, b } = campus()
+    const offer = { type: 'challenge', peer: b.id, kind }
+    a.send(offer)
+    const old = a.last('challengeSent').invitation
+    b.send({ type: 'answer', accept: false, invitation: old }, 200)
+    a.send(offer, 12500)
+    const { invitation } = a.last('challengeSent')
+    assert.notEqual(old, invitation)
+    for (const stale of [old, undefined]) {
+      a.send({ type: 'cancel', invitation: stale }, 12600)
+      b.send({ type: 'answer', accept: true, invitation: stale }, 12700)
+      assert.equal(a.user.invite?.id, invitation)
+      assert.equal(b.user.invite?.id, invitation)
+    }
+    b.send({ type: 'answer', accept: true, invitation }, 12800)
+    assert.equal(a.last('round').invitation, invitation)
+    assert.equal(b.last('round').invitation, invitation)
+    b.send({ type: 'cancel', invitation: old }, 12900)
+    assert.ok(b.user.round)
+    b.send({ type: 'cancel', invitation }, 13000)
+    assert.equal(a.last('result').reason, 'Round cancelled')
   })
   test(`${kind} cannot start from a withdrawn invitation or answer for another player`, () => {
     const { a, b, c } = campus()
@@ -216,15 +256,27 @@ for (const event of ['withdraw', 'leave', 'block', 'timeout']) {
   test(`A pending invitation clears for both players on ${event}`, () => {
     const { a, b, c, walk } = campus()
     a.send({ type: 'challenge', peer: b.id, kind: 'hide' }, 200)
-    if (event === 'withdraw') a.send({ type: 'cancel' }, 300)
+    const { invitation } = b.last('challenge')
+    if (event === 'withdraw') a.send({ type: 'cancel', invitation }, 300)
     if (event === 'leave') walk.leave(a.user, 'Disconnected')
     if (event === 'block') walk.blocks(a.id, [b.id])
     if (event === 'timeout') walk.tick(15200)
     assert.ok(!a.user.invite && !b.user.invite)
-    b.send({ type: 'answer', accept: true }, 15300)
+    b.send({ type: 'answer', accept: true, invitation }, 15300)
     assert.ok(!b.user.round)
     c.send({ type: 'challenge', peer: b.id, kind: 'tag' }, 15400)
     assert.equal(b.last('challenge').from, c.id)
+  })
+}
+for (const role of ['chaser', 'runner']) {
+  test(`The other player is notified if the ${role} leaves with a challenge pending`, () => {
+    const { a, b, walk } = campus()
+    a.send({ type: 'challenge', peer: b.id, kind: 'tag' })
+    const [leaving, staying] = role === 'chaser' ? [a, b] : [b, a]
+    walk.leave(leaving.user, 'Disconnected')
+    assert.equal(staying.user.invite, null)
+    assert.equal(staying.last('challengeEnded').invitation, a.last('challengeSent').invitation)
+    assert.match(staying.last('notice').text, /left/)
   })
 }
 test('Chat ignores forged identity and enforces proximity, cooldowns, blocking and report evidence', () => {

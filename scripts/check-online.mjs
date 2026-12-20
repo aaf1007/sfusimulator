@@ -60,14 +60,15 @@ try {
   await delay(160)
   a.send({ type: 'challenge', peer: originalID, kind: 'tag' })
   await wait(() => b.messages.some((m) => m.type === 'challenge'), 'tag invitation')
-  b.send({ type: 'answer', accept: true })
+  const { invitation } = b.messages.findLast((m) => m.type === 'challenge')
+  b.send({ type: 'answer', accept: true, invitation })
   await wait(
     () => b.messages.some((m) => m.type === 'round') && a.messages.some((m) => m.type === 'round'),
     'tag',
   )
   const outsider = rest.at(-1)
   await outsider.enter({ mode: 'private', room })
-  b.send({ type: 'cancel' })
+  b.send({ type: 'cancel', invitation })
   await wait(() => a.messages.some((m) => m.type === 'result'), 'round cancellation')
   assert.ok(!outsider.messages.some((m) => m.type === 'result'))
   await a.post('friend', { action: 'block', peer: originalID })

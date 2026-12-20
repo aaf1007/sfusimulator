@@ -62,14 +62,15 @@ export function expireInvitation(player, now) {
 
 export function cancelChallenge(player, invitation, now) {
   if (player.round) {
-    // A withdrawal can race the other player's acceptance.
+    // A withdrawal can race acceptance. Older clients also use an
+    // unqualified cancel to leave an active round.
     if (invitation === undefined || invitation === player.round.invitation)
       finish(player.round, 'Round cancelled')
     return
   }
   expireInvitation(player, now)
   const invite = player.invite
-  if (invite?.chaser !== player || (invitation !== undefined && invite.id !== invitation)) return
+  if (invite?.chaser !== player || invite.id !== invitation) return
   clearInvitation(invite)
   invite.runner.notice('Challenge withdrawn.')
 }
@@ -95,10 +96,11 @@ export function challenge(chaser, runner, kind, now) {
 export function answer(runner, { accept, invitation }, now) {
   expireInvitation(runner, now)
   const invite = runner.invite
-  // Older clients reply without a token. A late reply from a newer client
-  // must never accept or dismiss a different player's invitation.
-  if (invite?.runner !== runner || (invitation !== undefined && invite.id !== invitation))
-    return runner.notice('That challenge expired.')
+  // Even the same pair can have a new invitation by the time a reply
+  // arrives. An older client cannot identify which offer it displayed.
+  if (invite?.runner !== runner) return runner.notice('That challenge expired.')
+  if (invitation === undefined) return runner.notice('Reload the game to answer this challenge.')
+  if (invite.id !== invitation) return runner.notice('That challenge expired.')
   const { chaser, kind } = invite
   clearInvitation(invite)
   if (accept !== true) return chaser.notice('Challenge declined.')
@@ -124,6 +126,7 @@ export function answer(runner, { accept, invitation }, now) {
     const other = player === chaser ? runner : chaser
     player.send({
       type: 'round',
+      invitation: invite.id,
       kind,
       chasing: player === chaser,
       peer: other.id,

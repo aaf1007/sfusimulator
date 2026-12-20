@@ -204,7 +204,7 @@ export function onlineCampus(view) {
         break
       case 'round':
         if (actions.busy()) {
-          send({ type: 'cancel' })
+          send({ type: 'cancel', invitation: m.invitation })
           return
         }
         actions.close()
@@ -446,7 +446,7 @@ export function onlineCampus(view) {
       actions.open('friends')
     },
     cancelRound() {
-      if (state.round) send({ type: 'cancel' })
+      if (state.round) send({ type: 'cancel', invitation: state.round.invitation })
       else if (state.challenge?.outgoing) send({ type: 'cancel', invitation: state.challenge.invitation })
     },
   }

@@ -77,7 +77,12 @@ export class Walk {
     if (!p || this.players.get(p.id) !== p) return
     this.players.delete(p.id)
     finish(p.round, 'Player left')
-    clearInvitation(p.invite)
+    if (p.invite) {
+      const { chaser, runner } = p.invite
+      const other = p === chaser ? runner : chaser
+      clearInvitation(p.invite)
+      other.notice('Challenge ended. The other player left.')
+    }
     p.close(code, reason)
     this.release(p)
     if (!this.players.size) this.boards.clear()
