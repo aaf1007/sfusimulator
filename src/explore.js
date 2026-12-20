@@ -1,3 +1,4 @@
+import { canUseTransportLift, transportLift, transportStopAt } from './transport-lift.js'
 import { boardIn } from './boards.js'
 import { nearest, position } from './navigation.js'
 import { balconyAt, stadiumRoof, inSouthCorridor } from './underpasses.js'
@@ -57,6 +58,16 @@ const yawTo = (x, z, a, b) => Math.atan2(x - a, z - b)
 // When a bench and a doorway are close together the nearby seat wins
 // unless the player is closer to the door. Leave a small bias for entries.
 export function outdoorInteraction(p) {
+  const { x, z } = transportLift
+  if (
+    p.x > x &&
+    drag(p, x, z) < 2.52 &&
+    canUseTransportLift(p) &&
+    transportStopAt(p) &&
+    !crossesWall(p, x + 0.31, z, 0.045)
+  ) {
+    return { type: 'levels', text: 'Elevator · Choose floor', target: { x, z, lift: transportLift } }
+  }
   let hint = null,
     range = 1.495
   for (const b of benches) {

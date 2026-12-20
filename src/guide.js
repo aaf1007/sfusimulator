@@ -14,6 +14,7 @@ import {
 } from './space.js'
 import { walkGrid, wingAt, wingFor } from './inside.js'
 import { elevatorStop } from './elevators.js'
+import { canUseTransportLift, transportLift, transportStopAt } from './transport-lift.js'
 import { nearest, position as gridPoint, route, routeToDoor, sample } from './navigation.js'
 
 const rejoinDistance = 2.53
@@ -283,12 +284,54 @@ function connectedPath(g, p, target, stairs) {
   }
   return line
 }
+
+// Compare both walks to the lift with the continuous route. Its three
+// stops share a map coordinate, but are on separate pedestrian networks.
+// Keep this out of route(): riders and background walkers need a path
+// they can traverse without opening a floor chooser.
+function liftTrip(g, p, target, walk) {
+  if (!g?.bridges || !canUseTransportLift(p)) return
+  const stops = transportLift.stops
+  const across = (a) => Math.hypot(a.x - stops[0].x, a.z - stops[0].z)
+  // Avoid extra searches unless the lift could save at least a few
+  // seconds, even with an unobstructed path to and from the car.
+  const limit = walk.length ? pathLength(walk) - 12 : Infinity
+  if (across(p) + across(target) >= limit) return
+
+  function shortest(point, routeFor, budget) {
+    let best
+    const lowerBound = across(point)
+    if (lowerBound >= budget) return
+    const here = transportStopAt(point)
+    const candidates = here ? [here, ...stops.filter((stop) => stop !== here)] : stops
+    for (const stop of candidates) {
+      if (stop === here && lowerBound < stop.arrivalRadius)
+        return { stop, line: [[point.x, point.z], [stop.x, stop.z]], metres: lowerBound }
+      const line = routeFor(stop)
+      if (line.length < 2) continue
+      const metres = pathLength(line)
+      if (metres >= budget) continue
+      best = { stop, line, metres }
+      if (metres <= lowerBound + 0.75) break
+      budget = metres
+    }
+    return best
+  }
+  const board = shortest(p, (stop) => fromPlayer(g, p, stop), limit - across(target))
+  if (!board) return
+  const leave = shortest(target, (stop) => route(g, stop, target), limit - board.metres)
+  if (!leave || board.stop === leave.stop) return
+  return { from: board.stop, to: leave.stop, path: board.line, metres: board.metres + leave.metres }
+}
+
 export function guidance(game, atlas, outside) {
   const { p } = game,
     markers = trail()
   let active,
     activeLevel,
     wasFlying,
+    liftAvailable,
+    transfer,
     activeDoor,
     entrances,
     selectedLeg,
@@ -336,7 +379,7 @@ export function guidance(game, atlas, outside) {
   }
   function reset() {
     markers.hide()
-    active = activeDoor = selectedLeg = null
+    active = activeDoor = selectedLeg = transfer = null
     p.path = null
     path = []
     recheck = 0
@@ -351,6 +394,8 @@ export function guidance(game, atlas, outside) {
       const points = fromPlayer(outside, p, pin)
       if (points.length > 1) {
         points[0] = [p.x, p.z]
+        const ride = liftTrip(outside, p, pin, points)
+        if (ride) return { metres: Math.ceil(ride.metres), elevator: ride.to.number }
         const metres = Math.ceil(pathLength(points))
         if (metres > across && metres >= Math.abs(rise)) return { metres, walk: true }
       }
@@ -384,11 +429,17 @@ export function guidance(game, atlas, outside) {
       return null
     }
     const flying = p.mode === 'fly'
-    if (active !== pin || activeLevel !== p.level || wasFlying !== flying) {
+    const walking = canUseTransportLift(p)
+    const atCar = p.hint?.target?.lift === transportLift && transportStopAt(p)
+    if (
+      active !== pin || activeLevel !== p.level || wasFlying !== flying || liftAvailable !== walking ||
+      (transfer && atCar && transfer.from !== atCar)
+    ) {
       reset()
       active = pin
       activeLevel = p.level
       wasFlying = flying
+      liftAvailable = walking
       entrances = !p.plan && pin.level ? atlas.doorsFor(pin.level, pin) : []
     }
     function prompt(title, act) {
@@ -414,6 +465,8 @@ export function guidance(game, atlas, outside) {
       if (!activeDoor || (here !== activeDoor && (enter || offRoute))) {
         path = []
         activeDoor = enter ? here : approach(pin)
+        transfer = path.length && !enter ? liftTrip(outside, p, activeDoor, path) : null
+        if (transfer) path = transfer.path
         error = deviation()
         recheck = 0
       }
@@ -493,7 +546,14 @@ export function guidance(game, atlas, outside) {
         (error > (p.plan ? 0.76 : rejoinDistance) || (p.grounded && blockedAhead(p, path[1])))
       ) {
         path = p.plan ? connectedPath(g, p, target, stairs) : fromPlayer(g, p, target)
+        transfer = p.plan ? null : liftTrip(g, p, target, path)
+        if (transfer) path = transfer.path
         recheck = performance.now() + (path.length > 1 ? 560 : 2500)
+      }
+      if (transfer) {
+        target = transfer.from
+        heading = 'Elevator to Level ' + transfer.to.number
+        if (atCar === transfer.from) return prompt(heading, 'interact')
       }
       if ((stairs || selectedLeg?.station) && !path.length) return changeFloor()
       if (path.length > 1) {
@@ -502,7 +562,7 @@ export function guidance(game, atlas, outside) {
         metres = pathLength(pts)
         next = pts[1]
         p.path = pts
-        markers.draw(pts, !!p.plan, metres, p.y, activeDoor, p.plan ? undefined : target.y)
+        markers.draw(pts, !!p.plan, metres, p.y, transfer ? null : activeDoor, p.plan ? undefined : target.y)
       } else {
         p.path = null
         markers.hide()
@@ -511,5 +571,5 @@ export function guidance(game, atlas, outside) {
     const angle = p.yaw - Math.atan2(p.x - next[0], p.z - next[1])
     return { title: heading + ' · ' + Math.max(1, Math.ceil(metres)) + ' m', angle, target }
   }
-  return { run, reset, outdoorDistance, hide: markers.hide }
+  return { run, reset, outdoorDistance, hide: markers.hide, recommendedStop: () => transfer?.to }
 }

@@ -1,5 +1,6 @@
 import { levelsAt } from './flights.js'
 import { groveTrees } from './terraces.js'
+import { transportLift } from './transport-lift.js'
 import { passagesAt } from './passages.js'
 import { inPolygon, clamp } from './space.js'
 import { PI, TAU } from './kit.js'
@@ -222,7 +223,9 @@ function showCode(code, scale) {
   if (scale < 0.34) return ['LIB', 'AQ', 'WMC', 'ASB', 'SUB', 'RCB', 'DC'].includes(code)
   return scale > 0.45 || code.length < 4
 }
-function showPoint({ key, exterior, entrance }, scale) {
+function showPoint(item, scale) {
+  const { key, exterior, entrance } = item
+  if (transportLift.stops.includes(item)) return scale >= 1.8 && item === transportLift.stops[0]
   if (exterior || entrance || key === 'west-outbound') return scale >= 1.8
   if (['bay-1', 'bay-2', 'bay-3'].includes(key)) return scale >= 2.4
   if (scale >= 0.69 && ['univercity', 'housing', 'discovery-park'].includes(key)) return false

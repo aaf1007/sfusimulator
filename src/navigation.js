@@ -417,9 +417,12 @@ function viaBalcony(g, a, b, from, to) {
   if (Math.abs(b.z - z) > 0.001) end.unshift([b.x, z])
   if (from === to) return [...start, ...end]
   const paths = []
-  for (const x of exits) {
-    const path = from ? route(g, { x, z }, b) : route(g, a, { x, z })
-    if (path.length) paths.push(from ? [...start, ...path] : [...path, ...end])
+  for (const [x, v] of exits) {
+    const landing = { x, z: v }
+    const path = from ? route(g, landing, b) : route(g, a, landing)
+    if (!path.length) continue
+    const corner = v === z ? [] : [[x, z]]
+    paths.push(from ? [...start, ...corner, ...path] : [...path, ...corner, ...end])
   }
   return shortest(paths)
 }
@@ -488,7 +491,7 @@ function viaPassage(g, a, b, from, to) {
   const paths = []
   const player = from ? a : b
   const exits = passage.turn
-    ? [passage.west, passage.east].map((end) => throughCorner(passage, player, end))
+    ? passage.exits.map((end) => throughCorner(passage, player, end))
     : [passage.start, passage.end].map((z) => passageExit(passage, player, z))
   for (const entry of exits) {
     if (!entry) continue

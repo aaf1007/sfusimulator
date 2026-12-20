@@ -1,9 +1,23 @@
 // The mall's ordinary paths pass underneath these walks. Only the
 // south balcony has a second exit at the Freedom Square end.
 export const balconyLevel = -2.688
+// The southern stair joins the gallery above the eastbound TC corridor.
+// Its last grid cell is the landing at z=13, before the two decks overlap.
+const southBalcony = {
+  side: 1,
+  west: -251.8,
+  east: -129.994,
+  z: 14.5,
+  exits: [
+    [-249.5, 13],
+    [-128.5, 14.5],
+  ],
+  turn: [-249.5, 14.5],
+  ceiling: balconyLevel,
+}
 export const mallWalks = [
-  { side: 1, west: -247.5, east: -129.994, z: 14.5, exits: [-249.5, -128.5] },
-  { side: -1, west: -247.5, east: -221.52, z: -15, exits: [-249.5] },
+  southBalcony,
+  { side: -1, west: -247.5, east: -221.52, z: -15, exits: [[-249.5, -15]] },
 ]
 export function balconyAt({ x, y, z }) {
   if (y == null || y < balconyLevel - 0.25) return
@@ -29,42 +43,68 @@ export function entranceTurn({ x, y, z }) {
 
 // Short transverse connections below raised decks. The top level retains
 // the ordinary walking grid. Keep a separate link for each usable opening.
+const eastTunnel = { start: -20.5, end: 19.5, xs: [-263, -255], ceiling: -11 }
 export const underpasses = [
   // The dining entrance crosses the path connecting the two side walks.
   { start: -6.5, end: 6.5, xs: [-577.5, -577, -576.5], ceiling: -7.4 },
   { start: -8, end: -20, xs: [-281.5, -279.5, -277.5, -275.5], ceiling: -9 },
-  { start: 8, end: 19.5, xs: [-281.5, -279.5, -277.5, -275.5], ceiling: -9 },
+  { start: 8, end: 19.5, xs: [-281.5, -279.5, -277.5, -275.5], ceiling: -10.6 },
   { start: -12, end: -19.5, xs: [-104, -100, -96.5], ceiling: -4.1 },
   // Leave room for the front wheel beside the long bench at the south end.
   { start: 61, end: 67, xs: [-90.5, -89.5, -88.5, -87.5, -87, -85, -84], ceiling: -3 },
   { start: 12, end: 18.5, xs: [-119, -115.5, -111.5, -108, -104, -100, -96.5], ceiling: -4.1 },
   // Sidewalks through both Gaglardi Way tunnels pass below the Rotunda stairs.
   { start: -20.5, end: 19.5, xs: [-303.5, -295.5], ceiling: -11 },
-  { start: -20.5, end: 19.5, xs: [-263, -255], ceiling: -11 },
+  eastTunnel,
 ]
 // The lower south corridor bends at the end of the parkade. The grid
 // holds the arcade above it. Keep the corner in paths in both directions.
 const southCorridor = {
-  west: [-460, 19.5],
+  exits: [
+    [-460, 19.5],
+    [-404, 15.5],
+  ],
   turn: [-458.5, 15.5],
-  east: [-404, 15.5],
   ceiling: -7.4,
 }
 
-export function inSouthCorridor(x, z, y) {
-  return (
+// The east arm comes back to the ordinary grid in the open courtyard.
+// At the lift shaft it sits between the bus island and the Rotunda.
+const transportWalk = {
+  exits: [[-382.5, 15.5]],
+  turn: [-382.5, 15.5],
+  ceiling: -7.4,
+}
+function corridorAt(x, z, y) {
+  if (!Number.isFinite(y)) return
+  if (
     y < southCorridor.ceiling &&
     x > -462.06 &&
-    x < southCorridor.east[0] &&
+    x < southCorridor.exits[1][0] &&
     z > 14.2 &&
     z < (x < -457.7 ? 18.45 : 17.9)
   )
+    return southCorridor
+  if (y < -10.6 || y >= transportWalk.ceiling) return
+  if (
+    (x > -381.1 && x < -212.6 && z > 14.01 && z < 17.9) ||
+    (x > -266.14 && x < -262.9 && z > 10.1 && z <= 14.01)
+  )
+    return transportWalk
+}
+export function inSouthCorridor(x, z, y) {
+  return !!corridorAt(x, z, y)
 }
 
+const bends = [southCorridor, southBalcony]
 const same = (a, b) => a[0] === b[0] && a[1] === b[1]
 export function passageTurn(a, b) {
-  const { west, turn, east } = southCorridor
-  if ((same(a, west) && same(b, east)) || (same(a, east) && same(b, west))) return turn
+  for (const {
+    exits: [west, east],
+    turn,
+  } of bends) {
+    if ((same(a, west) && same(b, east)) || (same(a, east) && same(b, west))) return turn
+  }
 }
 
 export function bridgeCells(index) {
@@ -75,15 +115,18 @@ export function bridgeCells(index) {
   }
   for (const { xs, start, end } of underpasses)
     for (const x of xs) link(index(x, start), index(x, end))
-  for (const { z, exits } of mallWalks) {
-    if (exits.length === 2) link(index(exits[0], z), index(exits[1], z))
-  }
-  link(index(...southCorridor.west), index(...southCorridor.east))
+  for (const {
+    exits: [west, east],
+  } of bends)
+    link(index(...west), index(...east))
   return list
 }
 export function inPassage(a) {
   if (!Number.isFinite(a.y)) return
-  if (inSouthCorridor(a.x, a.z, a.y)) return southCorridor
+  const corridor = corridorAt(a.x, a.z, a.y)
+  if (corridor) return corridor
+  // At street level the sidewalk widens behind the yellow columns.
+  if (a.y < -11 && a.x > -268.48 && a.x <= -265 && a.z > 10.21 && a.z < 18.34) return eastTunnel
   return underpasses.find(
     ({ start, end, ceiling, xs }) =>
       a.y < ceiling &&
@@ -94,20 +137,12 @@ export function inPassage(a) {
   )
 }
 export function clearance(a, b) {
-  const { west, turn, east, ceiling } = southCorridor
-  if (
-    (same(a, turn) && (same(b, west) || same(b, east))) ||
-    (same(b, turn) && (same(a, west) || same(a, east)))
-  )
-    return ceiling
+  for (const { exits, turn, ceiling } of bends) {
+    if (same(a, turn) && exits.some((exit) => same(exit, b))) return ceiling
+    if (same(b, turn) && exits.some((exit) => same(exit, a))) return ceiling
+  }
   const [x, z] = a,
     [u, v] = b
-  if (
-    z === v &&
-    x !== u &&
-    mallWalks.some((w) => w.z === z && w.exits.includes(x) && w.exits.includes(u))
-  )
-    return balconyLevel
   if (x === u)
     for (const { start, end, ceiling, xs } of underpasses) {
       if (xs.includes(x) && ((z === start && v === end) || (z === end && v === start))) return ceiling

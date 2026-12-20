@@ -8,6 +8,7 @@ try {
   const results = await page.evaluate(async () => {
     const { guidance } = await import('/src/guide.js')
     const { elevatorStop } = await import('/src/elevators.js')
+    const { transportLift } = await import('/src/transport-lift.js')
     const { game, atlas, space } = window.qa
     const { p } = game
     let now = 1000
@@ -36,7 +37,7 @@ try {
     ])
     const guide = guidance(game, atlas, window.qa.walking),
       results = []
-    const test = (from, to, { hz = 60, fast = false, rides = [], door } = {}) => {
+    const test = (from, to, { hz = 60, fast = false, rides = [], door, limit = Infinity } = {}) => {
       const cadence = fast ? Math.ceil(hz * 0.046) : 1
       const find = (key) =>
         outdoor.get(key) ||
@@ -52,10 +53,14 @@ try {
         game.go(atlas.index.get('floor/' + pin.level), entry, pin)
       } else game.go(item)
       if (!pin.level && item.x === pin.x && item.z === pin.z && item.y !== pin.y) {
+        game.update(1 / hz, now / 1000, { x: 0, z: 0, rise: 0, fast: false })
         const direction = guide.run(pin)
         const ribbon = p.path
         const preview = guide.outdoorDistance(pin)
-        if (!preview.walk || preview.metres < 10 || !direction.title.endsWith(' · ' + preview.metres + ' m'))
+        if (transportLift.stops.includes(pin)) {
+          if (preview.elevator !== pin.number || direction.title !== 'Elevator to Level ' + pin.number)
+            throw Error('Directions missed the lift to ' + pin.title)
+        } else if (!preview.walk || preview.metres < 10 || !direction.title.endsWith(' · ' + preview.metres + ' m'))
           throw Error('Map and walking guide disagree from ' + from + ' to ' + to)
         if (p.path !== ribbon || guide.outdoorDistance(item).metres > 0.01)
           throw Error('Map preview moved the active route or confused the current deck')
@@ -91,14 +96,17 @@ try {
           }
           if (step.act === 'interact' && p.hint?.target?.lift) {
             const { lift } = p.hint.target
-            const next = elevatorStop(lift, p.level, pin.level)
+            const island = lift === transportLift
+            const next = island ? guide.recommendedStop()?.id : elevatorStop(lift, p.level, pin.level)
             const floor = find(next)
-            if (!floor || next !== rides[taken++] || step.title !== 'Elevator to ' + floor.title) {
+            const label = island ? 'Level ' + floor?.number : floor?.title
+            if (!floor || next !== rides[taken++] || step.title !== 'Elevator to ' + label) {
               status = 'wrong elevator stop'
               break
             }
-            game.go({ ...floor, lift }, null, pin)
-            if (p.level !== next) {
+            guide.reset()
+            game.go(island ? floor : { ...floor, lift }, null, pin)
+            if (island ? p.level || Math.abs(p.y - floor.y) > 0.01 : p.level !== next) {
               status = 'wrong elevator arrival'
               break
             }
@@ -146,6 +154,7 @@ try {
           last = [p.x, p.z]
         }
       }
+      if (status === 'arrived' && distance > limit) status = 'detour'
       if (status === 'arrived' && taken !== rides.length) status = 'missed elevator'
       if (status === 'arrived' && pin.entrance && p.hint?.target?.guideName !== pin.aliases)
         status = 'out of reach of signed door'
@@ -235,6 +244,22 @@ try {
       test('Raised planter', 'Court shelter', { hz, fast: true })
       test('Court shelter', 'Upper arcade', { hz, fast: true })
       test('Upper arcade', 'Court shelter', { hz, fast: true })
+    }
+    // The island lift stays in the outdoor scene. Every ordered pair
+    // needs a ride, even though the stops have identical map coordinates.
+    for (const a of transportLift.stops)
+      for (const b of transportLift.stops)
+        if (a !== b) test(a.id, b.id, { rides: [b.id], limit: 1 })
+    const [street, middle, mall] = transportLift.stops
+    for (const hz of [24, 60]) {
+      const options = { hz, fast: hz === 24 }
+      test('point/west-transit', 'point/parkade-walk', { ...options, rides: [middle.id], limit: 130 })
+      test('point/parkade-walk', 'point/central-parkade', { ...options, rides: [street.id], limit: 75 })
+      test('point/central-parkade', 'point/fountain', { ...options, rides: [mall.id], limit: 60 })
+      test('South corridor', middle.id, { ...options, limit: 177 })
+      test(mall.id, 'point/fountain', { ...options, limit: 45 })
+      test('point/fountain', mall.id, { ...options, limit: 45 })
+      test('point/fountain', 'point/balcony', { ...options, limit: 125 })
     }
     // The upper and lower destinations have identical map coordinates.
     // The guide must lead the player around the stair turn in both directions.

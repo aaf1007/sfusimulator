@@ -49,14 +49,24 @@ function concourse() {
   entry('RCB-08', 'Robert C. Brown Hall', -8.656, -2.686, -106.302, PI / 2)
   entry('EDB-02', 'Education Building', 17.945, -2.69, -97.924, -PI / 2)
   for (let q of [-1, 1]) wall(q * 12.35, -0.9, -70.97, 7.74, 3.5, 0.54, stone)
-  // Retaining plinth around the upper deck.
-  for (let [x, z, w, d, h] of [
-    [-175.776, 0, 91.337, 38, -5.09],
-    [-233.4425, 0, 21.11, 36.3, -6.05],
-    [-112.55, 0, 34.87, 37.21, -6.05],
+  // Leave the middle storey open behind the south retaining wall.
+  // The south corridor runs below the fountain and ends at the parkade.
+  const plinth = (west, east, north, south, top, base) =>
+    wall((west + east) / 2, (top + base) / 2, (north + south) / 2,
+      east - west, top - base, south - north, 0x998e7e)
+  for (const [west, east, edge, back, top] of [
+    [-244, -221.4445, 18.15, 13.84, -6.1],
+    [-221.4445, -213.4, 19, 13.84, -5.14],
+    [-213.4, -204.38, 19, 8.63, -5.14],
   ]) {
-    wall(x, h - 4.91, z, w, 9.72, d, 0x998e7e)
+    const base = top - 9.72
+    plinth(west, east, -edge, back, top, base)
+    plinth(west, east, 17.218, edge, top, base)
+    plinth(west, east, back, 17.218, top, top - 0.52)
+    plinth(west, east, back, 17.218, -9.587, base)
   }
+  plinth(-204.38, -130.1075, -19, 19, -5.14, -14.86)
+  plinth(-129.985, -95.115, -18.605, 18.605, -6.1, -15.82)
   staircase(-236.5, 18.49, 34.05, -6, terrain(-236.5, 34.05), 6.3)
   staircase(-236.5, -18.49, -34.05, -6, terrain(-236.5, -34.05), 6.3)
   // West end of the parkade connects directly to Dining Commons.

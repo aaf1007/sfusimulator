@@ -139,13 +139,17 @@ export function interfaceUI({
       visible = seatPicker(panel, game, close, audio)
     } else if (name === 'levels') {
       floors(panel, {
-        lift,
+        lift: p.plan ? lift : p.hint.target.lift,
+        recommended: guide.recommendedStop(),
         allFloors: () => open('levels'),
         close,
         game,
         atlas,
         pin,
-        change: (item) => travel(() => game.go(item, null, item.wing ? null : pin), item.title),
+        change: (item) => {
+          guide.reset()
+          travel(() => game.go(item, null, item.wing ? null : pin), item.title)
+        },
       })
     } else if (['map', 'room'].includes(name)) {
       visible = directory(panel, {
@@ -375,7 +379,7 @@ export function interfaceUI({
     }
     if (name === 'board' && (!p.ready || !boardIn(p.room)?.surface)) return false
     if (name === 'seats' && (!p.ready || !hasSeats(p.room))) return false
-    if (name === 'levels' && !p.plan) name = 'map'
+    if (name === 'levels' && !p.plan && p.hint?.type !== 'levels') name = 'map'
     if (
       ['map', 'room', 'levels', 'settings', 'closet', 'help', 'about', 'seats', 'board'].includes(name)
     ) {

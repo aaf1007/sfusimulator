@@ -103,6 +103,53 @@ try {
   })
   assert.deepEqual(coverage, { banks: 36, stops: 131, directions: 416, approaches: 131 })
 
+  // The three TC stops share one marker. Picking another level should
+  // preview it, and the flat map must never claim a zero-distance arrival.
+  await page.evaluate(() => {
+    const { game, atlas } = window.qa
+    game.go(atlas.index.get('point/tc-lift-1000'))
+  })
+  const rows = page.locator('#panel .landing')
+  const atIsland = async (y) => {
+    await page.waitForFunction((height) => {
+      const { game, ui } = window.qa
+      const { p } = game
+      return ui.active() && !p.plan && Math.abs(p.y - height) < 0.01 && p.hint?.type === 'levels'
+    }, y)
+  }
+  await atIsland(-13.4)
+  await page.locator('.locator[data-act=map]').tap()
+  await page.locator('#here').tap()
+  await page.locator('#map-view').tap()
+  const results = page.locator('.map-row .pick b')
+  assert.deepEqual(await results.allTextContents(), ['TC Elevator · 1000', 'TC Elevator · 2000', 'TC Elevator · 3000'])
+  await results.last().tap()
+  assert.match(await page.locator('.selected-place').textContent(), /Via elevator · Level 3000/)
+  await page.locator('#mark').tap()
+  await atIsland(-13.4)
+  const pointer = page.locator('#pointer')
+  await pointer.filter({ hasText: 'Elevator to Level 3000' }).tap()
+  await rows.first().waitFor()
+  assert.equal(await rows.count(), 3)
+  assert.match(await page.locator('.landing[aria-current]').textContent(), /Level 1000/)
+  const target = page.locator('.landing.pinned')
+  assert.match(await target.textContent(), /Level 3000.*Destination/)
+  await target.tap()
+  await atIsland(-6.01)
+  await pointer.waitFor({ state: 'hidden' })
+
+  await page.locator('.locator[data-act=map]').tap()
+  await page.locator('#finder').fill('Central Parkade Walk')
+  await page.locator('#mark').tap()
+  await atIsland(-6.01)
+  await page.locator('.interact').tap()
+  assert.match(await target.textContent(), /Level 2000.*Exit here/)
+  await target.tap()
+  await atIsland(-9.35)
+  await pointer.filter({ hasText: 'Central Parkade Walk' }).waitFor()
+  await page.keyboard.press('KeyG')
+  await pointer.waitFor({ state: 'hidden' })
+
   // The north-east Library elevator ends at six. Q and All floors still offer seven.
   await page.evaluate(async () => {
     const { elevatorsAt } = await import('/src/elevators.js')
@@ -110,7 +157,6 @@ try {
     const { lift } = elevatorsAt('LIB-01').find((q) => !q.lift.levels.includes('LIB-07'))
     game.go({ ...atlas.index.get('floor/LIB-01'), lift })
   })
-  const rows = page.locator('#panel .landing')
   const call = async (level) => {
     await page.waitForFunction((key) => {
       const { game, ui } = window.qa
@@ -130,7 +176,7 @@ try {
   await page.locator('.all-floors').tap()
   await rows.filter({ hasText: 'Level 7000' }).first().waitFor()
   assert.deepEqual(errors, [])
-  console.log('Elevators', coverage, 'Library round trip and full directory passed')
+  console.log('Elevators', coverage, 'TC transfer, Library round trip and full directory passed')
 } finally {
   await browser.close()
 }

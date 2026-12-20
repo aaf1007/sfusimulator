@@ -1,6 +1,6 @@
 // The viewing balcony above the south doors connects Freedom Square to
 // the fountain. On the Library side the walk ends above the fountain.
-import { beam, box, slab, wall } from './kit.js'
+import { beam, box, slab, wall, sign, PI } from './kit.js'
 import { block, railBarrier } from './space.js'
 import { mallWalks, balconyLevel } from './underpasses.js'
 
@@ -18,8 +18,8 @@ function parapet(x, z, w, d) {
   box(x, balconyLevel + 0.84, z, w + 0.018, 0.033, d + 0.018, shade, 'plain')
 }
 
-// The return and the two short flights are solid all the way down to
-// the Rotunda. Leave room for the toes to project over the next riser.
+// The stair flights bear on the Rotunda. Leave room for the toes to
+// project over the next riser.
 function plinth(x, z, w, d, y) {
   const height = y - base + 0.1
   slab(x, y, z, w, d, 0xc6bfb4, 'stepStone', height)
@@ -74,15 +74,41 @@ function stairs(side) {
   handrail([-251.25, landing + rise, z(9.456)], [-251.15, landing + rise, z(9.55)])
 }
 
+// A pair of automatic doors, shown open between the first two piers.
+// The TC 3000 walk passes under the stair return towards the fountain.
+function mallEntrance(z) {
+  const x = -246.52
+  for (const side of [-1, 1]) {
+    const h = z + side * 1.332
+    wall(x, base + 1.153, h, 0.092, 2.306, 0.594, 0x91acba, 'clearRail')
+    for (const v of [-0.288, 0.288])
+      box(x, base + 1.153, h + v, 0.103, 2.306, 0.043, steel, 'plain')
+    for (const y of [0.084, 1.071, 2.298])
+      box(x, base + y, h, 0.106, y === 0.084 ? 0.168 : 0.062, 0.588, steel, 'plain')
+  }
+  wall(x, base + 2.595, z, 0.329, 0.694, 3.29, 0x3d4141, 'plain')
+  box(x, base + 2.329, z, 0.355, 0.06, 3.27, 0xb72835, 'plain')
+  sign('Convocation Mall   ↑', x - 0.171, base + 2.607, z + 0.211, 2.617, 0.433, -PI / 2, '#33373a')
+  sign('↑↓   TC elevator   ↑', x + 0.171, base + 2.607, z, 3.21, 0.433, PI / 2, '#33373a')
+}
+
 export function mallBalcony() {
   for (const { side, west, east } of mallWalks) {
     const z = axis + 14.81 * side,
       inner = z - 1.94 * side,
       outer = z + 1.94 * side
     stairs(side)
-    plinth((-251.8 + west) / 2, z, west + 251.8, 4.1, balconyLevel)
-    const mid = (west + east) / 2,
-      length = east - west
+    const start = -247.5
+    if (side > 0) {
+      plinth(-249.65, z - 1.52, 4.3, 1.06, balconyLevel)
+      slab(-249.65, balconyLevel, z + 0.53, 4.3, 3.04, 0xbdb9b2, 'deckTile', 0.389, { secondary: true })
+      box(-249.65, balconyLevel - 0.39, z + 0.53, 4.3, 0.026, 3.04, 0xb4ada4, 'soffit')
+      box(-249.65, -4.84, z - 0.975, 4.25, 0.104, 0.045, 0xaa212f, 'plain')
+      wall(-251.56, -4.573, outer - 0.18, 0.404, 2.953, 0.562, stone, 'aggregate')
+      mallEntrance(z)
+    } else plinth((-251.8 + west) / 2, z, west + 251.8, 4.1, balconyLevel)
+    const mid = (start + east) / 2,
+      length = east - start
     slab(mid, balconyLevel, z, length, 4.1, 0xbdb9b2, 'deckTile', 0.389, { secondary: true })
     box(mid, balconyLevel - 0.39, z, length, 0.026, 4.074, 0xb4ada4, 'soffit')
     for (const v of [inner, outer]) {

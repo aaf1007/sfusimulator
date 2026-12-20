@@ -5,6 +5,7 @@ import { entrances } from './mall.js'
 import { busBays } from './bus-bays.js'
 import { balconyAt, balconyLevel, stadiumRoof, inSouthCorridor } from './underpasses.js'
 import { park as parkCourt, school as schoolCourt } from './bolton.js'
+import { transportLift } from './transport-lift.js'
 import { exteriors } from './landmarks.js'
 import { roomName } from './inside.js'
 import { inPolygon } from './space.js'
@@ -214,6 +215,20 @@ scenes.push({
   thirdPitch: -0.093,
   arrivalRadius: 0.9,
   aliases: 'Central visitor parking underground parkade Gaglardi Way',
+})
+scenes.push(...transportLift.stops, {
+  id: 'point/parkade-walk',
+  kind: 'point',
+  key: 'parkade-walk',
+  title: 'Central Parkade Walk',
+  subtitle: 'South corridor · Level 2000',
+  aliases: 'Transportation Centre central parking pedestrian exit',
+  x: -216.4,
+  y: transportLift.stops[1].y,
+  z: 15.54,
+  yaw: -Math.PI / 2,
+  pitch: 0.031,
+  arrivalRadius: 1,
 })
 for (const bay of busBays) {
   const {
@@ -704,7 +719,7 @@ export function atlas(indoors, outlines = [], sports = []) {
       return ['West Gym steps', 'West Mall Visitor Parkade']
     if (y < -11 && Math.abs(x + 477.76) < 5.72 && z > -26 && z < -14)
       return ['West Mall Visitor Parkade', 'Entrance']
-    if (inSouthCorridor(x, z, y) && x < -405.8 && z < 17.9)
+    if (inSouthCorridor(x, z, y) && x < -326.47 && z < 17.9)
       return ['West Mall Centre', 'South corridor']
     if (x > -578.8 && x < -457.7 && Math.abs(z) >= 17.9 && Math.abs(z) <= 20.7 && y > -11)
       return ['West Mall Visitor Parkade', z < 0 ? 'North walk' : 'South walk']
@@ -721,6 +736,8 @@ export function atlas(indoors, outlines = [], sports = []) {
       }
     }
     if (nearby) return [nearby.title, nearby.subtitle]
+    if (inSouthCorridor(x, z, y) && x >= -326.47)
+      return [x < -244 ? 'Transportation Centre' : 'Central Parkade', 'South corridor']
     let portal = null,
       dist = 6.08
     for (const door of entrances) {
