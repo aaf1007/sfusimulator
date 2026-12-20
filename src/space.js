@@ -231,8 +231,11 @@ export function cameraDistance(origin, dir, length) {
     const x = origin.x + dir.x * t,
       y = origin.y + dir.y * t,
       z = origin.z + dir.z * t
+    // Keep a strip below the sightline clear of planter rims and rails.
+    // Narrow it near the player so a low wall behind them still allows a view.
+    const below = 0.12 + Math.min(0.32, t * 0.17)
     if (
-      solid(x, y - 0.12, z, 0.13, 0.24) ||
+      solid(x, y - below, z, 0.13, below + 0.12) ||
       y < floorAt(x, z, origin.y + 0.25) + 0.14 ||
       y + 0.14 >= ceilingAt(x, z, y - 0.14, 0.09, true)
     )

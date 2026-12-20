@@ -41,7 +41,7 @@ import { buildings } from './buildings.js'
 import { loadFloor, currentFloor, visitRoom } from './inside.js'
 import { makeGrade } from './grade.js'
 import * as T from 'three'
-import { scene, flush, breeze, time, group, night, detailRange } from './kit.js'
+import { scene, flush, breeze, time, group, night, detailRange, followDistance } from './kit.js'
 import { setTerrain } from './space.js'
 import { sky, lighting, shadowFocus } from './sky.js'
 import { quad, water } from './quad.js'
@@ -200,6 +200,9 @@ export async function boot(progress) {
   const grade = makeGrade(renderer, camera, lampTexture, settings)
   function draw() {
     const { x, y, z } = camera.position
+    const player = game?.p
+    followDistance.value =
+      player?.ready && player.mode === 'third' && !player.plan && !tour?.active ? player.distance : 0
     drawEntry(camera, day)
     if (!enclosed()) {
       detailRange(x, y, z, settings.quality)
