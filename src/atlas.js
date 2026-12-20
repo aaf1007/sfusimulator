@@ -91,7 +91,7 @@ export const scenes = [
     0.063,
     'SFU Simon Fraser entrance sign university Gaglardi',
   ],
-  ['west', 'West Mall Centre', 'Lower courtyard', -395.79, 11.21, -1.13, 'WMC business beedie'],
+  ['west', 'West Mall Centre', 'Lower courtyard', -398.59, 13.64, -0.94, 'WMC business beedie'],
   [
     'stadium',
     'Terry Fox Field',
@@ -759,7 +759,7 @@ export function atlas(indoors, interiors, outlines = [], sports = []) {
     if (x > -469 && x < -324 && Math.abs(z) < 28)
       return [
         'West Mall Centre',
-        x > -405.8 && x < -381 && z > -10 && z < 18 ? 'Lower courtyard' : 'Upper walkway',
+        x > -405.8 && x < -381 && z > -10 && z < 18 && y < -6.1 ? 'Lower courtyard' : 'Upper walkway',
       ]
     if (x > -490 && x < -296 && z > 70 && z < 181) return ['Terry Fox Field', 'SFU Stadium']
     if (x >= -323 && x < -244 && Math.abs(z) < 44) return ['Transportation Centre', 'Rotunda']

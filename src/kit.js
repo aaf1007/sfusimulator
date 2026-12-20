@@ -6,7 +6,7 @@ import { addLight, indoorUniforms, irradiance } from './illumination.js'
 import * as T from 'three'
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js'
 import earcut from 'earcut'
-import { block, floor, overhang, stairCeiling, walkSurface, railBarrier } from './space.js'
+import { block, floor, overhang, lowCeiling, walkSurface, railBarrier } from './space.js'
 
 export const TAU = Math.PI * 2,
   PI = Math.PI
@@ -811,7 +811,7 @@ export function stair(
     shape(cube, cx, cy, cz, w, h, d, color, finish, yaw)
     // Each tread is too narrow for the automatic canopy check. Stop a
     // jump and the trailing camera at its underside when walking below.
-    stairCeiling(cx, cy, cz, w, h, d, yaw)
+    lowCeiling(cx, cy, cz, w, h, d, yaw)
     box(cx, top - 0.042, cz, w + (along ? 0.005 : 0), 0.039, d + (along ? 0 : 0.005), 0x71685e, 'plain', yaw)
   }
   // Use the actual rotated tread footprint, including at diagonal

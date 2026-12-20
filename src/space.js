@@ -46,15 +46,14 @@ export function block(x, y, z, w, h, d, rot = 0) {
   return shape
 }
 // Exterior soffits limit headroom without adding an upper walking surface.
-export function overhang(x, y, z, w, h, d, rot) {
-  if (!insidePlan) registerBox(x, y, z, w, h, d, rot, 'ceilings')
+export function overhang(x, y, z, w, h, d, yaw = 0) {
+  if (!insidePlan) return registerBox(x, y, z, w, h, d, yaw, 'ceilings')
 }
-// The underside follows the same treads as the visible stair. Approaching
-// it from below needs head clearance even while moving horizontally.
-export function stairCeiling(x, y, z, w, h, d, yaw = 0) {
-  if (insidePlan) return
-  const tread = registerBox(x, y, z, w, h, d, yaw, 'ceilings')
-  tread.stair = true
+// A jumper can approach low treads and eaves from the side with their
+// head already above the underside. Check these on horizontal steps too.
+export function lowCeiling(x, y, z, w, h, d, yaw = 0) {
+  const ceiling = overhang(x, y, z, w, h, d, yaw)
+  if (ceiling) ceiling.solidSides = true
 }
 // Follow an inclined member in short rises. One bounding box for the
 // full span would block the space under the high end of a stair.
@@ -135,7 +134,7 @@ export function solid(x, y, z, r = 0.28, h = standingHeight(), lensY) {
   if (!cell) return false
   if (h >= bodyHeight) {
     for (const q of cell.ceilings) {
-      if (!q.stair) continue
+      if (!q.solidSides) continue
       const gap = q.min - y
       if (gap > 0 && gap < headHeight - 1e-6 && overlaps(q, x, z, r)) return true
     }
