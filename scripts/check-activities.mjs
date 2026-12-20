@@ -143,6 +143,30 @@ try {
     ensure(!p.ride, 'Controller failed to dismount')
     ensure(game.mount(1), 'Could not borrow at second rack')
     ensure(!rollsThrough(p, p.x, p.y + 0.18, p.z), 'Bicycle climbed a stair')
+    // Hit the closed parkade grille at an angle, pivot and leave. A
+    // reversing turn used to bury the rear wheel and pin the rider here.
+    const gate = atlas.index.get('point/central-parkade')
+    for (const ride of [1, 2]) {
+      for (const side of [-1, 1]) {
+        game.go(ride === 1 ? rentalSpot(gate) : gate)
+        ensure(game.mount(ride), 'Could not start the parkade ride')
+        const yaw = -Math.PI / 2 + side * 0.14
+        Object.assign(p, { x: gate.x, y: gate.y, z: gate.z, yaw, body: yaw })
+        step(240, { z: 1 })
+        const stop = p.x
+        ensure(stop > -255 && !p.rideSpeed, 'Did not reach the grille')
+        const length = ride === 1 ? 0.895 : 0.45
+        ensure(stop + length * Math.cos(0.14) < -253.433, 'Wheel went through the grille')
+        const turnRate = ride === 1 ? 1.94 : 2.28
+        for (let i = 0; i < Math.round(((Math.PI + 0.14) / turnRate) * 60); i++) {
+          step(1, { x: side })
+          ensure(rollsThrough(p, p.x, p.y, p.z), 'Turn wedged a wheel against the grille')
+        }
+        step(90, { z: 1 })
+        ensure(p.x < stop - 3, 'Could not turn around at the parkade')
+        game.mount(0)
+      }
+    }
     // At the rounded fountain wall a wheel can look clear 2 cm ahead,
     // even though the first fraction of that move crosses the corner.
     for (const yaw of [(4 * Math.PI) / 3, (5 * Math.PI) / 3]) {

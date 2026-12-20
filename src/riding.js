@@ -137,13 +137,40 @@ export function mount(p, mode) {
 function grade(p, distance) {
   return footing(p.x - Math.sin(p.body) * distance, p.z - Math.cos(p.body) * distance, p.y) - p.y
 }
-export function steer(p, dt, input) {
+
+const bikeAxle = 0.55,
+  bikeRadius = 0.345,
+  tireWidth = 0.055,
+  tireEnd = bikeAxle + bikeRadius - tireWidth
+const axleOffset = (ride) => (ride === 1 ? bikeAxle : 0.29)
+
+// Turning on the spot can swing either wheel through a wall. If the
+// centre pivot is blocked, keep the wheel at the wall still and swing
+// the other one around it. Use the same collision checks as forward motion.
+function pivot(p, rotation, move) {
+  if (!rotation) return
+  const before = p.body
+  p.body += rotation
+  if (rollsThrough(p, p.x, p.y, p.z)) return
+  const offset = p.ride === 1 ? tireEnd : axleOffset(p.ride)
+  const dx = offset * (Math.sin(p.body) - Math.sin(before))
+  const dz = offset * (Math.cos(p.body) - Math.cos(before))
+  if (move(p.x + dx, p.z + dz, outdoorRadius) || move(p.x - dx, p.z - dz, outdoorRadius)) return
+  // In a corner, roll just far enough to turn. Bound this adjustment
+  // by the arc the wheel would have covered during this step.
+  const sweep = offset * Math.abs(rotation)
+  const x = Math.sin(before) * sweep,
+    z = Math.cos(before) * sweep
+  if (move(p.x + x, p.z + z, outdoorRadius) || move(p.x - x, p.z - z, outdoorRadius)) return
+  p.body = before
+}
+export function steer(p, dt, input, move) {
   const bike = p.ride === 1
   const turn = -input.x * (bike ? 1.94 : 2.28) * dt
   p.yaw += turn
   const delta = p.yaw - p.body
   const rotation = clamp(Math.atan2(Math.sin(delta), Math.cos(delta)), -dt * 2.8, dt * 2.8)
-  p.body += rotation
+  pivot(p, rotation, move)
   const brake = input.z < -0.1 || input.rise > 0
   const acceleration = bike ? 5.4 : 3.8
   const limit = (bike ? 9.1 : 6.6) * (input.fast ? 1.33 : 1)
@@ -162,18 +189,26 @@ export function steer(p, dt, input) {
 // even where a walking avatar can step over it.
 export function rollsThrough(p, x, y, z) {
   if (Math.abs(y - p.y) > 0.084) return false
-  const wheelbase = p.ride === 1 ? 0.55 : 0.29
-  for (const d of [-wheelbase, wheelbase]) {
-    const u = x - d * Math.sin(p.body),
-      v = z - d * Math.cos(p.body)
+  const offset = axleOffset(p.ride)
+  const dx = -Math.sin(p.body),
+    dz = -Math.cos(p.body)
+  for (const side of [-1, 1]) {
+    const u = x + side * offset * dx,
+      v = z + side * offset * dz
     const h = footing(u, v, y)
     const mid = footing((u + x) / 2, (v + z) / 2, y)
     if (
-      Math.abs(h - y) > wheelbase * 0.39 ||
+      Math.abs(h - y) > offset * 0.39 ||
       Math.abs((y + h) * 0.5 - mid) > 0.047 ||
       solid(u, h, v, 0.16, 1.1)
     )
       return false
+    // The bicycle rim extends past the axle. Check its leading edge
+    // against the wall without widening the bicycle through narrow lanes.
+    if (p.ride === 1) {
+      const end = side * tireEnd
+      if (solid(x + end * dx, h, z + end * dz, tireWidth, 2 * bikeRadius)) return false
+    }
   }
   return true
 }
@@ -233,10 +268,10 @@ function frame({ box, tube }) {
   ])
     tube(a, b, 0.025, paint)
   for (const side of [-1, 1]) {
-    const rear = [side * 0.055, 0.345, 0.55]
+    const rear = [side * 0.055, bikeRadius, bikeAxle]
     tube(rear, seat, 0.013, paint)
     tube(rear, crank, 0.017, paint)
-    tube(front, [side * 0.055, 0.345, -0.55], 0.018, ink)
+    tube(front, [side * 0.055, bikeRadius, -bikeAxle], 0.018, ink)
   }
   tube([0, 0.8, 0.096], [0, 0.919, 0.133], 0.019, steel)
   box(0, 0.931, 0.102, 0.168, 0.061, 0.243, ink)
@@ -265,7 +300,7 @@ function vehicle(mode) {
     const rim = wheel(bike)
     for (const side of [-1, 1]) {
       const w = rim.clone()
-      w.position.set(0, bike ? 0.345 : 0.038, side * (bike ? 0.55 : 0.284))
+      w.position.set(0, bike ? bikeRadius : 0.038, side * (bike ? bikeAxle : 0.284))
       root.add(w)
     }
     if (bike) {
@@ -296,7 +331,7 @@ export function rider(root) {
       yaw = root.rotation.y
     if (ground) {
       const h = (d) => ground(x - d * Math.sin(yaw), z - d * Math.cos(yaw), y)
-      const d = bike ? 0.55 : 0.284
+      const d = bike ? bikeAxle : 0.284
       root.rotation.set(clamp(Math.atan2(h(d) - h(-d), 2 * d), -0.33, 0.33), yaw, -turn * 0.105, 'YXZ')
     }
     const [, rear, front, crank, left, right] = active.children

@@ -57,13 +57,13 @@ function underpass(x) {
   }
 }
 // The service spur in the east tunnel ends at the vehicle entrance. The
-// closed grille shares the tunnel wall's collision plane.
+// grille stands just in front of the retaining wall.
 function centralParkade() {
   const x = -253.39,
     z = 1.395,
     y = terrain(x, z)
   const facingRoad = -PI / 2
-  box(x, y + 1.16, z, 0.098, 2.52, 4.63, 0x1d2327, 'plain')
+  wall(x, y + 1.16, z, 0.098, 2.52, 4.63, 0x1d2327, 'plain')
   for (let i = 0; i < 17; i++)
     box(x - 0.057, y + 0.12 + i * 0.135, z, 0.026, 0.078, 4.48, 0x485052, 'plain')
   for (const side of [-1, 1]) {

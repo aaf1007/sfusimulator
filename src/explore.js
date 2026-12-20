@@ -701,7 +701,7 @@ export function explorer({ camera, atlas, data, walking, setFloor, outfit, setti
       radius = p.plan ? 0.244 : outdoorRadius
     let running = 0
     for (let i = 0; i < slices; i++) {
-      if (p.ride) steer(p, sub, input)
+      if (p.ride) steer(p, sub, input, move)
       else accelerate(vx, vz, p.grounded ? 17 : 4.7, sub)
       const x = p.x,
         z = p.z,
@@ -715,11 +715,13 @@ export function explorer({ camera, atlas, data, walking, setFloor, outfit, setti
       }
       if ((dx || dz) && !move(x + dx, z + dz, radius)) {
         if (p.ride) {
+          // Keep steering for the rest of the frame when the throttle is
+          // held against a wall, including on phones with long frames.
           p.vx = p.vz = p.rideSpeed = 0
-          break
+        } else {
+          if (dx && !move(x + dx, z, radius)) p.vx *= 0.47
+          if (dz && !move(p.x, z + dz, radius)) p.vz *= 0.47
         }
-        if (dx && !move(x + dx, z, radius)) p.vx *= 0.47
-        if (dz && !move(p.x, z + dz, radius)) p.vz *= 0.47
       }
       if (p.plan) {
         const flight = crossFlight(p.level, p.x, p.z, x, z)
