@@ -1,5 +1,6 @@
 import { workshopCourses } from './math-workshops.js'
 import { PI } from './kit.js'
+import { shrumConcourse } from './passages.js'
 import { entrances } from './mall.js'
 import { busBays } from './bus-bays.js'
 import { balconyAt, balconyLevel } from './underpasses.js'
@@ -245,10 +246,6 @@ export const roomTypes = {
   seminar: 'Seminar room',
   lab: 'Computer lab',
 }
-// The south corridor on the shared AQ 3000 plan serves Shrum 9000.
-// The room codes take precedence at the junction by the AQ theatres.
-export const shrumConcourse = (level, z, room) =>
-  level === 'AQ-03' && (room ? room.sims[0].startsWith('SSC') : z >= 65)
 export const levelName = (level, p) =>
   level.startsWith('RCB-')
     ? level.slice(-1) + '000 · ' + p.level

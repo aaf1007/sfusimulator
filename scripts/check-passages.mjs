@@ -56,6 +56,13 @@ try {
       game.update(0.018, 0, idle)
       check(!p.room && validSpot(p.x, p.z, 0.277), 'unsafe approach')
       check(p.hint?.type === 'passage' && p.hint.target === g, 'missing prompt')
+      if (g.peer.level === 'AQ-03') {
+        const shrum = g.code === 'TASC2' || g.code === 'ASB'
+        check(g.peer.code === 'AQ', 'wrong shared plan')
+        check(g.peer.label === (shrum ? 'SSC' : 'AQ'), 'wrong map arrow')
+        const name = shrum ? 'Shrum Science Centre' : 'Academic Quadrangle'
+        check(p.hint?.text === 'Continue to ' + name, 'wrong corridor name')
+      }
       let glass
       scene.traverse((o) => {
         if (
