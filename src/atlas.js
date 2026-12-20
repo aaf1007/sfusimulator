@@ -3,7 +3,7 @@ import { PI } from './kit.js'
 import { shrumConcourse } from './passages.js'
 import { entrances } from './mall.js'
 import { busBays } from './bus-bays.js'
-import { balconyAt, balconyLevel, stadiumRoof } from './underpasses.js'
+import { balconyAt, balconyLevel, stadiumRoof, inSouthCorridor } from './underpasses.js'
 import { park as parkCourt, school as schoolCourt } from './bolton.js'
 import { exteriors } from './landmarks.js'
 import { roomName } from './inside.js'
@@ -704,6 +704,8 @@ export function atlas(indoors, interiors, outlines = [], sports = []) {
       return ['West Gym steps', 'West Mall Visitor Parkade']
     if (y < -11 && Math.abs(x + 477.76) < 5.72 && z > -26 && z < -14)
       return ['West Mall Visitor Parkade', 'Entrance']
+    if (inSouthCorridor(x, z, y) && x < -405.8 && z < 17.9)
+      return ['West Mall Centre', 'South corridor']
     if (x > -578.8 && x < -457.7 && Math.abs(z) >= 17.9 && Math.abs(z) <= 20.7 && y > -11)
       return ['West Mall Visitor Parkade', z < 0 ? 'North walk' : 'South walk']
     // Name the landmark at its forecourt, then fall back to the wider district.

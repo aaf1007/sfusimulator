@@ -1,5 +1,5 @@
 import { walkingGrid, openCorner } from './walking-grid.mjs'
-import { bridgeCells, entranceTurn, inPassage, balconyAt } from './underpasses.js'
+import { bridgeCells, entranceTurn, inPassage, passageTurn, balconyAt } from './underpasses.js'
 import { levelsAt, social } from './flights.js'
 import { solid, floorAt, elevations, insidePlanBounds, outdoorRadius } from './space.js'
 // Footpaths are solved against the same collision geometry used for walking.
@@ -436,6 +436,21 @@ function passageClear(points, height, ceiling) {
   }
   return true
 }
+function throughCorner(passage, a, end) {
+  const first = [a.x, a.z]
+  const direct = [first, end]
+  if (passageClear(direct, a.y, passage.ceiling)) return direct
+  // Turn clear of the piers beside the glazing before walking down
+  // the long arm. The other end opens into the parkade at an angle.
+  const [x, z] = passage.turn
+  const line = [first]
+  const enter = Math.max(x, a.x)
+  const leave = Math.max(x, end[0])
+  if (enter !== a.x || a.z !== z) line.push([enter, z])
+  if (leave !== enter && (leave !== end[0] || end[1] !== z)) line.push([leave, z])
+  line.push(end)
+  if (passageClear(line, a.y, passage.ceiling)) return line
+}
 function passageExit(passage, a, z) {
   const { xs, ceiling, start, end } = passage
   const first = [a.x, a.z]
@@ -457,6 +472,7 @@ function passageExit(passage, a, z) {
 function viaPassage(g, a, b, from, to) {
   const passage = from || to
   if (from === to) {
+    if (passage.turn) return throughCorner(passage, a, [b.x, b.z]) || []
     const direct = [[a.x, a.z], [b.x, b.z]]
     if (passageClear(direct, a.y, passage.ceiling)) return direct
     for (const x of passage.xs) {
@@ -465,10 +481,13 @@ function viaPassage(g, a, b, from, to) {
     }
   }
   const paths = []
-  for (const z of [passage.start, passage.end]) {
-    const entry = passageExit(passage, from ? a : b, z)
+  const player = from ? a : b
+  const exits = passage.turn
+    ? [passage.west, passage.east].map((end) => throughCorner(passage, player, end))
+    : [passage.start, passage.end].map((z) => passageExit(passage, player, z))
+  for (const entry of exits) {
     if (!entry) continue
-    const [x] = entry.at(-1)
+    const [x, z] = entry.at(-1)
     const portal = { x, z }
     const path = from ? route(g, portal, b) : route(g, a, portal)
     if (!path.length) continue
@@ -560,7 +579,12 @@ function simplify(g, cells, a) {
     }
     const origin = !g.parts && i === 0 ? a : null
     while (next > i + 1 && !clearLine(g, cells[i], cells[next], origin)) next--
-    out.push(position(g, cells[next]))
+    const end = position(g, cells[next])
+    if (g.bridges?.get(cells[i]) === cells[next]) {
+      const turn = passageTurn(out.at(-1), end)
+      if (turn) out.push(turn)
+    }
+    out.push(end)
     i = next
   }
   return out

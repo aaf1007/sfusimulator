@@ -147,19 +147,50 @@ function flight(x, z, dir, run, width) {
     }
   }
 }
+// Between the lecture theatres and the gyms a lower, covered path
+// continues from the parkade's south walk into the open courtyard.
+function southCorridor() {
+  const west = -462.06,
+    east = -405.81,
+    length = east - west,
+    centre = (west + east) / 2
+  slab(centre, lower, 16.05, length, 3.7, 0xb6b0a3, 'tile')
+  wall(centre, lower + 1.39, 14.15, length, 2.82, 0.64, shade)
+  wall(west + 0.165, lower + 1.39, 16.05, 0.33, 2.82, 3.7, concrete)
+  sign('←   Parkade', west + 0.338, lower + 1.644, 15.55, 1.98, 0.386, PI / 2, '#303536')
+  sign('Courtyard   →', -459.39, lower + 1.643, 14.566, 2.29, 0.386, 0, '#303536')
+  wall(-457.118, lower + 1.39, 17.19, 1.41, 2.82, 1.47, concrete)
+  box(centre, lower + 0.187, 14.49, length, 0.374, 0.056, concrete)
+  box(centre, lower + 2.49, 14.51, length, 0.592, 0.09, concrete)
+  box(centre, lower + 0.004, 14.775, length, 0.009, 0.191, 0x8f5c46, 'plain')
+  for (let i = 0; i < 9; i++) {
+    const x = west + ((i + 0.5) * length) / 9
+    box(x, lower + 1.29, 14.487, 5.86, 1.76, 0.042, 0x46565b, 'glass')
+    for (let j = -2; j <= 2; j++)
+      box(x + j * 1.47, lower + 1.29, 14.52, 0.062, 1.79, 0.052, frame, 'plain')
+    box(x, lower + 2.717, 15.52, 1.83, 0.106, 0.37, frame, 'plain')
+    box(x, lower + 2.65, 15.52, 1.72, 0.041, 0.29, 0xfff0c9, 'lit')
+  }
+  for (const x of [-457.26, -406.54]) {
+    wall(x, lower + 2.513, 15.52, 0.117, 0.475, 2.11, frame, 'plain')
+    sign('Courtyard   ↑', x - 0.064, lower + 2.504, 15.52, 1.94, 0.312, -PI / 2, '#303536')
+    const parkade = x < -450 ? '←   Parkade' : 'Parkade   ↑'
+    sign(parkade, x + 0.064, lower + 2.504, 15.52, 1.94, 0.312, PI / 2, '#303536')
+  }
+}
 function courtyard() {
   // The 25 by 28 metre paved area lies one storey below the arcade.
   slab(-393.4, lower, 4, 24.82, 27.81, 0xc3bcae, 'tile')
   for (let s of [-1, 1]) {
     const east = s === 1,
       x = east ? -381 : -405.8
-    wall(x + s * 0.587, lower + 1.52, 4, 1.18, 3.221, 27.81, concrete)
-    const z = east ? 10.58 : 15.04
-    flight(x - s * 3.725, z, s, 7.45, 3.44)
-    const d = z - 1.86 + 9.95
-    guard(x + s * 0.12, -9.95 + d / 2, 0.38, d)
-    if (east) guard(x + 0.11, 15.21, 0.38, 5.32)
-    else guard(x - 0.11, 17.48, 0.38, 0.778)
+    const end = east ? 17.905 : 14.47
+    wall(x + s * 0.587, lower + 1.52, (end - 9.905) / 2, 1.18, 3.221, end + 9.905, concrete)
+    if (east) {
+      flight(-384.725, 10.58, 1, 7.45, 3.44)
+      guard(-380.88, -0.615, 0.38, 18.67)
+      guard(-380.89, 15.21, 0.38, 5.32)
+    } else guard(-405.92, 3.95, 0.38, 27.8)
     // A row of small planting beds flanks the long lantern.
     for (let i = 0; i < (east ? 2 : 4); i++) {
       const x = -394.65 + 6.92 * s,
@@ -325,8 +356,11 @@ export function westCentre() {
   ]) {
     const x = (left + right) / 2
     slab(x, main, 0, right - left, depth, concrete, 'tile', 0.54)
-    box(x, main - 4.913, 0, right - left, 9.42, depth - 0.16, shade)
+    const south = left >= -462.06 && right <= west ? 14.2 : depth / 2 - 0.08
+    const north = -depth / 2 + 0.08
+    box(x, main - 4.913, (north + south) / 2, right - left, 9.42, south - north, shade)
   }
+  southCorridor()
   slab(-393.4, main, -14.164, 24.81, 8.392, concrete, 'tile')
   slab(-393.4, lower, -10.655, 24.81, 2.165, concrete, 'tile')
   for (const [start, end] of [

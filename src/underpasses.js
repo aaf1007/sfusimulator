@@ -42,26 +42,48 @@ export const underpasses = [
   { start: -20.5, end: 19.5, xs: [-303.5, -295.5], ceiling: -11 },
   { start: -20.5, end: 19.5, xs: [-263, -255], ceiling: -11 },
 ]
+// The lower south corridor bends at the end of the parkade. The grid
+// holds the arcade above it. Keep the corner in paths in both directions.
+const southCorridor = {
+  west: [-460, 19.5],
+  turn: [-458.5, 15.5],
+  east: [-404, 15.5],
+  ceiling: -7.4,
+}
+
+export function inSouthCorridor(x, z, y) {
+  return (
+    y < southCorridor.ceiling &&
+    x > -462.06 &&
+    x < southCorridor.east[0] &&
+    z > 14.2 &&
+    z < (x < -457.7 ? 18.45 : 17.9)
+  )
+}
+
+const same = (a, b) => a[0] === b[0] && a[1] === b[1]
+export function passageTurn(a, b) {
+  const { west, turn, east } = southCorridor
+  if ((same(a, west) && same(b, east)) || (same(a, east) && same(b, west))) return turn
+}
+
 export function bridgeCells(index) {
   const list = new Map()
-  for (const { xs, start, end } of underpasses)
-    for (const x of xs) {
-      const a = index(x, start),
-        b = index(x, end)
-      list.set(a, b)
-      list.set(b, a)
-    }
-  for (const { z, exits } of mallWalks) {
-    if (exits.length !== 2) continue
-    const a = index(exits[0], z),
-      b = index(exits[1], z)
+  function link(a, b) {
     list.set(a, b)
     list.set(b, a)
   }
+  for (const { xs, start, end } of underpasses)
+    for (const x of xs) link(index(x, start), index(x, end))
+  for (const { z, exits } of mallWalks) {
+    if (exits.length === 2) link(index(exits[0], z), index(exits[1], z))
+  }
+  link(index(...southCorridor.west), index(...southCorridor.east))
   return list
 }
 export function inPassage(a) {
   if (!Number.isFinite(a.y)) return
+  if (inSouthCorridor(a.x, a.z, a.y)) return southCorridor
   return underpasses.find(
     ({ start, end, ceiling, xs }) =>
       a.y < ceiling &&
@@ -71,7 +93,15 @@ export function inPassage(a) {
       a.z < Math.max(start, end),
   )
 }
-export function clearance([x, z], [u, v]) {
+export function clearance(a, b) {
+  const { west, turn, east, ceiling } = southCorridor
+  if (
+    (same(a, turn) && (same(b, west) || same(b, east))) ||
+    (same(b, turn) && (same(a, west) || same(a, east)))
+  )
+    return ceiling
+  const [x, z] = a,
+    [u, v] = b
   if (
     z === v &&
     x !== u &&
