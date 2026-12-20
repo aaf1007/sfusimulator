@@ -39,6 +39,9 @@ for kind,width,nodes,name,oneway in paths:
 
 # Public forecourts and the short approaches between the OSM paths and door thresholds.
 aprons=[
+    # Continuous sidewalks under the Rotunda, including both portals.
+    ((-299.46,-14),(-299.46,14),6.15),
+    ((-259.1,-14),(-259.1,14),6.15),
     ((261,-77),(261,-62),8.1),((263,-62),(268,-55),5.1),
     ((245,-70),(259,-70),3.6),((249,-68),(252,-55),5.7),((247,-63),(257,-58),4.73),
     ((259,-11),(259,-47),3.4),((266,-11),(285,-11),2.3),

@@ -457,6 +457,8 @@ try {
       [-99.865, 12.581, -6, -108, 20.5],
       [-96.1, -14.289, -6, -100, -21.5],
       [-113.92, 12.081, -6, -108, 20.5],
+      [-304.96, -13.5, -13.4, -299.46, 23],
+      [-264.6, 12.5, -13.4, -259.1, -23],
     ]) {
       const start = { x, y, z }
       const path = route(window.qa.walking, start, { x: toX, z: toZ })
@@ -487,7 +489,8 @@ try {
             game.go({ x, z, yaw: direction > 0 ? Math.PI : 0 })
             let cause
             if (Math.hypot(p.x - x, p.z - z) > 0.01) cause = 'wrong start'
-            for (let i = 0; !cause && i < 6 / dt && (goal - p.z) * direction > 0.05; i++) {
+            const seconds = Math.max(6, 1 + Math.abs(goal - z) / (fast ? 6.72 : 2.94))
+            for (let i = 0; !cause && i < seconds / dt && (goal - p.z) * direction > 0.05; i++) {
               const y = p.y
               tick(1, fast, dt)
               if (p.y >= ceiling || Math.abs(p.y - y) > 0.35) cause = 'changed deck'
@@ -498,6 +501,28 @@ try {
             crossings++
           }
         }
+      }
+    }
+
+    // Cross both roads under the north portals and at the south kerbs.
+    // Starting below the deck exercises the same height choice as a return trip.
+    for (const [a, b] of [
+      [[-303.93, -16.716], [-294.17, -16.31]],
+      [[-264.61, -16.6], [-253.52, -16.6]],
+      [[-303.8, 24], [-294.9, 19]],
+      [[-265.5, 19.1], [-254.1, 20.4]],
+    ]) {
+      for (const [[x, z], [u, v]] of [[a, b], [b, a]]) {
+        game.go({ x, y: space.terrain(x, z), z, yaw: Math.atan2(x - u, z - v) })
+        const remaining = () => Math.hypot(p.x - u, p.z - v)
+        let clear = Math.hypot(p.x - x, p.z - z) < 0.02
+        for (let i = 0; clear && i < 360 && remaining() > 0.16; i++) {
+          tick(1)
+          clear = !blocked() && Math.abs(p.y - space.terrain(p.x, p.z)) < 0.1
+        }
+        if (!clear || remaining() > 0.16)
+          issues.push({ cause: 'Gaglardi Way crossing', x, z, u, v, at: [p.x, p.y, p.z] })
+        crossings++
       }
     }
 
@@ -630,7 +655,7 @@ try {
   assert.equal(rails, 90)
   assert.ok(walks >= 62)
   assert.equal(benches, 6)
-  assert.ok(crossings >= 100)
+  assert.ok(crossings >= 124)
   assert.deepEqual(errors, [])
   assert.deepEqual(issues.slice(0, 6), [])
 } finally {

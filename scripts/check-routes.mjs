@@ -10,7 +10,7 @@ try {
     const I = await import('/src/inside.js'),
       { route, readPaths } = await import('/src/navigation.js')
     const { scenes, atlas } = await import('/src/atlas.js')
-    const index = atlas(indoors)
+    const directory = atlas(indoors)
     const g = await readPaths(await (await fetch('/walking.bin')).arrayBuffer())
     const problems = [],
       routes = []
@@ -22,7 +22,7 @@ try {
         problems.push([key, 'route'])
         return
       }
-      let prev = key.startsWith('TC start below') ? a.y : null,
+      let prev = a.y ?? null,
         length = 0,
         blocked = false
       const sample = (x, z) => {
@@ -46,12 +46,20 @@ try {
         length += d
         for (let j = 0; j <= n; j++) sample(u + ((x - u) * j) / n, v + ((z - v) * j) / n)
       }
+      if (b.key === 'central-parkade' && Math.abs(prev - b.y) > 0.1)
+        issues.push(['wrong parkade deck', prev])
       if (issues.length) problems.push([key, issues[0], issues.length])
       routes.push([key, path.length, Math.round(length)])
     }
     const start = scenes[0]
     for (const [i, d] of [...entrances, ...scenes.slice(1)].entries())
       trace(g, (d.key || d.level) + '__' + i, start, d)
+    const parkade = directory.index.get('point/central-parkade')
+    for (const z of [-24, 24]) {
+      const road = { x: -263, z }
+      trace(g, 'Central Parkade ' + z, road, parkade)
+      if (routes.at(-1)[2] > 28) problems.push([z, 'missed parkade', routes.at(-1)])
+    }
     for (const [label, z] of [
       ['south', 19.5],
       ['north', -20],
@@ -70,7 +78,7 @@ try {
     }
     for (const [id, plan] of Object.entries(indoors)) {
       I.loadFloor(plan)
-      for (const pin of index.features.filter((q) => q.level === id)) {
+      for (const pin of directory.features.filter((q) => q.level === id)) {
         const wing = I.wingFor(pin),
           goal = wing.areas.find((q) => q.area === pin.area)
         const name = id + '#' + pin.area.id

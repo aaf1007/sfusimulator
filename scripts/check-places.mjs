@@ -346,6 +346,11 @@ try {
       check('Chemistry exit', number, game.place()[0], 'Shrum Science Centre')
     }
     check('map', 'shared floor', atlas.index.get('floor/AQ-03').title, '3000 · SSC 9000')
+    const garage = atlas.search('Central Parkade')[0]
+    check('search', 'Central Parkade', garage?.id, 'point/central-parkade')
+    check('map', 'Central Parkade', hit(-263, 1.5, 3)?.id, garage?.id)
+    check('place', 'lower road', atlas.place(-299.46, 0, -13.4)[0], 'Gaglardi Way')
+    check('place', 'Math West landing', atlas.place(-263, 1.5, space.floorAt(-263, 1.5))[0], 'West Mall Centre')
     check('place', 'south gallery', atlas.place(-126.6, 15, -2.688)[0], 'Freedom Square')
     check('place', 'lower court', atlas.place(-126.6, 15, -6)[1], 'Lower court')
     check('place', 'west stops', atlas.place(-280, -49.6)[0], 'Transportation Centre Bay 1')

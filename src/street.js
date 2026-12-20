@@ -111,6 +111,12 @@ export function street(items) {
     [268.9, -12.42, PI / 2 + 0.43, 9.7],
     [277.68, -12, PI / 2, 7.92],
     [285.67, -12, PI / 2, 7.92],
+    // Gaglardi Way. The northern pair sits below the deck, beyond the
+    // street furniture pass that checks only the upper walking surface.
+    [-298.97, -16.49, PI / 2 - 0.044, 6.7],
+    [-257.54, -16.6, PI / 2, 6.7],
+    [-298.41, 20.96, PI / 2 + 0.51, 7.63],
+    [-259.84, 19.67, PI / 2 - 0.11, 6.7],
   ]
   for (const [kind, x, z, angle, w] of items) {
     const y = floorAt(x, z)

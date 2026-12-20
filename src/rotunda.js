@@ -246,7 +246,11 @@ function flight(s) {
     // the two landings. Each opening faces the lower court.
     const depth = Math.abs(landing - start),
       x = (start + landing) * 0.5
-    wall(x, -9.12, Z + t * 7.965, depth, 5.505, 2.646, 0xbfb8ac, 'aggregate')
+    // The outer end of each cheek rests on the tunnel ceiling. Only the
+    // inner section beside the Rotunda can extend down to the low court.
+    const side = east ? -265.07 : -293.54
+    wall((start + side) / 2, -9.12, Z + t * 7.965, Math.abs(side - start), 5.505, 2.646, 0xbfb8ac, 'aggregate')
+    wall((landing + side) / 2, -7.878, Z + t * 7.965, Math.abs(landing - side), 3.02, 2.646, 0xbfb8ac, 'aggregate')
     wall(
       (landing + end) / 2,
       -7.566,
@@ -378,7 +382,7 @@ function wing(s) {
   ]) {
     slab((a + b) * 0.5, top, Z + 8.306 * s, b - a, 3.013, 0x958875, 'plaza', 0.497)
     const length = b - a
-    wall((a + b) * 0.5, top - 2.125, Z + 6.922 * s, length, 4.073, 0.45, concrete)
+    wall((a + b) * 0.5, top - 1.726, Z + 6.922 * s, length, 3.275, 0.45, concrete)
     wall((a + b) * 0.5, top + 0.319, Z + 6.949 * s, length, 0.732, 0.398, concrete)
     box((a + b) * 0.5, top + 0.701, Z + 6.942 * s, length + 0.066, 0.089, 0.454, cap)
     handrail(a, top + 0.07, Z + 6.927 * s, b, top + 0.07, Z + 6.927 * s)
@@ -568,8 +572,8 @@ export function transportCourt() {
     slab(-279.412, top, Z + 10.14 * s, 44.955, 0.918, cap, 'plaza', 0.512)
     for (let j of [-1, 1]) {
       const p = j === 1 ? -255.816 : -302.959
-      wall(p - j * 1.213, -8.503, Z + s * 8.079, 0.353, 4.426, 2.887, 0xb3a792)
-      wall(p, top - 1.872, Z + 8.241 * s, 2.56, 3.724, 2.933, 0xb5a995)
+      wall(p - j * 1.213, -7.834, Z + s * 8.079, 0.353, 3.088, 2.887, 0xb3a792)
+      wall(p, top - 1.688, Z + 8.241 * s, 2.56, 3.356, 2.933, 0xb5a995)
       box(p, top - 0.018, Z + 8.241 * s, 2.726, 0.173, 3.029, cap)
       if (j < 0) flowers(p, top + 0.106, Z + 8.357 * s, 2.421, 2.327, 34)
     }

@@ -199,6 +199,22 @@ scenes.push({
   pitch: -0.118,
   aliases: 'CML graduation viewing gallery upper walkway',
 })
+// Face the parkade gate from the opposite sidewalk below the Rotunda stairs.
+scenes.push({
+  id: 'point/central-parkade',
+  kind: 'point',
+  key: 'central-parkade',
+  title: 'Central Parkade',
+  subtitle: 'Vehicle entrance · Gaglardi Way',
+  x: -263,
+  y: -13.4,
+  z: 1.5,
+  yaw: -Math.PI / 2,
+  pitch: 0.092,
+  thirdPitch: -0.093,
+  arrivalRadius: 0.9,
+  aliases: 'Central visitor parking underground parkade Gaglardi Way',
+})
 for (const bay of busBays) {
   const {
     key,
@@ -667,6 +683,8 @@ export function atlas(indoors, interiors, outlines = [], sports = []) {
     if (portal && shrumConcourse(portal.level, portal.z))
       return ['Shrum Science Centre', '9000 Level entrance']
     if (portal) return [indoors[portal.level].name, 'Entrance']
+    if (y < -11 && Math.abs(z) < 23 && (Math.abs(x + 299.46) < 6 || Math.abs(x + 259.1) < 6))
+      return ['Gaglardi Way', 'Under the Rotunda']
     if (x > -291 && x < -255 && z > -60 && z < -42)
       return ['Transportation Centre', x < -272 ? 'Bay 1 · Outbound' : 'Bay 2 · To SFU Exchange']
     if (x >= -130.102 && x <= -89.021 && Math.abs(Math.abs(z + 0.553) - 15.694) < 2.183)
