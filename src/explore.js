@@ -297,7 +297,7 @@ export function explorer({ camera, atlas, data, setFloor, outfit, settings, audi
     } else {
       const plan = atlas.indoors[level],
         same = p.level && p.level.split('-')[0] === level.split('-')[0]
-      const door = fromDoor || atlas.closestDoor(level, item.x, item.z, item)
+      const door = fromDoor || atlas.closestDoor(level, item.x, item.z, item, { forExit: true })
       if (!same || !exitPosition) {
         exitPosition = fromDoor
           ? { x: p.x, y: p.y, z: p.z, yaw: fromDoor.yaw + PI }
@@ -608,12 +608,21 @@ export function explorer({ camera, atlas, data, setFloor, outfit, settings, audi
     p.z = z
     return true
   }
-  function walk(dt, amount, running) {
-    // Substeps prevent thin wall tunnelling and keep a regular pace up stairs.
-    const slices = Math.max(1, Math.ceil(dt * Math.max(60, p.speed * 10))),
+  function accelerate(vx, vz, response, dt) {
+    const weight = 1 - Math.exp(-response * dt)
+    p.vx = mix(p.vx, vx, weight)
+    p.vz = mix(p.vz, vz, weight)
+    if (!vx && !vz && Math.hypot(p.vx, p.vz) < 0.021) p.vx = p.vz = 0
+  }
+  function walk(dt, vx, vz) {
+    // Acceleration, gravity and contact share the same small timestep.
+    // Otherwise the first frame of a jump gets a full frame of ground traction.
+    const slices = Math.max(1, Math.ceil(dt * 120)),
       sub = dt / slices,
       radius = p.plan ? 0.244 : 0.264
+    let running = 0
     for (let i = 0; i < slices; i++) {
+      accelerate(vx, vz, p.grounded ? 17 : 4.7, sub)
       const x = p.x,
         z = p.z,
         dx = p.vx * sub,
@@ -663,8 +672,10 @@ export function explorer({ camera, atlas, data, setFloor, outfit, settings, audi
           p.grounded = true
         }
       }
+      const speed = Math.hypot(p.vx, p.vz)
+      running = clamp((speed - 2.95) / 2.74)
       if (p.grounded) {
-        const stride = strideLength(Math.hypot(p.vx, p.vz), running)
+        const stride = strideLength(speed, running)
         p.phase += dist / stride
         if (p.phase >= step) {
           step += 0.5
@@ -673,6 +684,7 @@ export function explorer({ camera, atlas, data, setFloor, outfit, settings, audi
       }
       jump = Math.max(0, jump - sub)
     }
+    return running
   }
   function isGrass() {
     return (
@@ -731,21 +743,16 @@ export function explorer({ camera, atlas, data, setFloor, outfit, settings, audi
     const velocity = flight ? (fast ? 45 : 15) : p.plan ? (fast ? 4.52 : 2.36) : fast ? 6.72 : 2.94
     const ux = x * Math.cos(p.yaw) - z * Math.sin(p.yaw),
       uz = -z * Math.cos(p.yaw) - x * Math.sin(p.yaw)
-    const k = flight ? 8 : p.grounded ? 17 : 4.7
-    p.vx = ease(p.vx, ux * velocity, k, dt)
-    p.vz = ease(p.vz, uz * velocity, k, dt)
-    if (mag < 0.005 && Math.hypot(p.vx, p.vz) < 0.021) p.vx = p.vz = 0
     const startX = p.x,
       startZ = p.z
     if (flight) {
+      accelerate(ux * velocity, uz * velocity, 8, dt)
       p.x = clamp(p.x + p.vx * dt, west, east)
       p.z = clamp(p.z + p.vz * dt, north, south)
       p.vy = ease(p.vy, rise * velocity * 0.79, 8, dt)
       p.y = clamp(p.y + p.vy * dt, Math.max(terrain(p.x, p.z), floorAt(p.x, p.z)) + 1.45, 257)
     } else if (!p.seat) {
-      const speed = Math.hypot(p.vx, p.vz),
-        run = clamp((speed - 2.95) / 2.74)
-      walk(dt, mag, run)
+      const run = walk(dt, ux * velocity, uz * velocity)
       const actual = Math.hypot(p.x - startX, p.z - startZ) / Math.max(0.001, dt)
       p.speed = ease(p.speed, actual, 15, dt)
       let turn = 0

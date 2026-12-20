@@ -91,6 +91,7 @@ try {
       ['alumni', 'security'],
       ['mctaggart', 'kelowna'],
       ['kitimat', 'qualicum'],
+      ['discovery-2', 'qualicum'],
       ['peak', 'symposia'],
     ]) {
       for (const hz of [24, 30, 60]) walk(scenes(start), scenes(end), true, hz)

@@ -17,6 +17,26 @@ try {
     window.qa.manual = true
     const { p } = game
     const issues = []
+    // Hold sprint through takeoff for exactly 8/15 s. Split the frame at
+    // key-up so input sampling cannot mask a frame-dependent jump.
+    const hops = []
+    for (const hz of [120, 90, 60, 30, 24, 20, 15]) {
+      game.go({ x: -132, z: 0, yaw: Math.PI / 2 })
+      const start = p.x
+      game.jump()
+      let t = 0
+      for (const [end, z] of [[8 / 15, 1], [1, 0]]) {
+        while (end - t > 1e-9) {
+          const dt = Math.min(1 / hz, end - t)
+          t += dt
+          game.update(dt, t, { x: 0, z, fast: true, rise: 0 })
+        }
+      }
+      hops.push(start - p.x)
+      if (!p.grounded || hops.at(-1) < 2.85) issues.push({ cause: 'short hop', hz, x: p.x })
+    }
+    if (Math.max(...hops) - Math.min(...hops) > 0.055)
+      issues.push({ cause: 'jump distance varies with frame rate', hops })
     // A corner of the AQ stair rises one tread at a time from either edge.
     // Sample the whole corner so a low wedge between flights cannot hide.
     for (const [west, east, base, top, count, halfWidth] of [

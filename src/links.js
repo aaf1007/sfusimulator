@@ -86,7 +86,7 @@ function concourse() {
   wall(0, 3.34, 67.75, 20.91, 5.09, 1.3, 0x505963, 'glass')
   box(0, 5.69, 66.73, 21.37, 0.72, 3.86, stone)
   for (let u of [-9.9, -3.7, 3.7, 9.9]) wall(u, 3.28, 66.93, 0.65, 4.64, 0.67, lightStone)
-  entry('AQ-03', 'Shrum Science Centre   /   9000', 0, 2.08, 66.69, PI, 3)
+  entry('AQ-03', 'Shrum Science Centre   /   9000', 0, 2.08, 66.69, PI, 3).guideName = 'Shrum 9000'
   entry('SCC-03', 'Chemistry  /  8000', -7.02, 2.08, 66.61, PI, 1)
   // Stair down to the north court between RCB and Education.
   staircase(0, -68.39, -83.9, 2.08, -2.69, 16.46)

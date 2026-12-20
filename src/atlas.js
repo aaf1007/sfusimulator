@@ -194,7 +194,12 @@ export const levelName = (level, p) =>
     : p.level.replace(/^(\d+) Level$/, 'Level $1')
 export const levelNumber = (level, p) =>
   levelName(level, p).replace('Level ', '').split(' · ')[0].replace(' Floor', '')
-const normalized = (x) => (x || '').toLowerCase().replace(/[^a-z0-9]/g, '')
+// Keep abbreviations such as AW (Algebra Workshop) distinct from A&W.
+const normalized = (x) =>
+  (x || '')
+    .toLowerCase()
+    .replaceAll('&', 'and')
+    .replace(/[^a-z0-9]/g, '')
 const buildingAliases = {
   WMC: ['WMX', 'West Mall Complex'],
   LIB: ['Bennett Library', 'Library', 'WAC Library'],
@@ -242,7 +247,7 @@ function campusBuildings(outlines, buildings, byCode, places) {
   const shapes = []
   for (const [outline, name, kind, , rings] of outlines) {
     if (kind === 'roof' || kind === 'bridge') continue
-    const zone = byOutline.get(outline) ?? byName.get(normalized(name.split(' / ')[0].replace('&', 'and')))
+    const zone = byOutline.get(outline) ?? byName.get(normalized(name.split(' / ')[0]))
     if (zone) shapes.push({ zone, rings })
   }
   return (x, z) => {
@@ -465,10 +470,13 @@ export function atlas(indoors, outlines = []) {
       .sort((a, b) => a[1] - b[1])
       .map(([v]) => v)
   }
-  const closestDoor = (level, x, z, aim) => {
+  const closestDoor = (level, x, z, aim, { forExit = false } = {}) => {
     const entries = byCode[level.split('-')[0]].doors
+    // A walk via the garden can save a long detour around the AQ. A direct
+    // visit to Shrum 9000 should leave through a door on its own concourse.
+    const concourse = forExit && aim && shrumConcourse(level, aim.z, aim.room)
     const onFloor = entries.filter((q) =>
-      q.gallery ? level !== 'AQ-04' || q.gallery.south : q.level === level,
+      q.gallery ? !concourse && (level !== 'AQ-04' || q.gallery.south) : q.level === level,
     )
     const matched = onFloor.filter(
       (d) => d.wingRooms?.includes(aim?.room?.id) || (d.wingArea && d.wingArea === aim?.area?.id),

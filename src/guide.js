@@ -1,9 +1,9 @@
 import { social, onSocial, towardLevel, currentFlight, stairPoint, onTurn } from './flights.js'
 import * as T from 'three'
 import { scene, canvasMap, PI } from './kit.js'
-import { floorAt, footing, canStep, clamp, inPolygon, solid, insidePlanBounds } from './space.js'
+import { floorAt, footing, canStep, clamp, inPolygon, crossesWall, insidePlanBounds } from './space.js'
 import { walkGrid, wingAt, wingFor } from './inside.js'
-import { route } from './navigation.js'
+import { nearest, position as gridPoint, route, sample } from './navigation.js'
 
 const distance = ([x, z], [u, v]) => Math.hypot(x - u, z - v)
 function trail() {
@@ -122,9 +122,9 @@ function advance(p, path) {
       first = k
     }
   }
-  // Allow for the distance covered between HUD updates but stay close
-  // to the turning point in tight indoor aisles.
-  const range = p.plan ? clamp(p.speed * 0.04, 0.1, 0.16) : clamp(p.speed * 0.04, 0.14, 0.26)
+  // Keep a full indoor cell of tolerance while braking at a tight turn.
+  // Shrinking it mid-turn can send the player back across the doorway.
+  const range = p.plan ? 0.16 : clamp(p.speed * 0.04, 0.14, 0.26)
   while (
     first < path.length - 1 &&
     (distance(pos, path[first]) < range || (first === 1 && crossed(p, path[first], range)))
@@ -137,16 +137,19 @@ function advance(p, path) {
 }
 // A small sideways drift can leave a table or door jamb between the
 // player and the next dot even when they are still very close to the line.
-function blockedAhead(p, [x, z]) {
+function blockedAhead(p, [x, z], limit = 0.15) {
   const d = Math.hypot(x - p.x, z - p.z)
   if (d < 0.001) return false
-  // The very tip of an angled wall can be clear again a few cm farther on.
-  for (let step = 0.01; step < 0.15; step += 0.04) {
+  if (p.plan) {
+    const t = Math.min(1, limit / d)
+    if (crossesWall(p, p.x + (x - p.x) * t, p.z + (z - p.z) * t, 0.244)) return true
+  }
+  for (let step = 0.01; step < limit; step += 0.04) {
     const t = Math.min(1, step / d)
     const u = p.x + (x - p.x) * t,
       v = p.z + (z - p.z) * t
     if (p.plan) {
-      if (solid(u, p.y, v, 0.244) || !insidePlanBounds(u, v)) return true
+      if (!insidePlanBounds(u, v)) return true
     } else {
       const y = footing(u, v, p.y)
       if (!canStep(p, u, v, y, 0.264)) return true
@@ -155,11 +158,39 @@ function blockedAhead(p, [x, z]) {
   }
   return false
 }
+// When a tight turn lines up with a door jamb, the next long segment can
+// be blocked from either side of the opening. Aim just inside the doorway
+// so a sprint doesn't bounce back and forth across its centre.
+function leadTurn(p, points) {
+  const [start, turn, end] = points
+  if (!end || distance(start, turn) > 0.27 || !blockedAhead(p, end)) return
+  const length = distance(turn, end)
+  for (let step = Math.min(0.16, length); step >= 0.04; step *= 0.5) {
+    const t = step / length
+    const aim = [turn[0] + (end[0] - turn[0]) * t, turn[1] + (end[1] - turn[1]) * t]
+    if (!blockedAhead(p, aim, 0.48)) {
+      points[1] = aim
+      return
+    }
+  }
+}
 // The ribbon normally starts at the player and skips the centre of the
 // first grid cell. Keep that cell when it takes us clear of a corner.
 function fromPlayer(g, p, target) {
-  const line = route(g, p, target)
-  if (line.length > 1 && blockedAhead(p, line[1])) line.unshift([p.x, p.z])
+  let line = route(g, p, target)
+  if (line.length < 2 || !blockedAhead(p, line[1])) return line
+  // At an angled corner even the nearest cell can be behind the wall.
+  // Rejoin the grid on the player's side before following the next segment.
+  if (blockedAhead(p, line[0])) {
+    const part = g.parts?.[sample(g, ...line[0])]
+    const start = nearest(g, p.x, p.z, 1.5, part, (i) => !blockedAhead(p, gridPoint(g, i), 1.51))
+    if (start) {
+      const [x, z] = gridPoint(g, start)
+      const detour = route(g, { x, y: p.y, z }, target)
+      if (detour.length) line = detour
+    }
+  }
+  line.unshift([p.x, p.z])
   return line
 }
 function connectedPath(g, p, target, stairs) {
@@ -256,7 +287,9 @@ export function guidance(game, atlas, outside) {
     if (!p.plan && pin.level) {
       activeDoor ??= atlas.closestDoor(pin.level, p.x, p.z, pin)
       target = activeDoor || pin
-      heading = pin.code + ' entrance'
+      heading = activeDoor?.gallery
+        ? 'AQ entrance (4000)'
+        : (activeDoor?.guideName || pin.code) + ' entrance'
     } else if (p.plan) {
       if (!pin.level) return prompt('Go outside', 'exit')
       const split = p.level === 'AQ-04' || p.level === 'SWH-100' || p.level === 'TASC2-9000'
@@ -318,6 +351,7 @@ export function guidance(game, atlas, outside) {
       if (stairs && !path.length) return changeFloor()
       if (path.length > 1) {
         const pts = [position, ...path.slice(1)]
+        if (p.plan) leadTurn(p, pts)
         metres = 0
         for (let i = 1; i < pts.length; i++) metres += distance(pts[i - 1], pts[i])
         next = pts[1]

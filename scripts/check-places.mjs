@@ -83,6 +83,9 @@ try {
       ['HAM', 'point/hamilton'],
       ['Chilcoten', 'point/chilcotin'],
       ['Cornerstone Building', 'point/corner'],
+      ['AW', 'room/AQ-04/AQ/4145'],
+      ['A&W', 'point/centreblock'],
+      ['A and W', 'point/centreblock'],
       ['undefined', undefined],
     ]
     for (const [query, id] of aliases) check('alias', query, atlas.search(query)[0]?.id, id)
@@ -197,6 +200,14 @@ try {
       game.act()
       check('lobby', door.title, game.place()[0], expected)
       game.exit()
+    }
+    for (const number of ['9000', '9001', '9002', '9058']) {
+      const room = atlas.search('SSCC ' + number)[0]
+      game.go(room)
+      check('Chemistry visit', number, p.level, 'AQ-03')
+      check('Chemistry return door', number, p.door?.guideName, 'Shrum 9000')
+      game.exit()
+      check('Chemistry exit', number, game.place()[0], 'Shrum Science Centre')
     }
     check('map', 'shared floor', atlas.index.get('floor/AQ-03').title, '3000 · SSC 9000')
     check('place', 'south gallery', atlas.place(-126.6, 15, -2.688)[0], 'Freedom Square')
