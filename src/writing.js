@@ -56,6 +56,7 @@ export function boardEditor(panel, room, close, audio, share) {
   canvas.height = h
   canvas.style.setProperty('--ratio', w / h)
   function controls() {
+    input.setCustomValidity('')
     for (const button of panel.querySelectorAll('[data-pen]'))
       button.ariaPressed = String(ink === colours[button.dataset.pen] && tool !== 'erase')
     for (const button of panel.querySelectorAll('[data-tool]'))
@@ -92,13 +93,27 @@ export function boardEditor(panel, room, close, audio, share) {
     controls()
     draw()
   }
+  function openRow(size) {
+    // Keep existing marks in place, including labels positioned by hand.
+    const labels = strokes.slice(strokes.findLastIndex((s) => s.clear) + 1).filter((s) => s.text)
+    for (let row = 0; row < 8; row++) {
+      const y = 0.09 + (row * 0.82) / 7
+      if (labels.every((s) => Math.abs(s.points[1] - y) >= (s.size + size) * 0.56)) return y
+    }
+  }
   function letter(x = 0.05, y) {
     const text = input.value.trim()
-    if (!text) return
-    const count = strokes.slice(strokes.findLastIndex((s) => s.clear) + 1).filter((s) => s.text).length
-    add({ colour: ink, size: 0.126, text, points: [x, y ?? 0.137 + (count % 5) * 0.179] })
+    if (!text) return true
+    const size = y === undefined ? 0.095 : 0.126
+    if (y === undefined) y = openRow(size)
+    if (y === undefined) {
+      input.setCustomValidity('Rows are full. Tap the board to place this text or undo a line.')
+      input.reportValidity()
+      return false
+    }
     input.value = ''
-    controls()
+    add({ colour: ink, size, text, points: [x, clamp(y, 0.085, 0.915)] })
+    return true
   }
   input.oninput = controls
   input.onkeydown = (e) => {
@@ -116,6 +131,7 @@ export function boardEditor(panel, room, close, audio, share) {
     }
   for (const b of panel.querySelectorAll('[data-tool]'))
     b.onclick = () => {
+      if (tool === 'type' && b.dataset.tool !== 'type' && !letter()) return
       tool = b.dataset.tool
       controls()
       if (tool === 'type') input.focus()
@@ -169,7 +185,7 @@ export function boardEditor(panel, room, close, audio, share) {
       }
   function done() {
     finishStroke()
-    if (!textBox.hidden) letter()
+    if (!textBox.hidden && !letter()) return
     const start = strokes.findLastIndex((s) => s.clear) + 1
     if (share) share(strokes.slice(start), raised)
     else setBoard(target, strokes.slice(start), raised)

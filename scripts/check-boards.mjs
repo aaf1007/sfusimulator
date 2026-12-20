@@ -184,6 +184,39 @@ try {
   await p.setViewportSize({ width: 1280, height: 750 })
   await p.waitForTimeout(635)
   await snapshot('labs')
+
+  // Fill a whole board with typed lines, then reopen and try adding one more.
+  await goto('RCB 7200')
+  await p.keyboard.press('k')
+  await control('.clear-text').click()
+  await control('[data-tool=type]').click()
+  const box = control('.type-box input')
+  for (let i = 1; i <= 8; i++) {
+    await box.fill('Line ' + i)
+    if (i < 8) await box.press('Enter')
+    else await control('[data-tool=pen]').click()
+  }
+  await control(apply).click()
+  const lines = await p.evaluate(async () => {
+    const { boardIn } = await import('/src/boards.js')
+    return boardIn(qa.game.p.room).notes.strokes
+  })
+  assert.equal(lines.length, 8)
+  for (const [i, line] of lines.entries()) {
+    assert.equal(line.text, 'Line ' + (i + 1))
+    if (i) assert.ok(line.points[1] - lines[i - 1].points[1] > line.size)
+  }
+  await p.keyboard.press('k')
+  await control('[data-tool=type]').click()
+  await box.fill('Overflow')
+  await box.press('Enter')
+  assert.equal(await box.inputValue(), 'Overflow')
+  assert.ok(await box.evaluate((el) => el.validationMessage.length > 0))
+  await control('.undo-stroke').click()
+  await box.press('Enter')
+  assert.equal(await box.inputValue(), '')
+  await control(apply).click()
+  assert.equal((await read()).strokes, 8)
   const { issues, totals } = await p.evaluate(async () => {
     const { boardIn } = await import('/src/boards.js')
     const { loadFloor } = await import('/src/inside.js')
