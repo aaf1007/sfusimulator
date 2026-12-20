@@ -282,7 +282,7 @@ export async function boot(progress) {
   const walking = await get('walking.bin', 'arrayBuffer')
     .then(readPaths)
     .catch(() => null)
-  game = explorer({ camera, atlas, data, setFloor, outfit, settings, audio })
+  game = explorer({ camera, atlas, data, walking, setFloor, outfit, settings, audio })
   tour = tourController({ atlas, camera, game, setFloor, settings })
   const party = sharedWalk({ game, atlas, camera, prefs })
   const people = population(walks)

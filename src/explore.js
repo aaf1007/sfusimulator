@@ -1,4 +1,6 @@
 import { boardIn } from './boards.js'
+import { nearest, position } from './navigation.js'
+import { balconyAt } from './underpasses.js'
 import { strideLength } from './gait.js'
 import { nearPassage } from './passages.js'
 import { crossFlight, currentFlight } from './flights.js'
@@ -117,7 +119,7 @@ function orient(x, z, plan) {
   }
   return yaw
 }
-export function explorer({ camera, atlas, data, setFloor, outfit, settings, audio }) {
+export function explorer({ camera, atlas, data, walking, setFloor, outfit, settings, audio }) {
   let model = student(outfit)
   scene.add(model.root)
   const spawn = atlas.scenes[0]
@@ -185,9 +187,8 @@ export function explorer({ camera, atlas, data, setFloor, outfit, settings, audi
         bottom: Math.max(...zs),
       }
     })
-  function clear(x, z, feet) {
-    const y = footing(x, z, feet)
-    if (x < west || x > east || z < north || z > south || solid(x, y, z, 0.312)) return false
+  function outside(x, z) {
+    if (x < west || x > east || z < north || z > south) return false
     for (const q of within) {
       if (x < q.left || x > q.right || z < q.top || z > q.bottom) continue
       if (
@@ -200,7 +201,12 @@ export function explorer({ camera, atlas, data, setFloor, outfit, settings, audi
     }
     return true
   }
-  function landing(x, z, feet) {
+  function clear(x, z, feet) {
+    return !solid(x, footing(x, z, feet), z, 0.312) && outside(x, z)
+  }
+  // Doors, seats and meetings have a known floor and may use a lower
+  // passage under a grid cell. Keep that floor when finding a free spot.
+  function nearby(x, z, feet) {
     x = clamp(x, west, east)
     z = clamp(z, north, south)
     if (clear(x, z, feet)) return [x, z]
@@ -215,6 +221,45 @@ export function explorer({ camera, atlas, data, setFloor, outfit, settings, audi
       }
     }
     return [spawn.x, spawn.z]
+  }
+  // The walking map includes only ground connected to campus. A spot
+  // with no wall can still be in a pond or an enclosed service courtyard.
+  function pathPoint(x, z, accept) {
+    for (const radius of [0.5, 2, 8, 32, 128]) {
+      const cell = nearest(walking, x, z, radius, 0, (i) => accept(...position(walking, i)))
+      if (!cell) continue
+      const [u, v] = position(walking, cell)
+      if (Math.hypot(x - u, z - v) <= radius) return [u, v]
+    }
+    return [spawn.x, spawn.z]
+  }
+  function landing(x, z) {
+    if (!walking) return nearby(x, z)
+    const y = footing(x, z)
+    if (clear(x, z) && balconyAt({ x, y, z })) return [x, z]
+    const [u, v] = pathPoint(x, z, clear)
+    // Keep the exact position over an open path. Check the short step to
+    // its grid cell so a thin wall or a steep drop cannot separate them.
+    if (Math.hypot(x - u, z - v) <= 0.36 && clear(x, z)) {
+      let previous = y
+      for (let i = 1; i <= 6; i++) {
+        const a = mix(x, u, i / 6),
+          b = mix(z, v, i / 6),
+          next = footing(a, b, previous)
+        if (Math.abs(previous - next) > 0.265 || solid(a, next, b, outdoorRadius)) return [u, v]
+        previous = next
+      }
+      return [x, z]
+    }
+    return [u, v]
+  }
+  function mapPin(item) {
+    if (!walking || !item?.id?.startsWith('placed/')) return item
+    // The map can be opened indoors. Its outdoor grid is independent
+    // of the active room's furniture and floor height.
+    const [x, z] = pathPoint(item.x, item.z, outside)
+    const offset = Math.round(Math.hypot(item.x - x, item.z - z))
+    return { ...item, x, z, offset }
   }
   function locate(x, z, yaw, pitch, mode, height = floorAt(x, z)) {
     p.x = x
@@ -244,7 +289,7 @@ export function explorer({ camera, atlas, data, setFloor, outfit, settings, audi
     p.level = null
     p.door = null
     setFloor(null)
-    const [x, z] = landing(place.x, place.z, place.y)
+    const [x, z] = nearby(place.x, place.z, place.y)
     locate(x, z, place.yaw, -0.17, p.groundView, footing(x, z, place.y))
     p.arrival = 0.3
   }
@@ -259,8 +304,9 @@ export function explorer({ camera, atlas, data, setFloor, outfit, settings, audi
         p.level = null
       }
       // An unlabelled map pin uses the same level as walking directions.
-      const height = item.id?.startsWith('placed/') ? floorAt(item.x, item.z) : item.y
-      const [x, z] = landing(item.x, item.z, height)
+      const point = mapPin(item)
+      const height = point.id?.startsWith('placed/') ? floorAt(point.x, point.z) : point.y
+      const [x, z] = nearby(point.x, point.z, height)
       const pitch = {
         memorial: p.groundView === 'first' ? 0.029 : -0.046,
         avocado: -0.206,
@@ -662,7 +708,8 @@ export function explorer({ camera, atlas, data, setFloor, outfit, settings, audi
         p.grounded = false
         p.vy -= 13.63 * sub
         // Stop the head at the ceiling without moving the feet below the floor.
-        const limit = p.vy > 0 ? Math.max(p.y, overheadHeight(p.x, p.y, p.z, radius) - headHeight) : Infinity
+        const limit =
+          p.vy > 0 ? Math.max(p.y, overheadHeight(p.x, p.y, p.z, radius) - headHeight) : Infinity
         p.y += p.vy * sub
         if (p.y > limit) {
           p.y = limit
@@ -878,6 +925,7 @@ export function explorer({ camera, atlas, data, setFloor, outfit, settings, audi
     place,
     jump: jumpNow,
     landing,
+    mapPin,
     get model() {
       return model
     },
