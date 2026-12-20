@@ -17,8 +17,11 @@ try {
     const { p } = game
     const { onFlight } = await import('/src/flights.js')
     const { elevatorsAt } = await import('/src/elevators.js')
+    const { guidance } = await import('/src/guide.js')
+    const guide = guidance(game, atlas, window.qa.walking)
     const banks = new Set()
-    let stops = 0
+    let stops = 0,
+      directions = 0
     window.qa.manual = true
     function advance(frames, z) {
       for (let i = 0; i < frames; i++) game.update(1 / 60, i / 60, { x: 0, z, rise: 0, fast: false })
@@ -39,6 +42,17 @@ try {
             space.solid(p.x, p.y, p.z, 0.28)
           )
             throw Error(name + ' has an unsafe landing')
+          // With the call button in reach, a direct ride should take
+          // precedence over walking to a stairwell on the same floor.
+          for (const level of lift.levels) {
+            if (level === floor.level) continue
+            const pin = atlas.index.get('floor/' + level)
+            const step = guide.run(pin)
+            if (step.act !== 'interact' || step.title !== 'Elevator to ' + pin.title)
+              throw Error(name + ' to ' + level + ' suggests ' + step.title)
+            directions++
+          }
+          guide.reset()
           const start = { x: p.x, z: p.z }
           advance(63, 1)
           if (p.level !== floor.level || Math.hypot(p.x - start.x, p.z - start.z) < 1)
@@ -64,9 +78,9 @@ try {
       }
     }
     window.qa.manual = false
-    return { banks: banks.size, stops }
+    return { banks: banks.size, stops, directions }
   })
-  assert.deepEqual(coverage, { banks: 36, stops: 131 })
+  assert.deepEqual(coverage, { banks: 36, stops: 131, directions: 416 })
 
   // The north-east Library elevator ends at six. Q and All floors still offer seven.
   await page.evaluate(async () => {

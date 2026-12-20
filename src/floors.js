@@ -1,4 +1,5 @@
 import { icon } from './icons.js'
+import { elevatorStop } from './elevators.js'
 import { landings, wingAt, wingFor, roomName } from './inside.js'
 
 function describe(list, areas) {
@@ -19,6 +20,7 @@ export function floors(panel, { game, atlas, change, pin, lift, allFloors, close
   const { p } = game,
     code = p.level.split('-')[0],
     building = atlas.byCode[code]
+  const stop = lift && elevatorStop(lift, p.level, pin?.level)
   const current = wingAt(p.x, p.z),
     items = []
   panel.className = 'menu floors'
@@ -31,6 +33,8 @@ export function floors(panel, { game, atlas, change, pin, lift, allFloors, close
     for (const q of wings) {
       const active = lift ? here : q === current
       const target = pin?.level === level && (!q || wingFor(pin) === q)
+      const connection = stop === level && !target
+      const badge = target ? 'Destination' : connection ? 'Change here' : active ? 'Here' : ''
       const title = floor.title + (here && wings.length > 1 ? ' · ' + q.title : '')
       const details = q
         ? describe(
@@ -41,7 +45,7 @@ export function floors(panel, { game, atlas, change, pin, lift, allFloors, close
       const i = items.push(q ? { ...floor, x: q.x, z: q.z, wing: q.part, title } : floor) - 1
       rows +=
         '<button class="landing' +
-        (target ? ' pinned' : '') +
+        (target || connection ? ' pinned' : '') +
         '" data-level="' +
         i +
         '" ' +
@@ -54,7 +58,7 @@ export function floors(panel, { game, atlas, change, pin, lift, allFloors, close
         '</b><small>' +
         details +
         '</small></span>' +
-        (target ? '<em>Destination</em>' : active ? '<em>Here</em>' : icon('next')) +
+        (badge ? '<em>' + badge + '</em>' : icon('next')) +
         '</button>'
     }
   }
@@ -85,5 +89,8 @@ export function floors(panel, { game, atlas, change, pin, lift, allFloors, close
       change(lift ? { ...item, lift } : item)
     }
   }
-  panel.querySelector('.pinned,[aria-current]')?.scrollIntoView({ block: 'nearest' })
+  // A higher current floor appears first in the list, even when the
+  // recommended stop is several rows below the visible part of the menu.
+  const priority = panel.querySelector('.pinned') || panel.querySelector('[aria-current]')
+  priority?.scrollIntoView({ block: 'center' })
 }

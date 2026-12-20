@@ -7,6 +7,7 @@ try {
   await page.locator('[data-act=start]').click()
   const results = await page.evaluate(async () => {
     const { guidance } = await import('/src/guide.js')
+    const { elevatorStop } = await import('/src/elevators.js')
     const { game, atlas, space } = window.qa
     const { p } = game
     let now = 1000
@@ -17,7 +18,7 @@ try {
     ])
     const guide = guidance(game, atlas, window.qa.walking),
       results = []
-    const test = (from, to, { hz = 60, fast = false } = {}) => {
+    const test = (from, to, { hz = 60, fast = false, rides = [] } = {}) => {
       const cadence = fast ? Math.ceil(hz * 0.046) : 1
       const find = (key) =>
         outdoor.get(key) ||
@@ -33,6 +34,7 @@ try {
         game.go(atlas.index.get('floor/' + pin.level), entry, pin)
       } else game.go(item)
       const levels = [p.level]
+      let taken = 0
       let last = [p.x, p.z],
         walkedFrames = 0,
         status = 'timeout',
@@ -45,6 +47,25 @@ try {
           if (step.arrived) {
             status = 'arrived'
             break
+          }
+          if (step.act === 'interact' && p.hint?.target?.lift) {
+            const { lift } = p.hint.target
+            const next = elevatorStop(lift, p.level, pin.level)
+            const floor = find(next)
+            if (!floor || next !== rides[taken++] || step.title !== 'Elevator to ' + floor.title) {
+              status = 'wrong elevator stop'
+              break
+            }
+            game.go({ ...floor, lift }, null, pin)
+            if (p.level !== next) {
+              status = 'wrong elevator arrival'
+              break
+            }
+            levels.push(next)
+            last = [p.x, p.z]
+            walkedFrames = 0
+            game.update(1 / hz, i / hz, { x: 0, z: 0, rise: 0, fast: false })
+            continue
           }
           if (step.act === 'interact' && p.hint?.type === 'passage') {
             const next = p.hint.target.peer.level
@@ -84,6 +105,7 @@ try {
           last = [p.x, p.z]
         }
       }
+      if (status === 'arrived' && taken !== rides.length) status = 'missed elevator'
       const wrongDeck = !pin.level && pin.y != null && Math.abs(p.y - pin.y) > 0.25
       const error = status !== 'arrived' || p.level !== (pin.level ?? null) || wrongDeck
       results.push({
@@ -171,6 +193,12 @@ try {
         test('point/balcony', from, { hz, fast: true })
       }
     }
+    // From the Lorne Davies street entrance the east car serves the
+    // gyms directly, but reaching the weights room requires changing cars.
+    test('LDC-03', 'area/LDC-01/104', { rides: ['LDC-01'] })
+    test('LDC-03', 'LDC-04/403', { rides: ['LDC-04'] })
+    test('LDC-03', 'area/LDC-0/80', { rides: ['LDC-01', 'LDC-0'] })
+    test('area/LDC-0/80', 'LDC-03', { rides: ['LDC-00', 'LDC-03'] })
     // At the HUD cadence, a sprint can pass a turn between updates.
     for (const [from, to, hz] of [
       ['area/LDC-00/088', 'LDC-00', 10],
