@@ -336,6 +336,7 @@ const placeAliases = {
   'novo-i-north': ['Novo 1 North Tower'],
   'novo-i-south': ['Novo 1 South Tower'],
   corner: ['University High Street', 'University High St', 'Cornerstone Building'],
+  'saywell-north': ['SWH north', 'Saywell Hall north entrance', 'North Parking Lot to Saywell Hall'],
   'shrum-9000': ['SSC 9000', 'Shrum 9000', 'Shrum Science 9000'],
   'biology-9000': ['Shrum Biology 9000', 'SCB 9000', 'SSCB 9000'],
   scope: ['Science Courtyard', 'Science plaza'],
@@ -564,8 +565,8 @@ export function atlas(indoors, interiors, outlines = [], sports = []) {
       code + ' · ' + zone.levels.length + ' ' + (zone.levels.length > 1 ? 'floors' : 'floor')
     buildings.push(zone)
   }
-  // The Shrum concourse shares the AQ floor plan. Its signed entrances
-  // are separate destinations so both searches lead to the right doorway.
+  // Specific entrances can be a long detour from the usual approach to
+  // the building. A search by the sign leads to that doorway.
   const signedDoors = entrances
     .filter((door) => door.guideName)
     .map((door) => {
@@ -576,7 +577,7 @@ export function atlas(indoors, interiors, outlines = [], sports = []) {
         key,
         id: 'point/' + key,
         title: door.title.replace(/\s*\/\s*/, ' · '),
-        subtitle: 'Entrance · AQ 3000 concourse',
+        subtitle: door.level === 'SWH-100' ? 'North Parking Lot · SWH 9000' : 'Entrance · AQ 3000 concourse',
         aliases: guideName,
         entrance: true,
         // Leave room to read the transom in first person, with the door still in reach.

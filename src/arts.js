@@ -5,6 +5,7 @@ import { block, floor } from './space.js'
 import { bench, lamp, hedge, bin } from './garden.js'
 import { gardenWater } from './garden-water.js'
 import { entry } from './mall.js'
+import { ramp } from './science-fabric.js'
 import { roofLight, roofVent } from './north.js'
 
 const offWhite = 0xd5d1c3,
@@ -411,6 +412,10 @@ function approach() {
   )
   floor(x, z, span, d, (west + lobby) / 2, rise / span)
   slab(220.793, lobby, z, 36.703, d, concrete, 'tile', 0.592)
+  // SFU's North Parking Lot route meets the 9000 hall at the north facade.
+  // Join the sidewalk to the entrance without a step up to the lobby.
+  slab(139.7, lowest, -136.93, 6.36, 2.18, concrete, 'tile')
+  ramp(139.7, -139.18, 6.36, 2.32, -1.062, lowest, false, concrete)
   slab(242.23, lowest, -138.001, 8.881, 4.283, concrete, 'tile', 0.295)
   for (const x of [135.26, 151.531, 167.769, 183.761, 210.143, 224.427]) {
     const y = west + Math.min(1, Math.max(0, (x - start) / span)) * rise
@@ -438,4 +443,5 @@ export function arts(water) {
   for (const z of [-103.26, -110.57, -97.02])
     entry('BLU-100', 'Blusson Hall', 234.448, lowest, z, -PI / 2, 2)
   entry('BLU-100', 'Blusson Hall', 242.39, lowest, -136.531, PI, 2)
+  entry('SWH-100', 'Saywell Hall  /  North', 139.7, lowest, -136.32, PI, 2).guideName = 'Saywell north'
 }
