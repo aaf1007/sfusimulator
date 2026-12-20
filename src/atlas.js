@@ -240,7 +240,7 @@ export const roomTypes = {
   music: 'Music rehearsal',
   ballroom: 'Ballroom',
   study: 'Public study area',
-  hall: 'Gathering hall',
+  hall: 'Ceremonial hall',
   class: 'Classroom',
   theatre: 'Lecture theatre',
   seminar: 'Seminar room',
@@ -459,6 +459,7 @@ export function atlas(indoors, outlines = [], sports = []) {
       if (r.type === 'gaming')
         aliases += ' gaming gaming lounge gaming room video games Gamer’s Lounge PC esports'
       if (r.type === 'ballroom') aliases += ' Multipurpose room'
+      if (r.type === 'hall') aliases += ' Gathering Hall'
       if (r.type === 'dance') aliases += ' Rehearsal movement'
       if (r.type === 'music') aliases += ' Rehearsal piano'
       if (r.type === 'single')
