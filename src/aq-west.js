@@ -75,7 +75,8 @@ function sideGallery(s, entry) {
     const q = axis + s * v
     box((start + end) * 0.5, -2.899, q, len, 0.658, 0.294, stone, 'aggregate')
     box((start + end) * 0.5, -2.504, q, len, 0.131, 0.36, edge, 'aggregate')
-    parapet((start + end) / 2, q, len, 0.219, -2.63, 0.753)
+    // Keep the cap above a full jump, including the motor's toe clearance.
+    parapet((start + end) / 2, q, len, 0.219, -2.63, 0.842)
   }
   for (let j = 0; j < 11; j++) {
     const x = start + ((j + 0.115) * len) / 10.85

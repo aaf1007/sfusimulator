@@ -129,6 +129,31 @@ try {
         }
       }
     }
+    // Jump while pressing into both parapets on the raised AQ walks. A
+    // short physics step used to let the toes catch the top of the cap.
+    for (const side of [-1, 1]) {
+      for (const edge of [-1, 1]) {
+        const direction = side * edge
+        const rail = -0.553 + side * (edge < 0 ? 13.594 : 17.81)
+        for (const hz of [24, 60, 90, 165, 240]) {
+          const dt = 1 / hz
+          game.go({ x: -115.5, z: -0.553 + side * 15.694, yaw: direction > 0 ? Math.PI : 0 })
+          for (let i = 0; i < Math.round(hz * 0.54); i++) tick(1, true, dt)
+          game.jump()
+          for (let i = 0; i < hz; i++) {
+            tick(1, true, dt)
+            if (direction * (rail - p.z) < 0.34 || blocked()) {
+              issues.push({ cause: 'perched on gallery rail', side, edge, hz, z: p.z, y: p.y })
+              break
+            }
+          }
+          for (let i = 0; i < hz / 2; i++) tick(-1, false, dt)
+          if (direction * (rail - p.z) < 0.84 || Math.abs(p.y + 2.688) > 0.02 || !p.grounded)
+            issues.push({ cause: 'cannot leave gallery edge', side, edge, hz, z: p.z, y: p.y })
+          rails++
+        }
+      }
+    }
     let crossings = 0,
       meetings = 0
     for (const { start, end, xs, ceiling } of underpasses) {
@@ -289,7 +314,7 @@ try {
   })
   const { crossings, meetings, rails, jumps, benches, walks, issues } = result
   console.log({ crossings, meetings, rails, jumps, benches, walks, failures: issues.length })
-  assert.equal(rails, 70)
+  assert.equal(rails, 90)
   assert.ok(walks >= 62)
   assert.equal(benches, 6)
   assert.ok(crossings >= 100)

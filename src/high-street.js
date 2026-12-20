@@ -2,6 +2,7 @@
 // addresses of the housing above them are separate parts of the directory.
 import { facadeStyle } from './kit.js'
 import { terrain } from './space.js'
+import { neighbourhood } from './univercity.js'
 import { face, ink, ribbon } from './facade.js'
 
 const limestone = 0xdeddd4
@@ -10,6 +11,7 @@ const tower = { style: facadeStyle.tower, color: 0xcac9c1, story: 2.96, bay: 2.8
 const graduate = { style: facadeStyle.cladding, story: 2.81, bay: 2.54 }
 
 export const streetscapes = {
+  ...neighbourhood,
   32894607: { ...tower, color: 0x9c927c, story: 3.24 },
   732243716: { ...tower, color: 0xe3dfd7, story: 3.03 },
   159473007: { ...tower, color: 0xbfc5be, entry: 9, label: 'Highland House' },
@@ -25,7 +27,7 @@ export const streetscapes = {
   1066255521: { ...graduate, color: 0x696f70, entry: 1, label: '8650 University Crescent' },
   1512351083: { ...tower, color: 0x76736c, entry: 0, label: '9536 University Crescent' },
   1512351084: { ...tower, color: 0x777771, entry: 0, label: 'Koto' },
-  1343910119: { style: facadeStyle.panels, color: 0xdbd4c6, story: 3.8, bay: 3, entry: 0 },
+  1343910119: { style: facadeStyle.panels, color: 0xdbd4c6, story: 3.8, bay: 3, entry: 0, label: 'Leasing Office 8994' },
 }
 
 // Coordinates are in campus metres, aligned to the retail bays mapped in OSM.
@@ -101,7 +103,9 @@ function entrance(f, label, cladding) {
     )
 }
 
-export function streetside(front, { id, x, z, yaw, width, roof, base, index, foundation }) {
+export function streetside(front, side) {
+  if (front.draw) return front.draw(side)
+  const { id, x, z, yaw, width, roof, base, index, foundation } = side
   const f = face(x, roof, z, yaw)
   const cladding = front.style === facadeStyle.cladding
   const hub = id === '32894607' && index === 5
