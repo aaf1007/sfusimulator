@@ -167,6 +167,30 @@ try {
         game.mount(0)
       }
     }
+    // At the rain garden a post by the east rim and a tree by the
+    // north rim can pinch opposite ends of the bike during a U-turn.
+    for (const [x, z, yaw] of [
+      [227.83, -90.466, Math.PI / 2],
+      [223.823, -100.461, Math.PI],
+    ]) {
+      for (const side of [-1, 1]) {
+        game.go(rentalSpot({ x, z }))
+        ensure(game.mount(1), 'Could not rent near the rain garden')
+        Object.assign(p, { x, z, y: space.floorAt(x, z), yaw, body: yaw })
+        step(120, { z: 1 })
+        ensure(!p.rideSpeed && Math.hypot(p.x - x, p.z - z) > 0.9, 'Missed the pool rim')
+        for (let i = 0; i < 98; i++) {
+          step(1, { x: side })
+          ensure(rollsThrough(p, p.x, p.y, p.z), 'Wheel overlapped a garden obstacle')
+        }
+        step(30)
+        ensure(Math.cos(p.body - yaw) < -0.99, 'Could not turn away from the pool')
+        const stop = { x: p.x, z: p.z }
+        step(90, { z: 1 })
+        ensure(Math.hypot(p.x - stop.x, p.z - stop.z) > 1.25, 'Pinned between the pool and a post')
+        game.mount(0)
+      }
+    }
     // At the rounded fountain wall a wheel can look clear 2 cm ahead,
     // even though the first fraction of that move crosses the corner.
     for (const yaw of [(4 * Math.PI) / 3, (5 * Math.PI) / 3]) {
@@ -192,6 +216,23 @@ try {
     racks,
     'rack departures, first/third person, touch and controller prompts, downhill braking, indoor reset passed',
   )
+  // Jumping over the rim can put the player in the shallow water.
+  // A board cannot cross that same rim to leave.
+  await page.evaluate(() => {
+    qa.game.go({ x: 211, z: -113.47, yaw: Math.PI / 2 })
+    qa.step(10)
+  })
+  await page.keyboard.press('i')
+  await tap('[data-game=skate]')
+  await update()
+  assert.equal(await page.evaluate(() => qa.game.p.ride), 0)
+  assert.match(await page.locator('#message').textContent(), /dry, level ground/)
+  await page.evaluate(() => {
+    qa.step(120, { z: 1 })
+    if (qa.game.p.x > 208) throw Error('Could not walk out of the pool')
+    qa.game.go(qa.atlas.search('AQ 3182')[0])
+    qa.step()
+  })
   await page.keyboard.press('i')
   await tap('[data-game=skate]')
   // From indoors the board starts at the Reflecting Pond. A short push

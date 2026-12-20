@@ -83,7 +83,7 @@ export function challenges({
       game.go(rack)
       if (!game.mount(1)) return toast('Walk closer to the rack to borrow a bike.')
     }
-    if (id === 'skate' && !game.mount(2)) return toast('Step onto level ground first.')
+    if (id === 'skate' && !game.mount(2)) return toast('Step onto dry, level ground first.')
     toast('Forward to accelerate · Steer left or right · Back to brake', 4000)
   }
   function emote(index) {

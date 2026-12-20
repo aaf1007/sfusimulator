@@ -2,7 +2,14 @@ import * as T from 'three'
 import { Reflector } from 'three/addons/objects/Reflector.js'
 import { PI, box, group, noise, time, night, sunDir } from './kit.js'
 import { conditions } from './weather.js'
-import { block } from './space.js'
+import { block, inPolygon } from './space.js'
+
+// Wheels cannot climb back over the coping. Test the surface at the
+// rider's feet, leaving islands and higher walkways available.
+const pools = []
+export function inGardenWater({ x, y, z }) {
+  return pools.some(({ level, basin }) => y <= level && y > level - 0.4 && inPolygon(x, z, basin))
+}
 
 // Basins at one elevation share a reflection pass, including disjoint
 // ponds and planted islands. Clip the water to the mapped perimeter.
@@ -11,6 +18,7 @@ export function gardenWater(rings, x, y, z, curb = true) {
   const points = (ring) => ring.map(([u, v]) => new T.Vector2(u - x, z - v))
   const shapes = []
   for (const basin of rings) {
+    if (curb) pools.push({ level: y, basin })
     const [rim, ...holes] = basin
     const shape = new T.Shape(points(rim))
     shape.holes = holes.map((r) => new T.Path(points(r)))

@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import { inGardenWater } from './garden-water.js'
 import { canStep, clamp, crossesWall, footing, outdoorRadius, solid } from './space.js'
 
 export const bikeRacks = []
@@ -123,6 +124,7 @@ export function mount(p, mode) {
   )
     return false
   if (mode) {
+    if (inGardenWater(p)) return false
     const rack = mode === 1 ? rackNearby(p) : null
     if (mode === 1 && !rack) return false
     const start = rideStart(p, rack)
@@ -144,6 +146,41 @@ const bikeAxle = 0.55,
   tireEnd = bikeAxle + bikeRadius - tireWidth
 const axleOffset = (ride) => (ride === 1 ? bikeAxle : 0.29)
 
+const rollDirections = Array.from({ length: 8 }, (_, i) => {
+  const angle = (i * Math.PI) / 4
+  return [Math.sin(angle), Math.cos(angle)]
+})
+// A post and a kerb can pinch opposite ends of a stopped bike. Look
+// up to half a metre away for room to swing a tyre another 20 cm.
+// Only move one checked step, no farther than the wheel would travel.
+function makeRoom(p, before, sweep, move) {
+  const next = p.body
+  const ahead = before + Math.sign(next - before) * 0.24
+  let blocked = 0
+  for (let n = 1; n <= 10; n++) {
+    for (let i = 0; i < rollDirections.length; i++) {
+      if (blocked & (1 << i)) continue
+      const [dx, dz] = rollDirections[i]
+      const x = p.x + 0.05 * n * dx,
+        z = p.z + 0.05 * n * dz
+      const y = footing(x, z, p.y)
+      if (!canStep(p, x, z, y, outdoorRadius) || !rollsThrough(p, x, y, z, before)) {
+        blocked |= 1 << i
+        continue
+      }
+      if (!rollsThrough(p, x, y, z, ahead) || !rollsThrough(p, x, y, z)) continue
+      const u = p.x + dx * sweep,
+        v = p.z + dz * sweep
+      if (move(u, v, outdoorRadius)) return true
+      // Back out before turning if the tyre is still touching the post.
+      p.body = before
+      if (move(u, v, outdoorRadius)) return true
+      p.body = next
+    }
+  }
+  return false
+}
+
 // Turning on the spot can swing either wheel through a wall. If the
 // centre pivot is blocked, keep the wheel at the wall still and swing
 // the other one around it. Use the same collision checks as forward motion.
@@ -153,12 +190,13 @@ function pivot(p, rotation, move) {
   p.body += rotation
   if (rollsThrough(p, p.x, p.y, p.z)) return
   const offset = p.ride === 1 ? tireEnd : axleOffset(p.ride)
+  const sweep = offset * Math.abs(rotation)
+  if (p.ride === 1 && p.rideSpeed < 0.5 && makeRoom(p, before, sweep, move)) return
   const dx = offset * (Math.sin(p.body) - Math.sin(before))
   const dz = offset * (Math.cos(p.body) - Math.cos(before))
   if (move(p.x + dx, p.z + dz, outdoorRadius) || move(p.x - dx, p.z - dz, outdoorRadius)) return
   // In a corner, roll just far enough to turn. Bound this adjustment
   // by the arc the wheel would have covered during this step.
-  const sweep = offset * Math.abs(rotation)
   const x = Math.sin(before) * sweep,
     z = Math.cos(before) * sweep
   if (move(p.x + x, p.z + z, outdoorRadius) || move(p.x - x, p.z - z, outdoorRadius)) return
@@ -187,11 +225,11 @@ export function steer(p, dt, input, move) {
 
 // Check both wheel contacts before a move. An abrupt riser is impassable
 // even where a walking avatar can step over it.
-export function rollsThrough(p, x, y, z) {
+export function rollsThrough(p, x, y, z, heading = p.body) {
   if (Math.abs(y - p.y) > 0.084) return false
   const offset = axleOffset(p.ride)
-  const dx = -Math.sin(p.body),
-    dz = -Math.cos(p.body)
+  const dx = -Math.sin(heading),
+    dz = -Math.cos(heading)
   for (const side of [-1, 1]) {
     const u = x + side * offset * dx,
       v = z + side * offset * dz
