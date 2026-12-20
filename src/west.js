@@ -33,12 +33,14 @@ function westMall() {
   // West Parkade and the covered route to residence.
   wall(-522, -10.37, 0, 107, 8.61, 36, 0x464847, 'plain')
   for (let i = 0; i < 3; i++) {
-    box(-522, -6.1 - i * 3.47, 0, 108.36, 0.39, 36.9, stone)
-    for (let s of [-1, 1]) box(-522, -6 - i * 3.47, s * 18.11, 108.31, 1.51, 0.48, grey)
+    wall(-522, -6.1 - i * 3.47, 0, 108.36, 0.39, 36.9, stone)
+    for (let s of [-1, 1]) wall(-522, -6 - i * 3.47, s * 18.11, 108.31, 1.51, 0.48, grey)
   }
   for (let i = 0; i < 17; i++)
-    for (let s of [-1, 1]) box(-470.71 - i * 6.42, -10.35, s * 18, 0.61, 8.56, 0.89, grey)
-  slab(-521.4, -5.865, 0, 106.8, 33.85, 0xa8a499, 'tile')
+    for (let s of [-1, 1]) wall(-470.71 - i * 6.42, -10.35, s * 18, 0.61, 8.56, 0.89, grey)
+  // The tiled approach overlaps the edge beam, allowing the first step
+  // up from West Mall before the player's feet meet the concrete lip.
+  slab(-521.1, -5.865, 0, 107.4, 33.85, 0xa8a499, 'tile')
   box(-522, -2.38, 0, 110, 0.42, 6.22, grey)
   for (let s of [-1, 1])
     for (let i = 0; i < 15; i++) wall(-471.66 - i * 7.33, -4.1, s * 2.86, 0.36, 3.5, 0.36, stone)
@@ -78,7 +80,7 @@ function sport() {
   wall(-484.57, -8.87, 43.69, 55.31, 18.03, 45.07, grey)
   for (let s of [-1, 1]) {
     const z = s > 0 ? 60.03 : 17.83
-    box(-392.8, -6.353, z, 128, 12.446, 0.24, 0x545859, 'glass')
+    wall(-392.8, -6.353, z, 128, 12.446, 0.24, 0x545859, 'glass')
     for (let j = 0; j < 44; j++) {
       let x = -456.85 + j * 2.981
       // The north entrance occupies two bays beneath a transfer beam.
@@ -87,13 +89,14 @@ function sport() {
         box(x, -2.537, z + s * 0.62, 5.86, 0.31, 1.383, 0xc6bda9)
         continue
       }
-      box(x, -6.858, z + s * 0.56, 0.493, 14.418, 1.38, 0xbfb39c)
-      box(x, -5.359, z + s * 0.477, 0.514, 10.47, 1.79, 0xd4c5ac)
+      wall(x, -6.858, z + s * 0.56, 0.493, 14.418, 1.38, 0xbfb39c)
+      wall(x, -5.359, z + s * 0.477, 0.514, 10.47, 1.79, 0xd4c5ac)
+      if (j === 43) break
       for (let q of [1, 2, 3]) box(x + q * 0.742, -4.83, z + s * 0.181, 0.05, 8.81, 0.1, metal, 'plain')
     }
     for (let j = 0; j < 12; j++)
       box(-392.68, -0.77 - j * 0.686, z + s * 0.187, 127.84, 0.061, 0.129, metal, 'plain')
-    box(-392.68, -8.817, z + s * 0.274, 128, 0.52, 1.47, stone)
+    wall(-392.68, -8.817, z + s * 0.274, 128, 0.52, 1.47, stone)
     box(-392.68, -0.115, z + s * 0.687, 128.29, 0.49, 1.38, lightStone)
   }
   box(-392.75, 0.47, 38.97, 129.36, 0.69, 43.77, lightStone)
@@ -147,6 +150,7 @@ function sport() {
     box(-397.5 + s * 55.45, y + 0.087, 130, 0.16, 0.03, 49.37, 0xeeeccf, 'plain')
     let x = -397.5 + s * 55.1
     cyl(x, y + 1.6, 130, 0.11, 0.14, 3.1, 0xf0c52e)
+    block(x, y + 1.6, 130, 0.28, 3.1, 0.28)
     box(x, y + 3.18, 130, 0.16, 0.16, 5.61, 0xf0c52e, 'plain')
     for (let k of [-1, 1]) cyl(x, y + 6.31, 130 + 2.76 * k, 0.076, 0.082, 6.4, 0xfbdd56)
   }
@@ -179,6 +183,7 @@ function sport() {
   for (let x of [-457, -335])
     for (let z of [80, 179]) {
       cyl(x, y + 11, z, 0.21, 0.29, 22, metal)
+      block(x, y + 11, z, 0.58, 22, 0.58)
       box(x, y + 22, z, 6.42, 2, 0.68, metal, 'plain')
       for (let i = -3; i <= 3; i++)
         box(x + i * 0.88, y + 22, z + (z === 80 ? 0.4 : -0.4), 0.66, 1.61, 0.16, 0xf6f0d7, 'lit')

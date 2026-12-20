@@ -385,7 +385,7 @@ function wing(s) {
   const out = Z + 17.875 * s
   wall(-285.112, top + 1.823, out, 82.21, 3.774, 0.227, glass, 'glass')
   box(-285.112, -1.979, out, 82.417, 0.459, 1.977, cap)
-  box(-285.112, -5.468, out + s * 0.23, 82.34, 1.075, 1.128, concrete)
+  wall(-285.112, -5.468, out + s * 0.23, 82.34, 1.075, 1.128, concrete)
   box(-285.112, -6.594, out, 82.34, 1.114, 1.212, concrete)
   // Leave the open landing and two stair flights beside the fountain clear.
   box(-289.064, -2.123, Z + 15.791 * s, 74.486, 0.411, 5.767, concrete)
@@ -485,7 +485,7 @@ function centralDeck() {
       box(x + 0.121 * s, -4.126, Z + i * 1.447, 0.118, 3.992, 0.092, frame, 'plain')
       box(x + 0.127 * s, -3.272, Z + i * 1.447, 0.143, 0.061, 1.461, rail, 'plain')
     }
-    box(x + 0.211 * s, -5.57, Z, 0.613, 0.869, 26.865, concrete)
+    wall(x + 0.211 * s, -5.57, Z, 0.613, 0.869, 26.865, concrete)
     box(x + 0.183 * s, -2.23, Z, 1.314, 0.519, 27.255, concrete)
     // On the east side the flower bed ends at the stair landing. Keep
     // the soffit clear of the flight rising towards the viewing balcony.
@@ -531,8 +531,8 @@ function centralDeck() {
     glazedRoof(s < 0 ? -299.533 : -258.951)
     // The fascia identifies both the lower route and the upper bypass.
     const title = s > 0 ? 'WEST MALL CENTRE' : 'CONVOCATION MALL'
-    wall(edge + 0.287 * s, -6.199, Z, 0.221, 0.674, 8.739, dark, 'plain')
-    sign(title, edge + 0.407 * s, -6.198, Z, 8.366, 0.623, (s * PI) / 2, '#282f2f')
+    wall(edge + 0.287 * s, -6.038, Z, 0.221, 0.674, 8.739, dark, 'plain')
+    sign(title, edge + 0.407 * s, -6.037, Z, 8.366, 0.623, (s * PI) / 2, '#282f2f')
   }
   for (let i = -4; i <= 4; i++) {
     const x = X + i * 3.022

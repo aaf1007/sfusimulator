@@ -231,7 +231,7 @@ export function dressElevation(front, { id, name, x, z, yaw, width, index, roof,
       top.part(2, 0.87, -10.3, 9.4, 1.74, 6.81, 0xa3a39a)
       top.part(2, 1.8, -10.3, 9.56, 0.15, 7, concrete)
       ribbon(top, -8.61, 5.13, -9.48, 4.04, 1.61, ink)
-      for (const u of [-8.7, -1.93, 5.13]) top.part(u, -7.38, 0.12, 0.57, 4.15, 0.64, concrete)
+      for (const u of [-8.7, -1.93, 5.13]) top.solid(u, -7.38, 0.12, 0.57, 4.15, 0.64, concrete)
     }
     return
   }
@@ -269,6 +269,8 @@ export function waterTower(x, z, top, base, cap) {
   const rim = top - 3.26
   const tank = 0x949184
   cyl(x, (bottom + rim) / 2, z, 5.63, 6.34, rim - bottom, tank, 'stone', 48)
+  // Fill the core behind the ring so a landing cannot end inside the tank.
+  for (let i = 0; i < 6; i++) block(x, (bottom + rim) / 2, z, 12.12, rim - bottom, 3.25, (PI * i) / 6)
   for (let k = 0; k < 48; k++) {
     const yaw = (TAU * k) / 48,
       s = Math.sin(yaw),

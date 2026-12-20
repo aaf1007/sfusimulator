@@ -92,7 +92,7 @@ function concourse() {
   staircase(0, -68.39, -83.9, 2.08, -2.69, 16.46)
   entry('RCB-08', 'Robert C. Brown Hall', -8.656, -2.686, -106.302, PI / 2)
   entry('EDB-02', 'Education Building', 17.945, -2.69, -97.924, -PI / 2)
-  for (let q of [-1, 1]) box(q * 12.35, -0.9, -70.97, 7.74, 3.5, 0.54, stone)
+  for (let q of [-1, 1]) wall(q * 12.35, -0.9, -70.97, 7.74, 3.5, 0.54, stone)
   // Retaining plinth around the upper deck.
   for (let [x, z, w, d, h] of [
     [-175.776, 0, 91.337, 38, -5.09],

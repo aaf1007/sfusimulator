@@ -70,6 +70,7 @@ function cafeSet(x, y, z, r, angle, n = 4, deck = false) {
       }
       part(side * 0.218, 0.576, 0.191, 0.033, 0.314, 0.034, metal)
     }
+    fixed(u, y + 0.457, v, 0.468, 0.914, 0.46, b)
     sit(u, y, v, b, deck)
     spot(u, y, v, 0.952, 0.78, b)
   }

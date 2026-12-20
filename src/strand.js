@@ -1,5 +1,6 @@
 import { PI, box, wall, slab, cyl, sign, seedFor, rand } from './kit.js'
 import { entry } from './mall.js'
+import { block } from './space.js'
 import { roofLight, roofVent } from './north.js'
 
 const beige = 0xb7b3a3,
@@ -25,6 +26,7 @@ function ribbon(x, z, yaw, w, bottom, cap, roofBand = 0, spacing = 1.52) {
   function part(a, y, b, len, height, d, color, m = 'plain') {
     box(x + a * c + b * s, y, z - a * s + b * c, len, height, d, color, m, yaw)
   }
+  block(x, (bottom + high - 0.18) / 2, z, w + 0.177, high - bottom + 0.18, 0.536, yaw)
   part(0, mid, -0.19, w, h, 0.282, glass, 'glass')
   part(0, bottom - 0.018, 0.047, w + 0.177, 0.323, 0.437, cream, 'aggregate')
   part(0, low + 0.067, 0.102, w, 0.141, 0.237, rail)

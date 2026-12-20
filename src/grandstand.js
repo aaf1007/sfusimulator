@@ -1,5 +1,5 @@
 import { box, wall, slab, beam, stair, sign, spot, metal, stone, PI, tint } from './kit.js'
-import { block, floor } from './space.js'
+import { block, floor, railBarrier } from './space.js'
 import { benches } from './garden.js'
 
 const turf = -19.38,
@@ -8,8 +8,14 @@ const turf = -19.38,
   pitch = 0.812
 const centre = -396,
   startZ = 79.68
+const landing = first + 0.047,
+  edge = 80.891
 const concrete = 0xbcb6ab,
   trim = 0x343741
+function handrail(start, end, diameter) {
+  beam(start, end, diameter, trim)
+  railBarrier(start, end, diameter)
+}
 function row(x, y, z, n, width, colour, j) {
   const spacing = width / n
   // The end chairs can be used from the stair aisle.
@@ -31,6 +37,7 @@ function row(x, y, z, n, width, colour, j) {
 function section(x, width, banks, rows, count) {
   const main = banks === 3,
     gap = main ? 1.42 : 1.569,
+    outside = 1.16,
     span = width / banks
   const len = rows * pitch,
     top = first + (rows - 1) * rise
@@ -49,26 +56,30 @@ function section(x, width, banks, rows, count) {
     for (let i = 0; i < banks; i++) {
       const u = x + (i - (banks - 1) / 2) * span
       const cut = !main && x > centre && i === 1 && j === rows - 1
+      const left = i === 0 ? outside : gap / 2
+      const right = (i === banks - 1 ? outside : gap / 2) + (cut ? 0.54 : 0)
       row(
-        u - (cut ? 0.27 : 0),
+        u + (left - right) / 2,
         y,
         z,
         count - Number(cut),
-        span - gap - (cut ? 0.54 : 0),
+        span - left - right,
         j < 8 ? 0xc22537 : 0x494c56,
         j,
       )
     }
   }
   for (let k = 0; k <= banks; k++) {
-    const u = x + (k - banks * 0.5) * span
+    const offset = k === 0 ? outside / 2 : k === banks ? -outside / 2 : 0
+    // The first tread sits on the row slab. The second is half a row
+    // higher. A smaller rise here gets buried under the solid seating rake.
     stair(
-      u,
+      x + (k - banks * 0.5) * span + offset,
       startZ - ((rows - 1) * pitch) / 2,
-      top + 0.042,
-      first - 0.064,
+      top + rise / 2,
+      first - rise / 2,
       len,
-      gap * 0.967,
+      offset ? outside : gap,
       'z',
       rows * 2,
       0xd4cdc3,
@@ -94,7 +105,7 @@ function section(x, width, banks, rows, count) {
       0,
       angle,
     )
-    beam([u, top + 1, back], [u, first + 1, front], 0.039, trim)
+    handrail([u, top + 1, back], [u, first + 1, startZ + pitch / 2], 0.052)
     for (let i = 0; i < rows; i++) {
       let v = startZ - i * pitch
       box(u, first + rise * i + 0.531, v, 0.052, 0.996, 0.049, trim, 'plain')
@@ -113,7 +124,7 @@ function pressBox(y) {
     wall(x, -10.49, 63.53, 0.583, 5.18, 0.734, trim, 'plain')
     for (let i = 0; i < 7; i++)
       box(x - s * (1.74 - i * 0.56), y + 0.534, 65.87, 0.042, 1.041, 0.046, metal, 'plain')
-    box(x, y + 1.054, 65.87, 3.61, 0.05, 0.057, metal, 'plain')
+    wall(x, y + 1.054, 65.87, 3.61, 0.05, 0.057, metal, 'plain')
   }
 }
 function canopy() {
@@ -157,13 +168,18 @@ function canopy() {
       box(centre + s * 10.534, -7.936, z, 21.04, 0.038, 0.023, 0x826448, 'plain', 0, 0, 0.035 * s)
 }
 function access(x, width) {
-  slab(x, turf + 0.014, 82.68, width, 5.336, concrete, 'tile')
-  stair(x, 81.802, first + 0.04, turf, 3.522, width, 'z', 10)
-  for (let s of [-1, 1]) {
-    let u = x + s * width * 0.44
-    beam([u, first + 1, 80.15], [u, turf + 1, 83.63], 0.039, trim)
-    for (let j = 0; j <= 3; j++)
-      box(u, first + 0.42 - j * 0.495, 80.21 + j * 1.142, 0.044, 1.1, 0.047, trim, 'plain')
+  // Fit the entire flight between the front landing and lane eight.
+  const foot = 82.974
+  const length = foot - edge
+  slab(x, turf + 0.014, (edge + 83) / 2, width, 83 - edge, concrete, 'tile')
+  stair(x, (edge + foot) / 2, landing, turf, length, width, 'z', 8)
+  for (const s of [-1, 1]) {
+    const u = x + s * width * 0.44
+    handrail([u, landing + 1, edge], [u, turf + 1, foot], 0.047)
+    for (let j = 0; j <= 3; j++) {
+      const h = landing + ((turf - landing) * j) / 3
+      box(u, h + 0.45, edge + (length * j) / 3, 0.044, 1.1, 0.047, trim, 'plain')
+    }
   }
 }
 function scoreboard() {
@@ -179,12 +195,8 @@ function scoreboard() {
   sign('00:00', x + 0.205, turf + 6.114, z, 3.94, 1.88, PI / 2, '#1c2228', '#ffb843')
 }
 export function grandstand() {
-  for (let [x, w] of [
-    [-437.73, 30.22],
-    [-358.27, 27.86],
-    [centre, 41.6],
-  ])
-    slab(x, first + 0.047, 80.454, w, 0.874, concrete, 'stone', 0.37)
+  // The front path bridges all four entries and the three seating banks.
+  slab(-398.708, landing, edge - 0.437, 116.724, 0.874, concrete, 'stone', 0.37)
   const top = section(centre, 41.6, 3, 16, 24)
   section(-437.73, 30.22, 2, 8, 21)
   section(-358.27, 27.8, 2, 8, 21)
@@ -195,7 +207,7 @@ export function grandstand() {
     [-342.29, 3.89],
     [-454.99, 4.16],
   ]) {
-    slab(x, first + 0.026, 78.95, w, 4.446, concrete, 'tile')
+    slab(x, first + 0.026, 78.469, w + 0.23, 3.484, concrete, 'tile')
   }
   for (const [x, w] of [
     [-458.18, 5.75],
@@ -210,7 +222,7 @@ export function grandstand() {
     stair(x, 71.832, top + 0.063, first, 9.84, w - 0.041, 'z', 33)
     for (let s of [-1, 1]) {
       const u = x + s * (w * 0.5 - 0.195)
-      beam([u, top + 1.008, 66.912], [u, first + 0.946, 76.752], 0.044, trim)
+      handrail([u, top + 1.008, 66.912], [u, first + 0.946, 76.752], 0.061)
       for (let j = 0; j < 8; j++)
         box(
           u,

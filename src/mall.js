@@ -102,7 +102,7 @@ export function entry(level, title, x, y, z, yaw = 0, count = 2) {
     )
   const badgeWidth = level === 'TASC2-6000' || level === 'SH-01' ? 0.31 : 0.58
   const badge = W / 2 + 0.16 + badgeWidth / 2
-  part(badge, 1.67, 0, badgeWidth, 0.19, badgeWidth * 1.1, red)
+  wall(x + cw * badge, y + 1.67, z - sw * badge, badgeWidth, badgeWidth * 1.1, 0.19, red, 'plain', yaw)
   sign(
     'SFU',
     x + cw * badge + sw * 0.113,
@@ -188,11 +188,11 @@ function south() {
       w = 99 - i * 8.1,
       h = -1.89 - i * 2.38
     wall(x, h - 8.7, z, w, 17.38, 16.3, 0x918478)
-    box(x, h, z, w + 0.7, 0.4, 16.62, stone)
+    wall(x, h, z, w + 0.7, 0.4, 16.62, stone)
     for (let side of [-1, 1])
       for (let j = 0; j < 3; j++) {
         box(x + (side * w) / 2, h - 2 - j * 3.43, z, 0.42, 2.32, 16.15, 0x4e7176, 'glass')
-        box(x + (side * w) / 2, h - 0.62 - j * 3.43, z, 0.83, 0.56, 16.44, 0xa39b89)
+        wall(x + (side * w) / 2, h - 0.62 - j * 3.43, z, 0.83, 0.56, 16.44, 0xa39b89)
       }
   }
   wall(-176, -7.02, 27.65, 90, 12.23, 18.38, grey)
@@ -203,8 +203,8 @@ function south() {
     box(u, -3.126, 18.179, 0.081, 3.969, 0.128, 0x3c3b39, 'plain')
     box(u + 0.68, -2.313, 18.183, 1.381, 0.11, 0.149, 0x474646, 'plain')
     box(u + 0.68, -4.575, 18.123, 1.394, 1.067, 0.23, 0x9b978e, 'aggregate')
-    box(u + 0.68, -4.034, 18.074, 1.355, 0.116, 0.328, 0xbdb6af, 'aggregate')
-    if (j % 6 === 1) box(u, -3.284, 18.042, 0.422, 3.82, 0.57, 0xb5ad9e, 'aggregate')
+    wall(u + 0.68, -4.034, 18.074, 1.355, 0.116, 0.328, 0xbdb6af, 'aggregate')
+    if (j % 6 === 1) wall(u, -3.284, 18.042, 0.422, 3.82, 0.57, 0xb5ad9e, 'aggregate')
   }
   for (let i = 0; i <= 16; i++) {
     const x = -219.2 + i * 5.37

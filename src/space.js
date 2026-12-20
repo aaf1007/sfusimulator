@@ -114,7 +114,10 @@ export const outdoorRadius = 0.264
 const footClearance = 0.06
 const bodyHeight = 1.68
 export const headHeight = 1.8
-export function solid(x, y, z, r = 0.28, h = bodyHeight) {
+// Projecting ledges should stop a walking player at the same height as
+// a jump. Indoor arches use the clearance of the room plans.
+const standingHeight = () => (insidePlan ? bodyHeight : headHeight)
+export function solid(x, y, z, r = 0.28, h = standingHeight()) {
   const cell = cells.get(key(x, z))
   if (!cell) return false
   if (h >= bodyHeight) {
@@ -137,6 +140,7 @@ export function crossesWall({ x, y, z }, endX, endZ, radius) {
   const dx = endX - x,
     dz = endZ - z
   if (!dx && !dz) return solid(x, y, z, radius)
+  const head = y + standingHeight()
   const midX = x + dx / 2,
     midZ = z + dz / 2
   // Walls are indexed with a metre of padding. Sample the buckets along
@@ -151,7 +155,7 @@ export function crossesWall({ x, y, z }, endX, endZ, radius) {
     const walls = cells.get(bucket)?.walls
     if (!walls) continue
     for (const q of walls) {
-      if (y + footClearance >= q.max || y + bodyHeight <= q.min) continue
+      if (y + footClearance >= q.max || head <= q.min) continue
       const a = midX - q.x,
         b = midZ - q.z
       const u = a * q.c - b * q.s,
