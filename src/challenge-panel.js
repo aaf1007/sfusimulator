@@ -1,4 +1,5 @@
 import { icon } from './icons.js'
+import { mapInput } from './map-input.js'
 import { gestures } from './party-protocol.mjs'
 import { rescale, screenPoint } from './cartography.js'
 import { courses, freePlay, byId, bestFor, formatTime } from './courses.js'
@@ -33,10 +34,21 @@ function controller(node, chart, game) {
   const submit = node.querySelector('.guess-submit')
   const readout = node.querySelector('.guess-readout')
   const view = { x: -115, z: 8, scale: 1, level: null, player: { ready: false } }
-  let base, drag
-  const cursor = () => game.guess
+  let base
+  function prompt() {
+    const touch = matchMedia('(pointer: coarse)').matches
+    if (game.guess)
+      readout.textContent = touch
+        ? 'Tap again to move the pin.'
+        : 'Click or use arrow keys to move the pin.'
+    else
+      readout.textContent = touch
+        ? 'Tap the map to drop a pin.'
+        : 'Click or use arrow keys to drop a pin.'
+    submit.disabled = !game.guess
+  }
   function draw() {
-    const guess = cursor()
+    const guess = game.guess
     view.selected = guess
     chart.paint(canvas, view)
     if (!game.answer) return
@@ -60,75 +72,75 @@ function controller(node, chart, game) {
     ctx.stroke()
     ctx.resetTransform()
   }
+  function revealPin() {
+    if (!game.guess) return
+    const [x, y] = screenPoint(game.guess.x, game.guess.z, view)
+    // The pin head rises 30 pixels above its tip.
+    view.x += (x - clamp(x, 16, view.w - 16)) / view.scale
+    view.z += (y - clamp(y, 34, view.h - 12)) / view.scale
+  }
   function resize() {
+    if (!canvas.isConnected || !canvas.clientWidth || !canvas.clientHeight) return
+    const magnification = base ? view.scale / base : 1
     Object.assign(view, rescale(canvas))
     base = Math.min(view.w / 1050, view.h / 406)
-    view.scale = base
-    view.x = -115
-    view.z = 8
-    draw()
-  }
-  function zoom(k) {
-    view.scale = clamp(view.scale * k, base, base * 10)
-    draw()
-  }
-  node.querySelector('.guess-in').onclick = () => zoom(1.6)
-  node.querySelector('.guess-out').onclick = () => zoom(1 / 1.6)
-  canvas.onwheel = (e) => {
-    e.preventDefault()
-    zoom(Math.exp(-e.deltaY * 0.002))
-  }
-  canvas.onpointerdown = (e) => {
-    canvas.setPointerCapture(e.pointerId)
-    drag = { x: e.clientX, z: e.clientY, u: view.x, v: view.z }
-  }
-  canvas.onpointermove = (e) => {
-    if (!drag || Math.hypot(drag.x - e.clientX, drag.z - e.clientY) < 6) return
-    view.x = clamp(drag.u + (drag.x - e.clientX) / view.scale, -650, 370)
-    view.z = clamp(drag.v + (drag.z - e.clientY) / view.scale, -260, 230)
-    draw()
-  }
-  canvas.onpointercancel = () => (drag = null)
-  canvas.onpointerup = (e) => {
-    if (drag && !game.answer && Math.hypot(drag.x - e.clientX, drag.z - e.clientY) < 6) {
-      const r = canvas.getBoundingClientRect()
-      // The opening animation scales the panel. Map from the live element
-      // bounds back to the drawing dimensions even during that transition.
-      const u = (e.clientX - r.left) / r.width - 0.5,
-        v = (e.clientY - r.top) / r.height - 0.5
-      game.guess = { x: view.x + (u * view.w) / view.scale, z: view.z + (v * view.h) / view.scale }
-      submit.disabled = false
-      readout.textContent = 'Tap again to adjust your pin.'
-      draw()
+    if (game.answer) {
+      // A guess near the edge of a wide map can lie outside the portrait view.
+      const a = game.guess,
+        b = game.targets[game.index]
+      view.x = (a.x + b.x) / 2
+      view.z = (a.z + b.z) / 2
+      base = Math.min(
+        base,
+        Math.max(1, view.w - 32) / Math.max(1, Math.abs(a.x - b.x)),
+        Math.max(1, view.h - 68) / Math.max(1, Math.abs(a.z - b.z)),
+      )
+      view.scale = base
+    } else {
+      view.scale = base * magnification
+      revealPin()
     }
-    drag = null
+    draw()
   }
+  function place(x, z) {
+    if (game.answer) return
+    game.guess = { x, z }
+    prompt()
+    revealPin()
+    draw()
+  }
+  const zoom = mapInput(canvas, view, {
+    limitScale: (value) => clamp(value, base, base * 10),
+    change() {
+      view.x = clamp(view.x, -650, 370)
+      view.z = clamp(view.z, -260, 230)
+      draw()
+    },
+    pick(x, y) {
+      place(view.x + (x - view.w / 2) / view.scale, view.z + (y - view.h / 2) / view.scale)
+    },
+  })
+  function zoomAtPin(factor) {
+    if (game.guess && !game.answer) {
+      const [x, y] = screenPoint(game.guess.x, game.guess.z, view)
+      if (x >= 0 && x < view.w && y >= 0 && y < view.h) return zoom(factor, { x, y })
+    }
+    zoom(factor)
+  }
+  node.querySelector('.guess-in').onclick = () => zoomAtPin(1.6)
+  node.querySelector('.guess-out').onclick = () => zoomAtPin(1 / 1.6)
   canvas.onkeydown = (e) => {
     if (game.answer) return
     const d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key]
     if (!d) return
     e.preventDefault()
-    const old = cursor() || view
-    game.guess = {
-      x: clamp(old.x + d[0] * (e.shiftKey ? 40 : 8), -650, 370),
-      z: clamp(old.z + d[1] * (e.shiftKey ? 40 : 8), -260, 230),
-    }
-    submit.disabled = false
-    draw()
+    const old = game.guess || view
+    const step = e.shiftKey ? 40 : 8
+    place(clamp(old.x + d[0] * step, -650, 370), clamp(old.z + d[1] * step, -260, 230))
   }
+  if (!game.answer) prompt()
   resize()
-  const observer = new ResizeObserver(() => {
-    const width = canvas.clientWidth,
-      height = canvas.clientHeight
-    if (!canvas.isConnected || !width || !height) return
-    if (Math.abs(width - view.w) > 0.6 || Math.abs(height - view.h) > 0.6) {
-      const zoom = view.scale / base
-      Object.assign(view, rescale(canvas))
-      base = Math.min(view.w / 1050, view.h / 406)
-      view.scale = zoom * base
-      draw()
-    }
-  })
+  const observer = new ResizeObserver(resize)
   observer.observe(canvas)
   return { resize, dispose: () => observer.disconnect() }
 }
@@ -205,10 +217,10 @@ export function challengePanel(panel, hub) {
       panel.className = 'campus-games guessing'
       panel.innerHTML =
         header('Where are you?', { canQuit: true }) +
-        `<div class="guess-stage"><canvas tabindex="0" aria-label="Select a location by tapping the map or pressing arrow keys"></canvas>
-        <a class="osm" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap</a>
-        <div><button class="guess-in" aria-label="Zoom in">${icon('plus')}</button><button class="guess-out" aria-label="Zoom out">${icon('minus')}</button></div></div>
+        `<div class="guess-stage"><canvas tabindex="0" aria-label="Select a location by tapping the map or pressing arrow keys"></canvas></div>
         <footer><div><b>Round ${game.index + 1} / 5</b><p class="guess-readout"></p></div>
+        <a class="osm" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap</a>
+        <div class="guess-zoom"><button class="guess-out" aria-label="Zoom out">${icon('minus')}</button><button class="guess-in" aria-label="Zoom in">${icon('plus')}</button></div>
         <button class="guess-submit accent">Place guess</button></footer>`
       const readout = find('.guess-readout'),
         submit = find('.guess-submit')
@@ -219,8 +231,6 @@ export function challengePanel(panel, hub) {
         submit.textContent = final ? 'Finish' : 'Next round'
       }
       if (game.answer) answer()
-      else readout.textContent = 'Tap the map to drop a pin. Drag to pan.'
-      submit.disabled = !game.guess
       map = controller(panel, hub.chart, game)
       submit.onclick = () => {
         if (game.answer) return hub.nextGuess()

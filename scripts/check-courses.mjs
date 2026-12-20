@@ -211,6 +211,40 @@ async function speedrun(page, touch) {
   )
 }
 
+async function guessGestures(page) {
+  const portrait = page.viewportSize()
+  await page.setViewportSize({ width: 667, height: 375 })
+  const map = page.locator('.guess-stage canvas')
+  await map.waitFor()
+  await map.evaluate((canvas) =>
+    Promise.all(canvas.closest('#panel').getAnimations().map((a) => a.finished)),
+  )
+  const box = await map.boundingBox()
+  const point = (id, u) => ({ id, x: box.x + box.width * u, y: box.y + box.height / 2 })
+  const cdp = await page.context().newCDPSession(page)
+  const touch = (type, ...touchPoints) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints })
+  const pick = () => page.evaluate(() => qa.ui.games.run.guess)
+  const a = point(1, 0.3),
+    b = point(2, 0.7)
+  await touch('touchStart', a)
+  await touch('touchStart', a, b)
+  await touch('touchEnd', b)
+  await touch('touchEnd')
+  await touch('touchStart', a)
+  await touch('touchMove', point(1, 0.15))
+  await touch('touchMove', a)
+  await touch('touchEnd')
+  assert.ok(!(await pick()), 'A second finger or a returning drag placed a guess')
+  const edge = point(1, 0.97)
+  await page.touchscreen.tap(edge.x, edge.y)
+  const pin = await pick()
+  assert.ok(pin && pin.x > 300, 'A map control intercepted the right edge')
+  await page.setViewportSize(portrait)
+  await map.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))))
+  assert.deepEqual(await pick(), pin)
+  await cdp.detach()
+}
+
 async function leaveGuess(page, touch) {
   const activate = (target) => (touch ? target.tap() : target.click())
   const best = await page.evaluate(() => {
@@ -225,7 +259,7 @@ async function leaveGuess(page, touch) {
   assert.equal(await page.evaluate(() => qa.ui.games.run.id), 'guess')
   await activate(page.locator('.interact'))
   if (touch) {
-    await activate(page.locator('.guess-stage canvas'))
+    await guessGestures(page)
     await activate(page.locator('.guess-submit'))
     assert.match(await page.locator('.guess-submit').innerText(), /Next round/)
   }

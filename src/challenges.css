@@ -144,7 +144,7 @@
     .course-card,
     .pair-games,
     .game-gestures button,
-    .guess-stage button,
+    .guess-zoom button,
     .course-controls button:not(.accent)
   ):hover {
   background: #e6efed;
@@ -270,26 +270,45 @@
   outline: 3px solid #1a6aa2;
   outline-offset: -4px;
 }
-.guess-stage > div {
-  position: absolute;
-  top: 14px;
-  right: 14px;
+.guess-zoom {
   display: flex;
-  flex-direction: column;
-  gap: 3px;
+  gap: 5px;
 }
-.guess-stage button {
-  width: 42px;
-  height: 42px;
+.guess-zoom button {
+  width: 44px;
+  height: 44px;
   background: white;
+  border-radius: 12px;
   box-shadow: 0 1px 4px #0b213637;
 }
 .guessing footer {
-  padding: 17px var(--pad);
-  display: flex;
+  padding: 14px var(--pad);
+  display: grid;
+  grid-template-columns: 1fr auto auto auto;
   align-items: center;
-  justify-content: space-between;
   gap: 12px;
+}
+.guessing .osm {
+  position: static;
+  justify-content: center;
+  min-height: 44px;
+  padding: 0;
+  background: none;
+  font-size: 11px;
+}
+@media (max-width: 559px) {
+  .guessing footer {
+    grid-template-columns: 1fr auto;
+    gap: 7px;
+  }
+  .guessing .osm {
+    grid-area: 1 / 1;
+    justify-self: start;
+  }
+  .guess-zoom {
+    grid-area: 1 / 2;
+    justify-self: end;
+  }
 }
 .guess-readout {
   font-size: 14px;
@@ -671,21 +690,13 @@
 
 @media (pointer: coarse) {
   #panel.campus-games .dismiss,
-  .campus-games .course-back,
-  .guess-stage button {
+  .campus-games .course-back {
     min-width: 44px;
     min-height: 44px;
   }
   #panel .course-controls button,
   #panel .guess-submit {
     min-height: 44px;
-  }
-  .guess-stage .osm {
-    inset: auto auto 5px 6px;
-    min-height: 44px;
-    justify-content: center;
-    padding: 0 8px;
-    font-size: 11px;
   }
 }
 

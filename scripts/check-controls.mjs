@@ -269,6 +269,28 @@ try {
     }
   }
   console.log('Full addresses and map actions fit on small phones')
+  await phone.locator('#here').tap()
+  const canvas = await phone.locator('#map-view').boundingBox()
+  const scale = () =>
+    phone.locator('#scale').evaluate(async (el) => {
+      // Locate Me and pinches both schedule the scale bar for the next paint.
+      await new Promise((resolve) => requestAnimationFrame(resolve))
+      const pixels = parseFloat(el.querySelector('i').style.width)
+      return pixels / parseFloat(el.querySelector('span').textContent)
+    })
+  const startScale = await scale()
+  const point = (id, u) => ({
+    id,
+    x: canvas.x + u * canvas.width,
+    y: canvas.y + canvas.height / 2,
+  })
+  await dispatch('touchStart', [point(1, 0.4)])
+  await dispatch('touchStart', [point(1, 0.4), point(2, 0.6)])
+  await dispatch('touchMove', [point(1, 0.3), point(2, 0.7)])
+  await dispatch('touchEnd', [point(1, 0.3)])
+  await dispatch('touchEnd', [])
+  assert.ok(Math.abs((await scale()) / startScale - 2) < 0.05, 'Two-finger zoom')
+  assert.equal(await phone.locator('.selected-place:visible').count(), 0)
   // Reopening indoors must restore the pinned target, even on another
   // floor or outside the building the player is currently visiting.
   await phone.locator('#finder').fill('AQ 3182')

@@ -1,5 +1,6 @@
 import { clamp } from './space.js'
 import { icon } from './icons.js'
+import { mapInput } from './map-input.js'
 import { rescale } from './cartography.js'
 import { levelNumber, floorQuery } from './atlas.js'
 const typeIcon = { building: 'building', point: 'pin', floor: 'layers', room: 'cap', area: 'book' }
@@ -57,14 +58,6 @@ export function directory(panel, { game, atlas, chart, go, mark, pin, initial, v
   }
   function resize() {
     Object.assign(s, rescale(canvas))
-    invalidate()
-  }
-  function setScale(value, x = s.w / 2, y = s.h / 2) {
-    const v = clamp(value, s.level ? 0.39 : 0.225, s.level ? 39 : 9.5)
-    s.x += (x - s.w / 2) * (1 / s.scale - 1 / v)
-    s.z += (y - s.h / 2) * (1 / s.scale - 1 / v)
-    s.scale = v
-    constrain()
     invalidate()
   }
   function constrain() {
@@ -323,8 +316,8 @@ export function directory(panel, { game, atlas, chart, go, mark, pin, initial, v
   }
   $('.building-back').onclick = campus
   floors.onchange = () => showBuilding(atlas.byCode[floors.value.split('-')[0]], floors.value)
-  $('#zoom-in').onclick = () => setScale(s.scale * 1.6)
-  $('#zoom-out').onclick = () => setScale(s.scale / 1.6)
+  $('#zoom-in').onclick = () => zoom(1.6)
+  $('#zoom-out').onclick = () => zoom(1 / 1.6)
   $('#here').onclick = () => {
     input.value = ''
     filter = p.plan?.code || null
@@ -336,55 +329,14 @@ export function directory(panel, { game, atlas, chart, go, mark, pin, initial, v
     choose(null)
     rows()
   }
-  canvas.addEventListener(
-    'wheel',
-    (e) => {
-      const rect = canvas.getBoundingClientRect()
-      e.preventDefault()
-      setScale(
-        s.scale * Math.exp(clamp(-e.deltaY * 0.00226, -0.54, 0.54)),
-        e.clientX - rect.left,
-        e.clientY - rect.top,
-      )
+  const zoom = mapInput(canvas, s, {
+    limitScale: (value) => clamp(value, s.level ? 0.39 : 0.225, s.level ? 39 : 9.5),
+    change() {
+      constrain()
+      invalidate()
     },
-    { passive: false },
-  )
-  const points = new Map()
-  let moved = 0,
-    gap = 0
-  const pinch = () => {
-    let [a, b] = [...points.values()]
-    return Math.hypot(a.x - b.x, a.y - b.y)
-  }
-  canvas.onpointerdown = (e) => {
-    canvas.setPointerCapture(e.pointerId)
-    points.set(e.pointerId, { x: e.clientX, y: e.clientY })
-    if (points.size === 2) gap = pinch()
-    moved = points.size === 1 ? 0 : 15
-  }
-  canvas.onpointermove = (e) => {
-    const pt = points.get(e.pointerId)
-    if (!pt) return
-    const x = e.clientX - pt.x,
-      z = e.clientY - pt.y
-    pt.x = e.clientX
-    pt.y = e.clientY
-    if (points.size === 2) {
-      const d = pinch()
-      if (gap > 5) setScale((s.scale * d) / gap)
-      gap = d
-      return
-    }
-    s.x -= x / s.scale
-    s.z -= z / s.scale
-    moved += Math.abs(x) + Math.abs(z)
-    constrain()
-    invalidate()
-  }
-  canvas.onpointerup = (e) => {
-    const rect = canvas.getBoundingClientRect()
-    if (moved < 7 && points.has(e.pointerId)) {
-      const a = chart.hit(s, e.clientX - rect.left, e.clientY - rect.top)
+    pick(x, y) {
+      const a = chart.hit(s, x, y)
       if (a?.kind === 'passage') {
         const { level, code, point, s: dx, c: dz } = a.peer,
           scale = s.scale
@@ -400,10 +352,8 @@ export function directory(panel, { game, atlas, chart, go, mark, pin, initial, v
         const target = game.mapPin(a)
         choose(target || null, target?.offset > 1)
       }
-    }
-    points.delete(e.pointerId)
-  }
-  canvas.onpointercancel = (e) => points.delete(e.pointerId)
+    },
+  })
   resize()
   campus()
   if (initial === 'map' && pin) {
