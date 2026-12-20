@@ -605,10 +605,12 @@ try {
     for (const seat of benches) {
       const grid = inside.walkGrid
       const [x, z] = position(grid, nearest(grid, seat.x, seat.z, 1.05))
-      Object.assign(p, { x, z })
+      // Adjacent seats share an approach. Face the intended place on each trial.
+      Object.assign(p, { x, z, yaw: Math.atan2(x - seat.x, z - seat.z) })
       tick(0)
       if (p.hint?.target !== seat || !game.act() || p.seat !== seat || !Number.isFinite(p.yaw + p.pitch))
         issues.push({ cause: 'public bench', x, z })
+      if (!p.seat) continue
       tick(0)
       if (!game.act() || p.seat || Math.hypot(p.x - x, p.z - z) > 0.01)
         issues.push({ cause: 'stand from bench', x, z })
