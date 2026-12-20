@@ -315,7 +315,34 @@ function vestibule(entry) {
   }
 }
 
+// The covered crossing is walked on the SUB 4000 plan. Its soffit
+// limits the camera below without putting a third floor on the outdoor grid.
+function coveredWalk() {
+  const x = -85.28,
+    z = 63.8,
+    length = 17.8
+  box(x, -2.183, z, length, 0.366, 4.06, 0xc1beb8, 'soffit')
+  for (const side of [-1, 1]) {
+    const edge = z + side * 1.93
+    box(x, -2.024, edge, length, 0.727, 0.224, rib, 'plain')
+    box(x, -1.063, edge, length, 0.07, 0.157, cap, 'plain')
+    for (let j = 0; j < 11; j++) {
+      const width = length / 11,
+        u = x + (j - 5) * width
+      const top = 2.286 - (u + 97.613) * (1.477 / 21.45) - 0.65
+      box(u, (top - 1.67) / 2, edge, width - 0.024, top + 1.67, 0.06, 0x83a3a4, 'glass')
+      box(u - width / 2, (top - 1.71) / 2, edge, 0.081, top + 1.71, 0.136, alloy, 'plain')
+      box(u, top - 0.124, edge, width, 0.257, 0.161, rib, 'plain')
+    }
+  }
+  for (const u of [-89.242, -81.477]) {
+    box(u, -2.399, z, 0.134, 0.109, 4.047, rib, 'plain')
+    box(u, -2.462, z, 0.096, 0.019, 1.995, 0xffefd4, 'lit')
+  }
+}
+
 function bridge(entry) {
+  coveredWalk()
   // The bridge changes elevation by one metre from the AQ edge. Keep
   // the same plane for the tiled top, glazing, and the walking surface.
   const a = -97.613,

@@ -639,6 +639,11 @@ for zone,items in sorted(levels.items()):
   rooms.append(room)
  halls=merge(unary_union([halls,*links]),.41).difference(occupied)
  halls=join_halls(halls,occupied)
+ if zone=='SUB-4000':
+  # SFU's reference 11 route runs east to AQ 3000 beneath the upper
+  # bridge. Join the two concourse walls without moving their rooms.
+  bridge=box(-94.38,61.87,-70.64,65.73)
+  halls=halls.union(box(-94.61,61.87,-70.64,65.73))
  regions=sorted([p for p in parts(halls) if p.area>2],key=lambda p:-p.area)
  if not regions:continue
  # Only place walls along circulation edges which are not already room walls.
@@ -686,6 +691,10 @@ for zone,items in sorted(levels.items()):
  if zone=='TC-03':out[zone]['spawn']=[-279.12,-8.986]
  if zone=='LIB-03':out[zone]['spawn']=[-175.18,-29.01]
  if zone=='SUB-3000':out[zone]['spawn']=[-106.11,33.47]
+ if zone=='SUB-4000':
+  areas.append(dict(id='bridge',label='SUB–AQ Covered Bridge',type='Walkway',p=rings(bridge),
+      mid=[-85.48,63.8],r=1.93,entry=[-89.82,63.8,-1.571,-.043],
+      aliases='Covered bridge to AQ SUB 4000 AQ 3000 Student Union Academic Quadrangle lower bridge'))
  if extras:print(zone,'isolated:',len(extras))
 # The GIS polygons for the library stair cores are drawn only on alternating storeys.
 # Carry the nearest measured landing to the intermediate floor, checked against its public path.

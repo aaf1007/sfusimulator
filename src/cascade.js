@@ -428,12 +428,42 @@ function upperWell(coordinates, level, offset, altitude) {
     sideWindow(coordinates, -97.696, 53.162, y + 0.188, 12.999, 3.289, -PI / 2, altitude, 6.697)
 }
 
+// The fourth-floor passage runs under the open ballroom bridge. The
+// outer part looks onto the court. Its last bays sit inside the AQ plinth.
+function coveredWalk(coordinates, altitude) {
+  for (const side of [-1, 1]) {
+    const z = 63.8 + side * 1.93,
+      yaw = side > 0 ? PI : 0,
+      F = coordinates(-85.48, z, yaw)
+    commonWindow(F, -85.48, z, yaw, 16.94, 0.88, altitude, 1.38, 2.23, ink, 11)
+    F.part(0, 0.921, 0.228, 17.19, 0.074, 0.085, chrome)
+    F.part(0, 2.651, 0.167, 17.31, 0.249, 0.209, oak, 'veneer')
+    F.part(0, 0.005, 0.361, 17.24, 0.01, 0.139, 0x6b6c6e, 'terrazzo')
+    const end = coordinates(-73.69, z, yaw)
+    end.part(0, 1.47, 0.081, 5.94, 2.94, 0.103, 0xaca59a, 'cast')
+    end.part(0, 0.102, 0.15, 5.94, 0.2, 0.064, ink)
+  }
+  for (let i = 0; i <= 4; i++) {
+    const x = -94.278 + i * 4.391
+    wall(x, 2.977, 63.8, 0.148, 1.165, 3.85, chrome)
+    for (const z of [62.045, 65.555])
+      wall(x, 1.249, z, 0.131, 2.501, 0.311, chrome)
+    if (i === 0 || i === 4) continue
+    wall(x, 2.383, 63.8, 0.101, 0.03, 2.341, 0xfdf2d9, 'lit')
+  }
+  const door = coordinates(-94.278, 63.8, PI / 2)
+  door.part(0, 2.705, 0, 2.883, 0.502, 0.215, ink)
+  door.label('Academic Quadrangle  /  3000', 0, 2.71, -0.116, 2.78, 0.4, '#303838', '#fff', PI)
+  door.label('Student Union Building  /  4000', 0, 2.71, 0.116, 2.78, 0.4, '#303838', '#fff')
+}
+
 export function socialStair(plan, coordinates, seats) {
   const level = Number(plan.key[4]),
     origin = heights[level]
   const offset = (i) => heights[i] - origin
   adjacent(plan, offset)
   const altitude = origin - 13.7
+  if (level === 4) coveredWalk(coordinates, altitude)
   if (level >= 2) upperWell(coordinates, level, offset, altitude)
   for (const f of cascade) {
     const i = f.cascade,

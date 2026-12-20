@@ -39,6 +39,10 @@ try {
       if (best?.kind !== 'floor' || best.level !== level) issues.push('Wrong floor for ' + query)
     }
     const idle = { x: 0, z: 0, fast: false, rise: 0 }
+    // The surveyed covered walk joins SUB 4000 to AQ 3000. The open
+    // bridge above belongs to the ballroom level and has no passage.
+    const crossing = passages.find((g) => g.level === 'SUB-4000' && g.peer.level === 'AQ-03')
+    if (!crossing) issues.push('Missing covered bridge')
     for (const g of passages) {
       const check = (good, label) => {
         if (!good) issues.push(g.level + ' to ' + g.peer.level + ' ' + label)
@@ -91,7 +95,7 @@ try {
     game.go(atlas.index.get('floor/AQ-02'))
     return { count: passages.length, issues }
   })
-  assert(count >= 46)
+  assert(count >= 48)
   assert.deepEqual(issues, [])
   // Click the arrow as painted. Check that changing the map has not
   // moved the player, then enter the building through its physical door.
