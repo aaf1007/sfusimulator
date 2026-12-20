@@ -1,4 +1,4 @@
-import { bridgeCells, inPassage } from './underpasses.js'
+import { bridgeCells, inPassage, balconyAt } from './underpasses.js'
 import { levelsAt, social } from './flights.js'
 import { solid, floorAt, elevations, insidePlanBounds, outdoorRadius } from './space.js'
 // Footpaths are solved against the same collision geometry used for walking.
@@ -294,14 +294,15 @@ function search(g, start, goal, margin) {
       curr = data[i]
     const crossing = g.bridges?.get(i)
     if (crossing) {
-      const v = Math.floor(crossing / w)
-      if (v >= z0 && v <= z1) {
-        const q = local(x, v),
-          t = value + Math.abs(v - z)
+      const u = crossing % w,
+        v = Math.floor(crossing / w)
+      if (u >= x0 && u <= x1 && v >= z0 && v <= z1) {
+        const q = local(u, v),
+          t = value + Math.hypot(u - x, v - z)
         if (back[q] >= 0 && (!back[q] || t < dist[q] - 0.0001)) {
           dist[q] = t
           back[q] = 9
-          add(crossing, t + Math.hypot(gx - x, gz - v) * 1.235)
+          add(crossing, t + Math.hypot(gx - u, gz - v) * 1.235)
         }
       }
     }
@@ -370,13 +371,49 @@ function clearLine(g, from, to, origin) {
   }
   return true
 }
+function shortest(paths) {
+  let best = Infinity,
+    result = []
+  for (const path of paths) {
+    if (!path.length) continue
+    let length = 0
+    for (let i = 1; i < path.length; i++)
+      length += Math.hypot(path[i][0] - path[i - 1][0], path[i][1] - path[i - 1][1])
+    if (length < best) {
+      best = length
+      result = path
+    }
+  }
+  return result
+}
+
+// The lower arcade stays on the grid. When either endpoint is upstairs,
+// follow the clear middle of the balcony to a landing on that grid.
+function viaBalcony(g, a, b, from, to) {
+  const { z, exits } = from || to
+  const start = [[a.x, a.z]],
+    end = [[b.x, b.z]]
+  if (Math.abs(a.z - z) > 0.001) start.push([a.x, z])
+  if (Math.abs(b.z - z) > 0.001) end.unshift([b.x, z])
+  if (from === to) return [...start, ...end]
+  const paths = []
+  for (const x of exits) {
+    const path = from ? route(g, { x, z }, b) : route(g, a, { x, z })
+    if (path.length) paths.push(from ? [...start, ...path] : [...path, ...end])
+  }
+  return shortest(paths)
+}
 export function route(g, a, b) {
+  if (g.bridges) {
+    const from = balconyAt(a),
+      to = balconyAt(b)
+    if (from || to) return viaBalcony(g, a, b, from, to)
+  }
   // A path that starts below a deck continues to the best landing,
   // preserving the walker's height and existing horizontal position.
   const sides = g.bridges && inPassage(a)
   if (sides) {
-    let candidate = [],
-      best = Infinity
+    const paths = []
     for (const z of [sides.start, sides.end]) {
       const candidates = [a.x, ...[...sides.xs].sort((l, r) => Math.abs(l - a.x) - Math.abs(r - a.x))]
       const approach = (x) => {
@@ -414,16 +451,9 @@ export function route(g, a, b) {
       // straight to a rounded grid cell can cut through the last post.
       const [x, v] = entry.at(-1)
       if (x === path[0][0] && v === path[0][1]) entry.pop()
-      path.unshift(...entry)
-      let length = 0
-      for (let i = 1; i < path.length; i++)
-        length += Math.hypot(path[i][0] - path[i - 1][0], path[i][1] - path[i - 1][1])
-      if (length < best) {
-        best = length
-        candidate = path
-      }
+      paths.push([...entry, ...path])
     }
-    return candidate
+    return shortest(paths)
   }
   const start = nearest(g, a.x, a.z, 1.5),
     goal = nearest(g, b.x, b.z, g.parts ? 1.53 : 4, g.parts?.[start])

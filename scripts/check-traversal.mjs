@@ -119,7 +119,8 @@ try {
         const ground = p.y
         for (let i = 0; i < 187; i++) tick(1)
         for (let i = 0; i < 35; i++) tick(0)
-        if (Math.abs(p.z + 48.31) > 0.1) issues.push({ cause: 'blocked below Strand stairs', hz, z: p.z })
+        if (Math.abs(p.z + 48.31) > 0.1)
+          issues.push({ cause: 'blocked below Strand stairs', hz, z: p.z })
         game.jump()
         for (let i = 0; i < hz; i++) {
           step(moving)
@@ -216,6 +217,40 @@ try {
         }
       }
     }
+    // Fly onto the balcony and meet friends above or below it. A map
+    // pin in the arcade uses the ground floor even when the balcony is clear.
+    const balcony = window.qa.atlas.index.get('point/balcony')
+    game.go({ id: 'placed/test', x: balcony.x, z: balcony.z })
+    if (p.y !== -5.08) issues.push({ cause: 'arcade pin on balcony', y: p.y })
+    game.flight()
+    game.flight()
+    tick(0)
+    if (blocked() || p.y !== balcony.y) issues.push({ cause: 'missed balcony landing', y: p.y })
+    for (const x of [-145.17, -177.5, -202]) {
+      for (const y of [balcony.y, -5.08]) {
+        for (let slot = 0; slot < 4; slot++) {
+          game.meet({ x, y, z: balcony.z, a: 0, mode: 0 }, slot)
+          tick(0)
+          if (blocked() || Math.abs(p.y - y) > 0.01 || Math.hypot(p.x - x, p.z - balcony.z) > 2.12)
+            issues.push({ cause: 'arcade meeting', x, y, slot, at: [p.x, p.y, p.z] })
+        }
+      }
+    }
+    for (const side of [-1, 1]) {
+      // Walk the whole upper link and charge its inside and outside rails.
+      const start = side < 0 ? -96 : -244
+      game.go({ x: start, y: balcony.y, z: balcony.z, yaw: (-side * Math.PI) / 2 })
+      for (let i = 0; i < 530; i++) tick(1, true, 1 / 24)
+      if (side * (p.x - start) < 145 || p.y !== balcony.y)
+        issues.push({ cause: 'balcony interrupted', x: p.x, y: p.y })
+      for (const x of [-235, -202, -177.5, -146, -130.5]) {
+        game.go({ x, y: balcony.y, z: balcony.z, yaw: side > 0 ? Math.PI : 0 })
+        game.jump()
+        for (let i = 0; i < 48; i++) tick(1, true, 1 / 24)
+        if (blocked() || !p.grounded || p.y !== balcony.y || Math.abs(p.z - balcony.z) > 1.64)
+          issues.push({ cause: 'balcony rail', x, side, y: p.y, z: p.z })
+      }
+    }
     // Restart guidance just clear of a pillar on each lower deck. A rounded
     // first waypoint can send a player into the post on the way out.
     const { route } = await import('/src/navigation.js')
@@ -303,7 +338,8 @@ try {
       [-298, 2, -8.856, -6.547, -Math.PI / 2],
       [-293, -2, -9.511, -6.516],
       [-66.29, 55.831, 2.08, 5.414],
-      [-221.045, 15.422, -5.08, -1.165],
+      [-221.045, 15.422, -5.08, -3.091],
+      [-221.045, 15.422, -2.688, -0.335],
       [-459.013, 13.333, -6.03, -2.978],
       [-576.45, -2.827, -5.865, -2.59],
       [-178.342, -18.689, -5.08, -2.494, 1.161],
@@ -313,7 +349,7 @@ try {
     ]) {
       for (const mode of ['first', 'third']) {
         p.groundView = mode
-        game.go({ x, z, yaw })
+        game.go({ x, y, z, yaw })
         p.pitch = -0.94
         for (let i = 0; i < 24; i++) tick(0, false, 1 / 30)
         game.jump()

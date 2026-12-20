@@ -3,6 +3,7 @@ import { halpern } from './halpern.js'
 import { studentUnionExterior } from './union-exterior.js'
 import { westStair } from './aq-west.js'
 import { mallCourt } from './mall-court.js'
+import { mallBalcony } from './mall-balcony.js'
 import { canopy, colonnades, waveCourt } from './convocation.js'
 import { fixture } from './lamps.js'
 import * as T from 'three'
@@ -79,16 +80,22 @@ export function entry(level, title, x, y, z, yaw = 0, count = 2) {
   for (let j = 0; j <= count * 2; j++)
     part(j * 0.965 - W / 2, 1.177, 0.183, 0.086, 0.079, 2.364, 0x404142)
   part(0, 2.312, 0.178, W + 0.137, 0.108, 0.093, 0x414247)
-  const height = covered ? 2.617 : 3.28
-  part(0, height, 0, W + 0.44, 0.34, 0.55, 0x302f2e)
+  const belowBalcony = level === 'DFA-03' || level === 'MBC-03'
+  const height = belowBalcony ? 1.875 : covered ? 2.617 : 3.28
+  if (belowBalcony) {
+    // Visible from across the plaza and, separately, from under the balcony.
+    sign(title, x, -2.548, 12.282, W + 0.24, 0.5, yaw, '#272729', '#f9f3e9')
+    part(0, height, 0.243, W + 0.12, 0.051, 0.341, 0x302f2e)
+  } else part(0, height, 0, W + 0.44, 0.34, 0.55, 0x302f2e)
+  const depth = belowBalcony ? 0.273 : 0.183
   if (level !== 'LIB-03')
     sign(
       title,
-      x + sw * 0.183,
+      x + sw * depth,
       y + height,
-      z + cw * 0.183,
-      W + 0.24,
-      covered ? 0.45 : 0.56,
+      z + cw * depth,
+      belowBalcony ? W : W + 0.24,
+      belowBalcony ? 0.339 : covered ? 0.45 : 0.56,
       yaw,
       '#272729',
       '#f9f3e9',
@@ -205,7 +212,7 @@ function south() {
     if (Math.min(Math.abs(x + 145.17), Math.abs(x + 202)) > 3.815)
       wall(x, -3.02, 16.64, 0.69, 4.2, 0.89, stone)
   }
-  box(-176, -0.76, 17.56, 91, 0.81, 4.81, stone)
+  box(-176, 0.07, 17.56, 91, 0.81, 4.81, stone)
   for (let i = 0; i <= 7; i++) {
     const x = -185 + i * 4.25
     box(x, 0.574, 37, 4.15, 3.44, 29.55, 0x67635e, 'plain', 0, 0, -0.15)
@@ -218,6 +225,7 @@ function south() {
 function plaza() {
   // Freedom Square and the broad staircase on the west side of the quadrangle.
   mallCourt()
+  mallBalcony()
   westStair(entry)
   halpern(entrances)
 }

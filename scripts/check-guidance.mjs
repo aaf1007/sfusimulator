@@ -11,11 +11,16 @@ try {
     const { p } = game
     let now = 1000
     Object.defineProperty(performance, 'now', { value: () => now })
-    const guide = guidance(game, atlas, null),
+    const outdoor = new Map([
+      ['Lower arcade', { title: 'Lower arcade', x: -177.5, z: 14.5, y: -5.08 }],
+      ['Fountain overlook', { title: 'Fountain overlook', x: -225, z: -15, y: -2.688 }],
+    ])
+    const guide = guidance(game, atlas, window.qa.walking),
       results = []
     const test = (from, to, { hz = 60, fast = false } = {}) => {
       const cadence = fast ? Math.ceil(hz * 0.046) : 1
       const find = (key) =>
+        outdoor.get(key) ||
         atlas.index.get(key) ||
         atlas.index.get('floor/' + key) ||
         atlas.rooms.find((q) => q.level + '/' + q.room.id === key)
@@ -79,7 +84,8 @@ try {
           last = [p.x, p.z]
         }
       }
-      const error = status !== 'arrived' || p.level !== pin.level
+      const wrongDeck = !pin.level && pin.y != null && Math.abs(p.y - pin.y) > 0.25
+      const error = status !== 'arrived' || p.level !== (pin.level ?? null) || wrongDeck
       results.push({
         from,
         to,
@@ -153,6 +159,14 @@ try {
       test(b, a)
     }
     for (const id of ['2200', '2202', '2810', '2820', '2830']) test('South walk', 'WMC-02/' + id)
+    // The upper and lower destinations have identical map coordinates.
+    // The guide must lead the player around the stair turn in both directions.
+    for (const hz of [15, 24, 60]) {
+      for (const from of ['Lower arcade', 'Fountain overlook', 'point/fountain', 'point/pond']) {
+        test(from, 'point/balcony', { hz, fast: true })
+        test('point/balcony', from, { hz, fast: true })
+      }
+    }
     // At the HUD cadence, a sprint can pass a turn between updates.
     for (const [from, to, hz] of [
       ['area/LDC-00/088', 'LDC-00', 10],

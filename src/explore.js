@@ -258,7 +258,9 @@ export function explorer({ camera, atlas, data, setFloor, outfit, settings, audi
         p.plan = null
         p.level = null
       }
-      const [x, z] = landing(item.x, item.z, item.y)
+      // An unlabelled map pin uses the same level as walking directions.
+      const height = item.id?.startsWith('placed/') ? floorAt(item.x, item.z) : item.y
+      const [x, z] = landing(item.x, item.z, height)
       const pitch = {
         memorial: p.groundView === 'first' ? 0.029 : -0.046,
         avocado: -0.206,
@@ -291,7 +293,7 @@ export function explorer({ camera, atlas, data, setFloor, outfit, settings, audi
         (item.yaw ?? 0) + (third ? offset : 0),
         (third ? item.thirdPitch : undefined) ?? pitch[item.key] ?? item.pitch ?? -0.168,
         p.groundView,
-        footing(x, z, item.y),
+        footing(x, z, height),
       )
       exitPosition = null
       p.door = null
@@ -457,7 +459,7 @@ export function explorer({ camera, atlas, data, setFloor, outfit, settings, audi
     if (p.seat) stand()
     if (p.mode === 'fly') {
       const [x, z] = landing(p.x, p.z)
-      locate(x, z, p.yaw, -0.22, p.groundView)
+      locate(x, z, p.yaw, -0.22, p.groundView, footing(x, z))
       return true
     }
     flightStart = { x: p.x, z: p.z, yaw: p.yaw }
@@ -751,7 +753,7 @@ export function explorer({ camera, atlas, data, setFloor, outfit, settings, audi
       p.x = clamp(p.x + p.vx * dt, west, east)
       p.z = clamp(p.z + p.vz * dt, north, south)
       p.vy = ease(p.vy, rise * velocity * 0.79, 8, dt)
-      p.y = clamp(p.y + p.vy * dt, Math.max(terrain(p.x, p.z), floorAt(p.x, p.z)) + 1.45, 257)
+      p.y = clamp(p.y + p.vy * dt, Math.max(terrain(p.x, p.z), footing(p.x, p.z)) + 1.45, 257)
     } else if (!p.seat) {
       const run = walk(dt, ux * velocity, uz * velocity)
       const actual = Math.hypot(p.x - startX, p.z - startZ) / Math.max(0.001, dt)

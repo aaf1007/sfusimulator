@@ -530,9 +530,9 @@ export function wall(x, y, z, w, h, d, color = stone, material = 'stone', yaw = 
   shape(cube, x, y, z, w, h, d, color, material, yaw)
   block(x, y, z, w, h, d, yaw)
 }
-export function slab(x, y, z, w, d, color = stone, material = 'tile', thick = 0.24) {
+export function slab(x, y, z, w, d, color = stone, material = 'tile', thick = 0.24, options) {
   shape(cube, x, y - thick / 2, z, w, thick, d, color, material)
-  floor(x, z, w, d, y, 0, 0, thick)
+  floor(x, z, w, d, y, 0, 0, thick, options)
 }
 export function cyl(x, y, z, rt, rb, h, c, m = 'plain', n = 10, yaw = 0, pitch = 0, roll = 0) {
   const s = Math.max(rt, rb),

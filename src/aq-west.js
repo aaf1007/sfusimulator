@@ -92,6 +92,9 @@ function sideGallery(s, entry) {
     }
     box(x, -2.219, axis + s * 13.474, 0.025, 0.701, 0.034, 0x958e81, 'plain')
   }
+  // The north walk ends at the Library overlook. Its opposite number
+  // continues west along the viewing balcony.
+  if (s < 0) parapet(start + 0.11, z, 0.22, 4.365, -2.63, 0.842)
   // The raised walk beside the court is a storey lower than the
   // top of the return stairs. Seven risers take it up into the AQ.
   const balcony = 0.809,

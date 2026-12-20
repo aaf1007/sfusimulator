@@ -2,6 +2,7 @@ import { workshopCourses } from './math-workshops.js'
 import { PI } from './kit.js'
 import { entrances } from './mall.js'
 import { busBays } from './bus-bays.js'
+import { balconyAt, balconyLevel } from './underpasses.js'
 import { park as parkCourt, school as schoolCourt } from './bolton.js'
 import { exteriors } from './landmarks.js'
 import { roomName } from './inside.js'
@@ -184,6 +185,19 @@ export const scenes = [
   aliases,
   kind: 'point',
 }))
+scenes.push({
+  id: 'point/balcony',
+  kind: 'point',
+  key: 'balcony',
+  title: 'Convocation Mall Balcony',
+  subtitle: 'South viewing balcony',
+  x: -177.5,
+  y: balconyLevel,
+  z: 14.5,
+  yaw: 0.57,
+  pitch: -0.118,
+  aliases: 'CML graduation viewing gallery upper walkway',
+})
 for (const bay of busBays) {
   const {
     key,
@@ -572,10 +586,16 @@ export function atlas(indoors, outlines = [], sports = []) {
   }
   const buildingAt = campusBuildings(outlines, buildings, byCode, places, sports)
   const place = (x, z, y) => {
+    const balcony = balconyAt({ x, z, y })
+    if (balcony)
+      return balcony.side > 0
+        ? ['Convocation Mall Balcony', 'South viewing balcony']
+        : ['Convocation Mall', 'Fountain overlook']
     // Name the landmark at its forecourt, then fall back to the wider district.
     let nearby = null,
       radius = 8.52
     for (const point of places) {
+      if (point.y != null && Math.abs(point.y - y) > 1.84) continue
       const d = Math.hypot(x - point.x, z - point.z)
       if (d < radius) {
         nearby = point

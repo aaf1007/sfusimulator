@@ -1,3 +1,15 @@
+// The mall's ordinary paths pass underneath these walks. Only the
+// south balcony has a second exit at the Freedom Square end.
+export const balconyLevel = -2.688
+export const mallWalks = [
+  { side: 1, west: -247.5, east: -129.994, z: 14.5, exits: [-249.5, -128.5] },
+  { side: -1, west: -247.5, east: -221.52, z: -15, exits: [-249.5] },
+]
+export function balconyAt({ x, y, z }) {
+  if (y == null || y < balconyLevel - 0.25) return
+  return mallWalks.find((walk) => x >= walk.west && x <= walk.east && Math.abs(z - walk.z) < 2.2)
+}
+
 // Short transverse connections below raised decks. The top level retains
 // the ordinary walking grid. Keep a separate link for each usable opening.
 export const underpasses = [
@@ -16,6 +28,13 @@ export function bridgeCells(index) {
       list.set(a, b)
       list.set(b, a)
     }
+  for (const { z, exits } of mallWalks) {
+    if (exits.length !== 2) continue
+    const a = index(exits[0], z),
+      b = index(exits[1], z)
+    list.set(a, b)
+    list.set(b, a)
+  }
   return list
 }
 export function inPassage(a) {
@@ -30,6 +49,12 @@ export function inPassage(a) {
   )
 }
 export function clearance([x, z], [u, v]) {
+  if (
+    z === v &&
+    x !== u &&
+    mallWalks.some((w) => w.z === z && w.exits.includes(x) && w.exits.includes(u))
+  )
+    return balconyLevel
   if (x === u)
     for (const { start, end, ceiling, xs } of underpasses) {
       if (xs.includes(x) && ((z === start && v === end) || (z === end && v === start))) return ceiling
