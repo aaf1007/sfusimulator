@@ -1,7 +1,16 @@
 import { recordPose, unpackPose, writeFrame } from '../src/pose-stream.mjs'
 import { cleanPose, names } from '../src/party-protocol.mjs'
 import { allow, capacity, drawing, moderated, nearby, token } from './rules.js'
-import { answer, challenge, checkMove, finish, tickRound } from './chase.js'
+import {
+  answer,
+  cancelChallenge,
+  challenge,
+  checkMove,
+  clearInvitation,
+  expireInvitation,
+  finish,
+  tickRound,
+} from './chase.js'
 
 const boardKey = (p) => (p?.level && p.room ? p.level + '/' + p.room : null)
 const publicPlayer = (p) => ({
@@ -68,7 +77,7 @@ export class Walk {
     if (!p || this.players.get(p.id) !== p) return
     this.players.delete(p.id)
     finish(p.round, 'Player left')
-    for (const other of this.players.values()) if (other.invite?.from === p) other.invite = null
+    clearInvitation(p.invite)
     p.close(code, reason)
     this.release(p)
     if (!this.players.size) this.boards.clear()
@@ -93,8 +102,8 @@ export class Walk {
     }
     if (p.round && (!p.canSee(p.round.runner) || !p.canSee(p.round.chaser)))
       finish(p.round, 'Round ended')
+    if (p.invite && !p.invite.chaser.canSee(p.invite.runner)) clearInvitation(p.invite)
     for (const other of this.players.values()) {
-      if (other.invite && !other.canSee(other.invite.from)) other.invite = null
       const board = this.boards.get(other.watching)
       if (board && (board.packet.id === id || other === p)) this.snapshot(other, other.watching)
     }
@@ -143,12 +152,13 @@ export class Walk {
     switch (m.type) {
       case 'challenge':
         if (p.canSee(target)) challenge(p, target, m.kind, now)
+        else p.notice('Challenge unavailable.')
         break
       case 'answer':
-        answer(p, m.accept === true, now)
+        answer(p, m, now)
         break
       case 'cancel':
-        finish(p.round, 'Round cancelled')
+        cancelChallenge(p, m.invitation, now)
         break
       case 'chat':
         this.chat(p, m, now)
@@ -272,6 +282,7 @@ export class Walk {
       if (now > p.expires || now - p.last > 24000) this.leave(p, 'Session timed out', 4002)
     }
     for (const p of this.players.values()) {
+      if (p.invite) expireInvitation(p, now)
       if (p.round?.chaser === p) tickRound(p.round, now)
       // Visibility may change at the release time even if nobody moves.
       const hiding = p.round?.chaser === p && p.round.kind === 'hide' && now < p.round.release

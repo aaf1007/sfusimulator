@@ -157,7 +157,7 @@ export function onlineCampus(view) {
           sendPose(performance.now(), true)
         state.count = m.count
         state.roster = m.players
-        if (state.challenge && !m.players.some((player) => player.id === state.challenge.from))
+        if (state.challenge && !m.players.some((player) => player.id === state.challenge.peer))
           state.challenge = null
         break
       case 'frame': {
@@ -182,14 +182,25 @@ export function onlineCampus(view) {
         state.notice = m.text
         break
       case 'challenge':
+      case 'challengeSent': {
+        const outgoing = m.type === 'challengeSent'
         if (actions.busy()) {
-          send({ type: 'answer', accept: false })
+          send(
+            outgoing
+              ? { type: 'cancel', invitation: m.invitation }
+              : { type: 'answer', invitation: m.invitation, accept: false },
+          )
           return
         }
-        state.challenge = { ...m, expires: performance.now() + 14500 }
-        if (refresh && state.tab !== 'campus')
-          state.notice = m.name + ' invited you to play. Open Campus to respond.'
-        else state.tab = 'campus'
+        state.challenge = { ...m, peer: m.peer ?? m.from, outgoing, expires: performance.now() + 15000 }
+        if (refresh && state.tab !== 'campus') {
+          if (!outgoing) state.notice = m.name + ' invited you to play. Open Campus to respond.'
+        } else state.tab = 'campus'
+        break
+      }
+      case 'challengeEnded':
+        if (state.challenge?.invitation !== m.invitation) return
+        state.challenge = null
         break
       case 'round':
         if (actions.busy()) {
@@ -342,7 +353,8 @@ export function onlineCampus(view) {
       if (now >= challenge.expires) {
         state.challenge = null
         update()
-      } else
+      } else if (challenge.outgoing) text = 'Waiting for ' + challenge.name + ' ›'
+      else
         text =
           challenge.name +
           ' invited you to ' +
@@ -435,6 +447,7 @@ export function onlineCampus(view) {
     },
     cancelRound() {
       if (state.round) send({ type: 'cancel' })
+      else if (state.challenge?.outgoing) send({ type: 'cancel', invitation: state.challenge.invitation })
     },
   }
 }

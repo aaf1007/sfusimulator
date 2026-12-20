@@ -1,7 +1,7 @@
 import { openCorner, walkingGrid } from '../src/walking-grid.mjs'
 import { gardenLimit } from '../src/party-protocol.mjs'
 import rows from './arena.json' with { type: 'json' }
-import { allow, nearby } from './rules.js'
+import { allow, nearby, token } from './rules.js'
 
 const arena = rows.map((row) => atob(row))
 const centre = (arena.length - 1) / 2
@@ -43,25 +43,65 @@ export function clearPath(a, b) {
   return !!arena[z]?.charCodeAt(x)
 }
 
+// A pending match belongs to both players. Neither can issue or receive
+// another challenge until they have dealt with this one.
+export function clearInvitation(invite) {
+  if (!invite) return
+  for (const player of [invite.chaser, invite.runner]) {
+    player.invite = null
+    player.send({ type: 'challengeEnded', invitation: invite.id })
+  }
+}
+
+export function expireInvitation(player, now) {
+  const invite = player.invite
+  if (!invite || now < invite.until) return
+  clearInvitation(invite)
+  invite.chaser.notice('Challenge expired.')
+}
+
+export function cancelChallenge(player, invitation, now) {
+  if (player.round) {
+    // A withdrawal can race the other player's acceptance.
+    if (invitation === undefined || invitation === player.round.invitation)
+      finish(player.round, 'Round cancelled')
+    return
+  }
+  expireInvitation(player, now)
+  const invite = player.invite
+  if (invite?.chaser !== player || (invitation !== undefined && invite.id !== invitation)) return
+  clearInvitation(invite)
+  invite.runner.notice('Challenge withdrawn.')
+}
+
 export function challenge(chaser, runner, kind, now) {
   if (!['tag', 'hide'].includes(kind) || !runner || runner === chaser) return
-  if (chaser.round || runner.round || runner.invite?.until > now)
+  expireInvitation(chaser, now)
+  expireInvitation(runner, now)
+  if (chaser.round || runner.round || chaser.invite || runner.invite)
     return chaser.notice('A player is already busy.')
   if (!inGarden(chaser.pose) || !inGarden(runner.pose) || !nearby(chaser.pose, runner.pose, 25))
     return chaser.notice('Meet on foot in the AQ garden, within 25 m.')
   if (!allow(chaser, 'invite', now, 12000))
     return chaser.notice('Wait before challenging another player.')
-  runner.invite = { from: chaser, kind, until: now + 15000 }
-  runner.send({ type: 'challenge', from: chaser.id, kind, name: chaser.name })
+  const id = token()
+  const invite = { id, chaser, runner, kind, until: now + 15000 }
+  chaser.invite = runner.invite = invite
+  runner.send({ type: 'challenge', invitation: id, from: chaser.id, kind, name: chaser.name })
+  chaser.send({ type: 'challengeSent', invitation: id, peer: runner.id, kind, name: runner.name })
   chaser.notice('Challenge sent to ' + runner.name + '.')
 }
 
-export function answer(runner, accept, now) {
+export function answer(runner, { accept, invitation }, now) {
+  expireInvitation(runner, now)
   const invite = runner.invite
-  runner.invite = null
-  if (!invite || invite.until < now) return runner.notice('That challenge expired.')
-  const { from: chaser, kind } = invite
-  if (!accept) return chaser.notice('Challenge declined.')
+  // Older clients reply without a token. A late reply from a newer client
+  // must never accept or dismiss a different player's invitation.
+  if (invite?.runner !== runner || (invitation !== undefined && invite.id !== invitation))
+    return runner.notice('That challenge expired.')
+  const { chaser, kind } = invite
+  clearInvitation(invite)
+  if (accept !== true) return chaser.notice('Challenge declined.')
   if (
     !inGarden(chaser.pose) ||
     !inGarden(runner.pose) ||
@@ -76,12 +116,11 @@ export function answer(runner, accept, now) {
   const start = now + 3000,
     release = start + (kind === 'tag' ? 4000 : 15000),
     end = release + (kind === 'tag' ? 45000 : 60000)
-  const round = { kind, chaser, runner, start, release, end }
+  const round = { kind, chaser, runner, start, release, end, invitation: invite.id }
   for (const player of [chaser, runner]) {
     player.round = round
     player.startPose = player.pose
     player.distanceCredit = 1.35
-    player.invite = null
     const other = player === chaser ? runner : chaser
     player.send({
       type: 'round',

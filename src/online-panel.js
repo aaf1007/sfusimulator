@@ -265,13 +265,19 @@ export function onlinePanel(node, service, { close, meet, play, open }) {
         : 'Stay on foot in the AQ garden. The runner gets a 4-second head start. Tag within 45 seconds to win.',
     )
     if (challenge) {
-      const answer = (accept) => {
-        send({ type: 'answer', accept })
+      const respond = (packet) => {
+        if (state.challenge !== challenge) return
+        if (!send({ ...packet, invitation: challenge.invitation })) return message('Try again in a moment.')
         state.challenge = null
         close()
       }
-      button(card, 'Accept', () => answer(true), 'accent')
-      button(card, 'Decline', () => answer(false))
+      if (challenge.outgoing) {
+        hint(card, 'Waiting for ' + challenge.name + ' to accept.')
+        button(card, 'Withdraw challenge', () => respond({ type: 'cancel' }))
+      } else {
+        button(card, 'Accept', () => respond({ type: 'answer', accept: true }), 'accent')
+        button(card, 'Decline', () => respond({ type: 'answer', accept: false }))
+      }
     } else
       button(card, 'End round', () => {
         send({ type: 'cancel' })
@@ -299,6 +305,8 @@ export function onlinePanel(node, service, { close, meet, play, open }) {
         '',
         'pin',
       ).disabled = !actor
+    }
+    if (!state.round && !state.challenge) {
       button(card, 'Tag', () => challengePlayer(player.id, 'tag'))
       button(card, 'Hide & seek', () => challengePlayer(player.id, 'hide'))
       hint(card, 'Challenge a player within 25 m in the AQ garden. You chase. They run or hide.')
