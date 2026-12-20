@@ -103,6 +103,8 @@ try {
       ['SSCC', 'building/SCC'],
       ['SSCK', 'building/SCK'],
       ['SSCP', 'building/SCP'],
+      ['SWH north', 'point/saywell-north'],
+      ['Saywell Hall north entrance', 'point/saywell-north'],
       ['Shrum 9000', 'point/shrum-9000'],
       ['Shrum Science Centre / 9000', 'point/shrum-9000'],
       ['SSC 9000', 'point/shrum-9000'],
@@ -303,7 +305,8 @@ try {
       game.update(1 / 60, 0, { x: 0, z: 0, rise: 0, fast: false })
       check('third-person arrival', scene.title, p.mode === 'third' && game.model.root.visible, true)
       if (scene.entrance) {
-        check('door location', scene.title, game.place()[0], 'Shrum Science Centre')
+        const site = scene.key === 'saywell-north' ? 'Saywell Hall' : 'Shrum Science Centre'
+        check('door location', scene.title, game.place()[0], site)
         check('door prompt', scene.title, p.hint?.target?.guideName, scene.aliases)
         check('door marker', scene.title, hit(scene.x, scene.z, 3)?.id, scene.id)
         // The first-person arrival needs to show the sign above the doorway.
