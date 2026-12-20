@@ -1,4 +1,4 @@
-import { skylineTrees } from './canopy.js'
+import { skylineTrees, treeSize } from './canopy.js'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import * as T from 'three'
 import {
@@ -34,21 +34,23 @@ const maples = [
 export function deciduous(x, y, z, h = 9, color = pick(maples), slim = false) {
   const trunk = slim ? 0xa59979 : 0x584238,
     r = h * (slim ? 0.012 : 0.024),
-    w = slim ? 0.105 : 0.38
+    w = slim ? 0.105 : 0.38,
+    clearance = Math.min(2.16, h * 0.56)
   block(x, y + 1, z, r * 1.6, 2, r * 1.6)
   beam([x, y, z], [x + 0.04 * h, y + 0.73 * h, z], r, trunk, 'bark', 0.24 * r, 9)
   for (let k = 0; k < 11; k++) {
     const a = k * 2.4,
       level = k / 11,
-      b = Math.max(Math.min(2.4, h * 0.79), h * (0.42 + 0.51 * level + rand(-0.045, 0.045)))
+      rise = h * (0.42 + 0.51 * level + rand(-0.045, 0.045))
     const reach = h * w * (0.77 - 0.45 * level) * rand(0.66, 1)
+    const s = h * w * (1 - 0.42 * level) * rand(0.44, 0.74)
+    const b = Math.max(Math.min(2.4, h * 0.79), rise, clearance + s * 0.75)
     const dx = reach * Math.sin(a),
       dz = reach * Math.cos(a)
     const branch = [x + dx, y + b, z + dz]
     // Keep the low forks of the small courtyard maples above the path.
     const fork = Math.min(h * 0.68, Math.max(2.03, b * 0.47))
     beam([x + (0.04 * fork) / 0.73, y + fork, z], branch, 0.39 * r, trunk, 'bark', r * 0.13, 6)
-    const s = h * w * (1 - 0.42 * level) * rand(0.44, 0.74)
     if (!slim)
       blob(
         ...branch,
@@ -66,15 +68,22 @@ export function deciduous(x, y, z, h = 9, color = pick(maples), slim = false) {
         d = rand(0.18, 1.03) * s,
         scale = rand(0.72, 1.44) * s
       const endX = x + dx + d * Math.sin(a2),
-        endY = y + Math.max(Math.min(2.05, h * 0.71), b + rand(-0.65, 0.66) * s),
+        tip = b + rand(-0.65, 0.66) * s,
         endZ = z + dz + d * Math.cos(a2)
+      // Leaf sprays rotate. Allow for their lowest corner, not just
+      // the twig tip, especially above benches and stair landings.
+      const width = scale * (slim ? 1.46 : 1.22)
+      const height = slim ? h * rand(0.1, 0.2) : scale * 1.4
+      const radius = Math.hypot(width, height) / 2
+      const trim = Math.min(1, Math.max(0.5, (tip + radius - clearance) / (2 * radius)))
+      const endY = y + Math.max(tip, clearance + radius * trim)
       if (j % 4 === 0) beam(branch, [endX, endY, endZ], 0.022, trunk, 'bark', 0.009, 4)
       leaves(
         endX,
         endY,
         endZ,
-        scale * (slim ? 1.46 : 1.22),
-        slim ? h * rand(0.1, 0.2) : scale * 1.4,
+        width * trim,
+        height * trim,
         tint(color, rand(0.71, 1.56) + level * 0.23),
         a2,
         rand(-0.86, 0.86),
@@ -408,17 +417,8 @@ export function forest(data, atlas, stands) {
     const key = Math.floor(x / 78) + Math.floor(z / 78) * 1024
     if (!tiles.has(key))
       tiles.set(key, { x: Math.floor(x / 78) * 78 + 39, z: Math.floor(z / 78) * 78 + 39, points: [] })
-    // Thin overhanging crowns beside entrances and access paths.
-    const pruned =
-      (x === -604 && z === -54) ||
-      (x === -525 && z === 34) ||
-      (x === 145 && z === -112) ||
-      (x === 146 && z === -107) ||
-      (x === 150 && z === 87) ||
-      (x >= 176 && x < 271 && z >= 212 && z < 224)
-    const entryTrees = x >= -12 && x < 0.5 && z >= 217 && z < 229
-    const h = entryTrees ? height * (z < 224 ? 0.28 : 0.47) : height
-    const width = rand(0.81, 1.21) * h * (entryTrees ? 0.612 : pruned ? 0.51 : 1),
+    const [h, crown] = treeSize(x, z, height)
+    const width = rand(0.81, 1.21) * crown,
       y = terrain(x, z),
       angle = rand(0, TAU)
     obj.position.set(x, y - 0.12, z)
@@ -426,6 +426,8 @@ export function forest(data, atlas, stands) {
     obj.rotation.y = angle
     obj.updateMatrix()
     const color = C(pick(pine ? firs : h > 13 ? mixed : [...mixed, ...maples]))
+    // Keep the random sequence stable when a point is excluded.
+    if (!h) continue
     stands.push([x, y - 0.12, z, h, width, 4 * pine + Math.floor((angle * 4) / TAU), color])
     const transform = new Float32Array(obj.matrix.elements)
     tiles.get(key).points.push({ x, z, pine, transform, color })

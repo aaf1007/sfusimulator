@@ -19,6 +19,9 @@ try {
       ['RCB garden', { title: 'RCB garden', x: -55, y: -0.032, z: -91 }],
       ['North Lot', { x: 148, z: -159.7, yaw: Math.PI }],
       ['Saywell courtyard', { x: 152, z: -108, yaw: Math.PI / 2 }],
+      ['Strand court', { x: 77.6, z: -53.12, y: -2.851 }],
+      ['Above Saywell west', { x: 75.52, z: -66.82, y: 2.083 }],
+      ['Clinic stairhead', { x: 188.45, z: -64.91, y: 3.124 }],
       ['Inside rain garden', { x: 215, z: -107, yaw: 0 }],
       ['Lower arcade', { title: 'Lower arcade', x: -177.5, z: 14.5, y: -5.08 }],
       [
@@ -290,6 +293,10 @@ try {
     for (const hz of [24, 60]) {
       test('North Lot', 'SWH-100/9152', { hz, fast: true, door: [139.7, -137.8] })
       test('Saywell courtyard', 'SWH-100/9152', { hz, door: [144.37, -109.62] })
+      test('Strand court', 'SWH-100/9152', { hz, fast: true, door: [75.52, -66.45] })
+      test('Above Saywell west', 'point/saywell-west', { hz, fast: true })
+      test('Clinic stairhead', 'point/clinic', { hz, limit: 14 })
+      test('point/clinic', 'Above Saywell west', { hz, fast: true, limit: 142 })
       test('Inside rain garden', 'SWH-100/9152', { hz })
       test('Inside rain garden', 'BLU-100/9920', { hz, fast: true })
     }

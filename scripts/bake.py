@@ -132,6 +132,13 @@ shelf(72,-124,84,-112,-4.214,5)
 shelf(120,-140,275,-84,-1.021,5)
 shelf(124,-72,192,-63,2.024+.993*np.clip((X-160)/32.832,0,1),5)
 shelf(192,-72,276,-60,3.017,7)
+# Preserve the service lane beyond the Strand light well and the sunken
+# clinic entrance. The upper sidewalk has a separate walking surface.
+shelf(92,-68,128,-48,-2.36+.004*(X-96)-.011*(Z+53)+4.29*np.clip((X-116)/14,0,1),5)
+shelf(148,-68,188,-64,-1.03+3.99*np.clip((X-180)/8,0,1),4)
+# Stay flush with the top landing on the other side of the stair wall.
+shelf(184,-60,188,-60,2.91,4)
+shelf(188,-64,192,-60,3.017,4)
 # Modular teaching block and the two adjacent approaches.
 shelf(304,125,349,158,-6.712,4)
 shelf(346,126,356,157,-6.699,4)

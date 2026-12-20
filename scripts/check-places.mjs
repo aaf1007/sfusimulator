@@ -129,6 +129,10 @@ try {
       ['MBC 2000 entrance', 'point/mbc-2000'],
       ['Bookstore', 'area/MBC-02/2100'],
       ['Textbooks', 'area/MBC-01/1010'],
+      ['SWH west', 'point/saywell-west'],
+      ['SWH 9000 entrance', 'point/saywell-west'],
+      ['SWH 9044', 'point/clinic'],
+      ['Clinical Psychology Centre', 'point/clinic'],
       ['SWH north', 'point/saywell-north'],
       ['Saywell Hall north entrance', 'point/saywell-north'],
       ['Shrum 9000', 'point/shrum-9000'],
@@ -340,6 +344,7 @@ try {
       if (scene.entrance) {
         const site = {
           'saywell-north': 'Saywell Hall',
+          'saywell-west': 'Saywell Hall',
           'shrum-9000': 'Shrum Science Centre',
           'biology-9000': 'Shrum Science Centre',
           'aq-halpern': 'Academic Quadrangle',
@@ -406,6 +411,10 @@ try {
     const garage = atlas.search('Central Parkade')[0]
     check('search', 'Central Parkade', garage?.id, 'point/central-parkade')
     check('map', 'Central Parkade', hit(-263, 1.5, 3)?.id, garage?.id)
+    check('place', 'Saywell upper path', atlas.place(104.76, -66.12, 2.11)[1], 'AQ walkway')
+    check('place', 'Saywell lower path', atlas.place(104.76, -66.12, -2.3)[1], 'Under the AQ walkway')
+    check('place', 'Strand court', atlas.place(91, -65.49, -2.851)[0], 'Strand Hall court')
+    check('place', 'Clinic steps', atlas.place(188.35, -63.48, 3.124)[1], 'Clinic stairs')
     check('place', 'lower road', atlas.place(-299.46, 0, -13.4)[0], 'Gaglardi Way')
     check('place', 'Math West landing', atlas.place(-263, 1.5, space.floorAt(-263, 1.5))[0], 'West Mall Centre')
     check('place', 'south gallery', atlas.place(-126.6, 15, -2.688)[0], 'Freedom Square')

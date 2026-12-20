@@ -68,11 +68,12 @@ export function entry(level, title, x, y, z, yaw = 0, count = 2) {
   function part(u, h, v, w, d, t, col, m = 'plain') {
     box(x + cw * u + sw * v, y + h, z + cw * v - sw * u, w, t, d, col, m, yaw)
   }
-  const W = count * 1.93
+  const leaves = count === 'single' ? 1 : count * 2
+  const W = leaves * 0.965
   const covered = transomSigns.has(level)
   fixture(x + sw * 1.31, y + 3.19, z + cw * 1.31, W, 0.82, false)
   part(0, 1.55, 0, W + 0.46, 0.185, 3.1, metal)
-  for (let i = 0; i < count * 2; i++) {
+  for (let i = 0; i < leaves; i++) {
     let u = (i + 0.5) * 0.965 - W / 2
     part(u, 1.17, 0.124, 0.87, 0.055, 2.27, glass, 'doorGlass')
     if (!covered) part(u, 2.69, 0.124, 0.87, 0.055, 0.49, glass, 'doorGlass')
@@ -80,7 +81,7 @@ export function entry(level, title, x, y, z, yaw = 0, count = 2) {
     part(u, 0.125, 0.16, 0.925, 0.095, 0.2, 0xb5afa6)
     part(u, 1.13, 0.201, 0.87, 0.056, 0.057, 0x9e9b8e)
   }
-  for (let j = 0; j <= count * 2; j++)
+  for (let j = 0; j <= leaves; j++)
     part(j * 0.965 - W / 2, 1.177, 0.183, 0.086, 0.079, 2.364, 0x404142)
   part(0, 2.312, 0.178, W + 0.137, 0.108, 0.093, 0x414247)
   const belowBalcony = level === 'DFA-03' || level === 'MBC-03'

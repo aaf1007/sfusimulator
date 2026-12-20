@@ -259,8 +259,15 @@ try {
         const ground = p.y
         for (let i = 0; i < 187; i++) tick(1)
         for (let i = 0; i < 35; i++) tick(0)
-        if (Math.abs(p.z + 48.31) > 0.1)
-          issues.push({ cause: 'blocked below Strand stairs', hz, z: p.z })
+        const headroom = (z) => space.overheadHeight(p.x, ground, z, space.outdoorRadius) - ground
+        // Walk right up to the first tread too low to pass under.
+        if (
+          Math.abs(p.y - ground) > 0.01 ||
+          p.z > -47 ||
+          headroom(p.z) < space.headHeight ||
+          headroom(p.z - 0.11) >= space.headHeight
+        )
+          issues.push({ cause: 'blocked below Strand stairs', hz, z: p.z, gap: headroom(p.z) })
         game.jump()
         for (let i = 0; i < hz; i++) {
           step(moving)
@@ -971,6 +978,38 @@ try {
       }
     }
 
+    // Both wayfinding signs hang above jumping pedestrians. Check the
+    // underside of each sign rather than just the height of the roof.
+    for (const x of [-212.56, -197.8]) {
+      const y = space.footing(x, 15.61, -9.35)
+      const headroom = space.overheadHeight(x, y, 15.61, space.outdoorRadius) - y
+      if (Math.abs(y + 9.35) > 0.01 || headroom < 2.43 || headroom > 2.52)
+        issues.push({ cause: 'parkade sign clearance', x, y, headroom })
+    }
+
+    // Cross the Saywell gallery on both sides of the path. The clinic
+    // stairs run beside it and the Strand court passes underneath.
+    for (const [west, east, z, low, high] of [
+      [69, 197, -67.21, 2.08, 3.124],
+      [69, 197, -66.45, 2.08, 3.124],
+      [175, 197, -65.11, -0.886, 3.124],
+      [77.78, 98.1, -53.06, -2.851, -2.35],
+    ]) {
+      for (const dir of [-1, 1]) {
+        const [x, y, end, goal] = dir > 0 ? [west, low, east, high] : [east, high, west, low]
+        game.go({ x, y, z, yaw: (-dir * Math.PI) / 2 })
+        let clear = Math.hypot(p.x - x, p.z - z) < 0.02
+        for (let i = 0; clear && i < 520 && (end - p.x) * dir > 0.16; i++) {
+          const before = p.y
+          tick(1, true, 1 / 24)
+          clear = !blocked() && p.grounded && Math.abs(before - p.y) < 0.21
+        }
+        if (!clear || Math.abs(p.x - end) > 0.17 || Math.abs(p.y - goal) > 0.12)
+          issues.push({ cause: 'Saywell exterior', x, z, end, at: [p.x, p.y, p.z] })
+        crossings++
+      }
+    }
+
     // Test both directions under the Rotunda and the glazed walkways
     // across Science Road, starting at road grade below the overhead deck.
     for (const [a, b] of [
@@ -978,6 +1017,7 @@ try {
       [[-264.61, -16.6], [-253.52, -16.6]],
       [[-303.8, 24], [-294.9, 19]],
       [[-265.5, 19.1], [-254.1, 20.4]],
+      [[117.5, -63.1], [117.4, -74.9]],
       [[54, 171], [68, 171]],
       [[116, 174.2], [129, 173.4]],
       [[196, 174.2], [209, 174.5]],

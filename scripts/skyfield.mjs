@@ -96,8 +96,11 @@ async function capture() {
         }
       })
       const trees = await (await fetch('/trees.json')).json()
-      for (const [x, z, h, pine] of trees) {
-        const d = h * (pine ? 0.215 : 0.436)
+      const { treeSize } = await import('/src/canopy.js')
+      for (const [x, z, height, pine] of trees) {
+        const [h, width] = treeSize(x, z, height)
+        if (!width) continue
+        const d = width * (pine ? 0.215 : 0.436)
         prism(0.113, [x, space.terrain(x, z) + 0.629 * h, z], [d, 0, 0], [0, h * 0.549, 0], [0, 0, d])
       }
       window.skyGeometry = new Uint8Array(new Float32Array(out).buffer)

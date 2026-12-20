@@ -1,4 +1,5 @@
 import { levelsAt } from './flights.js'
+import { treeSize } from './canopy.js'
 import { groveTrees } from './terraces.js'
 import { transportLift } from './transport-lift.js'
 import { passagesAt } from './passages.js'
@@ -431,7 +432,9 @@ export function cartography(data, atlas, trees) {
   land.fillStyle = '#e3e9d8'
   land.fillRect(-1500, -640, 2680, 1600)
   for (const [x, z, h, pine] of trees) {
-    const r = h * (pine ? 0.47 : 0.53)
+    const [, width] = treeSize(x, z, h)
+    if (!width) continue
+    const r = width * (pine ? 0.47 : 0.53)
     circle(land, x + 1.1, z + 1.6, r, '#516e4915')
     circle(land, x, z, r, pine ? '#91b193a8' : '#abc494be')
   }
