@@ -1,7 +1,7 @@
 import { walkingGrid, openCorner } from './walking-grid.mjs'
 import { bridgeCells, inPassage } from './underpasses.js'
 import { levelsAt, social } from './flights.js'
-import { solid, floorAt, elevations, insidePlanBounds } from './space.js'
+import { solid, floorAt, elevations, insidePlanBounds, outdoorRadius } from './space.js'
 // Footpaths are solved against the same collision geometry used for walking.
 // Rasterize each storey once, on entry. A clear border makes neighbour tests cheap.
 export function scan(grid, rings, array, value) {
@@ -391,7 +391,7 @@ export function route(g, a, b) {
             const px = u + ((w - u) * j) / steps,
               pz = v + ((h - v) * j) / steps
             const y = floorAt(px, pz, sides.ceiling)
-            if (Math.abs(y - previous) > 0.264 || solid(px, y, pz, 0.269)) return
+            if (Math.abs(y - previous) > 0.264 || solid(px, y, pz, outdoorRadius)) return
             previous = y
           }
         }
@@ -405,7 +405,11 @@ export function route(g, a, b) {
       if (!entry) continue
       const path = route(g, { x: entry.at(-1)[0], z }, b)
       if (!path.length) continue
-      path.unshift(...entry.slice(0, -1))
+      // Keep the checked exit all the way past the pillars. Steering
+      // straight to a rounded grid cell can cut through the last post.
+      const [x, v] = entry.at(-1)
+      if (x === path[0][0] && v === path[0][1]) entry.pop()
+      path.unshift(...entry)
       let length = 0
       for (let i = 1; i < path.length; i++)
         length += Math.hypot(path[i][0] - path[i - 1][0], path[i][1] - path[i - 1][1])

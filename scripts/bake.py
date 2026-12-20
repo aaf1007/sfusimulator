@@ -17,7 +17,22 @@ def shelf(x1,z1,x2,z2,level,extend):
  h[:]=h*(1-a)+a*level
 shelf(-484,82,-307,178,-19.4,12)
 shelf(-648,149,-510,230,-20.3,10)
-shelf(-858,105,-728,174,-20.3,12)
+shelf(-860,104,-728,176,-20.3,15)
+# Beedie Field and its dugouts are one terrace below Fields 2 and 4.
+shelf(-720,136,-644,212,-21.28,4)
+shelf(-476,204,-408,248,-29.06,10)
+# Keep the grade changes around the edges of the school field and courts.
+# The buffer includes the corners of the 4 m terrain cells under each line.
+def playing_surface(ids,level):
+ footprint=unary_union([Polygon(ways[i][0]) for i in ids])
+ a,b,c,d=footprint.bounds
+ take=(X>a-16)&(X<c+16)&(Z>b-16)&(Z<d+16)
+ dist=sh.distance(footprint,sh.points(X[take],Z[take]))
+ blend=np.clip((15-dist)/9,0,1)
+ h[take]+=(level-h[take])*blend
+playing_surface(['87589104'],15.06)
+playing_surface(['148530590','159535474'],10.02)
+playing_surface(['1213748063'],-11.47)
 shelf(-577,-18,-324,40,-13.4,20)
 shelf(-328,-26,-238,22,-13.4,18)
 shelf(-245,-27,-114,24,-10,16)
@@ -133,11 +148,22 @@ for p,t,i in polys:
  if k in ['water','pond','basin']:water.extend([rings(j) for j in sh.get_parts(q) if j.area>2]);area.append((2,q,'#508788'));blocked.append(q)
  if k=='playground' and i in ['479981869','628379285']:
   area.append((3,q,'#be9766'))
+ if i in ('32528062','1091325198'):
+  area.append((3,q,'#9d9b90' if i=='32528062' else '#497354'))
  if k in ['pitch','track']:
-  pitches.append([i,t.get('sport',''),list(np.array(p.bounds).round(2))])
-  color='#517959' if k=='pitch' else '#b76251'
-  if i=='87589104':color='#677174'
+  sport=t.get('sport','')
+  pitches.append([i,sport,list(np.array(p.bounds).round(2)),rings(q.simplify(.12))])
+  color={'basketball':'#707b7b','tennis':'#445963','roller_hockey':'#525659',
+         'running':'#b76251','batting_cage':'#56604b'}.get(sport,'#517959')
+  if t.get('surface')=='gravel':color='#a39c86'
   area.append((4 if k=='pitch' else 3,q,color));blocked.append(q)
+  if sport=='softball':
+   # Red warning track along the outfield fence. The arc of the infield
+   # joins the two straight foul lines in front of the dugouts.
+   outside=q.boundary.intersection(box(-712,142,-640,210))
+   area.append((5,q.intersection(outside.buffer(2.65)),'#a35948'))
+   infield=box(-712,141,-688,166).buffer(8).intersection(q)
+   area.append((5,infield,'#bf9472'))
  if t.get('amenity')=='parking' or k=='parking':area.append((3,q,'#888587'));blocked.append(q)
  if t.get('area')=='yes' and t.get('highway'):area.append((4,q,'#bbb7ab'));blocked.append(q)
  if t.get('amenity')=='fountain':area.append((4,q,'#76a1a3'))

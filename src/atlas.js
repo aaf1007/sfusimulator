@@ -1,7 +1,7 @@
 import { workshopCourses } from './math-workshops.js'
 import { PI } from './kit.js'
 import { entrances } from './mall.js'
-import { courtSite, onParkCourt } from './bolton.js'
+import { park as parkCourt, school as schoolCourt } from './bolton.js'
 import { exteriors } from './landmarks.js'
 import { roomName } from './inside.js'
 import { inPolygon } from './space.js'
@@ -169,11 +169,26 @@ export const scenes = [
     'bolton-court',
     'Richard Bolton Park Basketball Court',
     'UniverCity',
-    courtSite.x,
-    courtSite.z,
-    courtSite.yaw,
+    parkCourt.x,
+    parkCourt.z,
+    parkCourt.yaw,
     'Outdoor basketball court hoops',
   ],
+  [
+    'school-court',
+    'University Highlands Basketball Court',
+    'UniverCity',
+    schoolCourt.x,
+    schoolCourt.z,
+    schoolCourt.yaw,
+    'School hoops',
+  ],
+  ['school-field', 'University Highlands Field', 'UniverCity', 615, -94, -0.98, 'School gravel field'],
+  ['hockey', 'Ball Hockey Court', 'UniverCity', 746, 95, -1.45, 'roller hockey street hockey'],
+  ['tennis', 'Tennis Courts', 'South campus', -456.9, 211.5, -2.68, 'SFU tennis courts outdoor'],
+  ['beedie', 'Beedie Field', 'West campus', -697, 161, 0.67, 'Field 3 softball diamond'],
+  ['field-2', 'Field 2', 'West campus', -592, 159, -2.56, 'Grass field soccer Field 2'],
+  ['field-4', 'Field 4', 'West campus', -793, 116, 2.48, 'Artificial turf soccer Field 4'],
   ['discovery-park', 'Discovery Park', 'South campus', 430, 430, -2.87, 'Discovery campus'],
 ].map(([key, title, subtitle, x, z, yaw, aliases]) => ({
   id: 'point/' + key,
@@ -249,9 +264,18 @@ const placeAliases = {
   corner: ['University High Street', 'University High St', 'Cornerstone Building'],
   scope: ['Science Courtyard', 'Science plaza'],
 }
+const playingFields = {
+  32528090: 'field-4',
+  32528091: 'field-2',
+  32528092: 'beedie',
+  87589104: 'bolton-court',
+  148530590: 'school-field',
+  159535474: 'school-court',
+  1213748063: 'hockey',
+}
 // Some campus outlines cover more than one destination. The west side of
 // the arts complex is Saywell, and the auditorium shares the MBC shell.
-function campusBuildings(outlines, buildings, byCode, places) {
+function campusBuildings(outlines, buildings, byCode, places, sports) {
   const byName = new Map()
   const byOutline = new Map()
   for (const point of places) {
@@ -269,8 +293,12 @@ function campusBuildings(outlines, buildings, byCode, places) {
     const zone = byOutline.get(outline) ?? byName.get(normalized(name.split(' / ')[0]))
     if (zone) shapes.push({ zone, rings })
   }
+  for (const [id, sport, , rings] of sports) {
+    const key = sport === 'tennis' ? 'tennis' : playingFields[id]
+    const zone = key && places.find((p) => p.key === key)
+    if (zone && rings) shapes.push({ zone, rings })
+  }
   const park = places.find((p) => p.key === 'bolton')
-  const court = places.find((p) => p.key === 'bolton-court')
   return (x, z) => {
     for (const { zone, rings } of shapes) {
       if (!inPolygon(x, z, rings)) continue
@@ -285,7 +313,7 @@ function campusBuildings(outlines, buildings, byCode, places) {
         return byCode.DFA
       return zone
     }
-    if (x > 538 && z < -122 && inPolygon(x, z, boltonPark)) return onParkCourt(x, z) ? court : park
+    if (x > 538 && z < -122 && inPolygon(x, z, boltonPark)) return park
   }
 }
 const mainFloors = {
@@ -314,7 +342,7 @@ function floorKeys(level, plan) {
 }
 export const floorQuery = (item, q) =>
   item.floorKeys?.includes(normalized(q).replace(/level|floor/g, ''))
-export function atlas(indoors, interiors, outlines = []) {
+export function atlas(indoors, interiors, outlines = [], sports = []) {
   const buildings = [],
     rooms = [],
     levels = [],
@@ -516,7 +544,7 @@ export function atlas(indoors, interiors, outlines = []) {
       (aim?.room || aim?.area ? Math.hypot(q.x - aim.x, q.z - aim.z) * 1.24 : 0)
     return list.slice().sort((a, b) => score(a) - score(b))[0]
   }
-  const buildingAt = campusBuildings(outlines, buildings, byCode, places)
+  const buildingAt = campusBuildings(outlines, buildings, byCode, places, sports)
   const place = (x, z, y) => {
     // Name the landmark at its forecourt, then fall back to the wider district.
     let nearby = null,

@@ -272,7 +272,7 @@ export async function boot(progress) {
     window.ready = true
     return
   }
-  const atlas = createAtlas(indoors, interiors, data.b),
+  const atlas = createAtlas(indoors, interiors, data.b, data.sport),
     audio = sound(settings)
   game = explorer({ camera, atlas, data, setFloor, outfit, settings, audio })
   tour = tourController({ atlas, camera, game, setFloor, settings })

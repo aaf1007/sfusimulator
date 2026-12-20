@@ -436,7 +436,12 @@ export function cartography(data, atlas, trees) {
     ctx.fillRect(s.x - s.w / size, s.z - s.h / size, (2 * s.w) / size, (2 * s.h) / size)
     ctx.drawImage(vegetation, -1500, -640, 2680, 1600)
     for (const w of data.water) fill(ctx, path(w), '#9ecad4')
-    for (const [id, sport, [x, z, a, b]] of data.sport) {
+    for (const [, sport, [x, z, a, b], rings] of data.sport) {
+      if (rings && sport !== 'running') {
+        const hard = sport === 'tennis' || sport === 'basketball' || sport === 'roller_hockey'
+        fill(ctx, path(rings), hard ? '#829da6' : sport === 'softball' ? '#adbe84' : '#93bf94', '#fffff0ce', 0.6)
+        continue
+      }
       const w = a - x,
         h = b - z
       ctx.beginPath()

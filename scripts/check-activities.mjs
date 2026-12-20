@@ -66,12 +66,26 @@ try {
       const spot = rentalSpot(rack)
       game.go(spot)
       step()
-      ensure(p.hint?.type === 'rent', 'Missing rack prompt')
+      ensure(p.hint?.type === 'rent' && rackNearby(p) === rack, 'Arrived at the wrong rack')
       game.act()
       step(92, { z: 1, fast: true })
       ensure(p.ride === 1 && Math.hypot(p.x - spot.x, p.z - spot.z) > 1.45, 'Stuck at a rack')
       game.mount(0)
       ensure(!space.solid(p.x, p.y, p.z, 0.244), 'Dismounted inside an obstacle')
+      // Walk right up to the stand, where the rack may be beside a wheel.
+      game.go(spot)
+      step(75, { z: 1 })
+      ensure(
+        p.hint?.type === 'rent' && rackNearby(p) === rack,
+        'Lost the offer while approaching the rack',
+      )
+      const { x, z } = p
+      game.act()
+      ensure(p.ride === 1 && Math.hypot(p.x - x, p.z - z) <= 0.551, 'Could not mount beside the rack')
+      const start = { x: p.x, z: p.z }
+      step(81, { z: 1, fast: true })
+      ensure(Math.hypot(p.x - start.x, p.z - start.z) > 1.3, 'Cannot pedal away after walking up')
+      game.mount(0)
     }
     // Actual descending road between two groups of bicycle stands. Follow
     // it with only the same forward, turn, sprint and brake axes as a pad.
@@ -215,48 +229,51 @@ try {
     return results
   })
   assert.deepEqual(totals, ['Hoops · 1 / 1', 'Hoops · 1 / 2', 'Hoops · 2 / 3'])
-  const park = await page.evaluate(async () => {
-    const { game, ui, atlas } = qa
-    const hub = ui.games
-    const court = atlas.search('basketball court')[0]
-    const { yaw } = court
-    hub.endFree()
-    game.go(court)
-    qa.step()
-    const prompt = hub.cue()?.text
-    ui.act('interact')
-    const now = performance.now.bind(performance)
-    let time = now()
-    const scores = []
-    try {
-      performance.now = () => time
-      for (const angle of [yaw, yaw + Math.PI]) {
-        game.p.yaw = angle
-        ui.act('interact')
-        time += 483
-        ui.act('interact')
-        for (let i = 0; i < 140; i++) {
-          time += 1000 / 60
-          hub.tick(1 / 60)
+  const outdoorGame = (id) =>
+    page.evaluate((id) => {
+      const { game, ui, atlas } = qa
+      const hub = ui.games
+      const court = atlas.index.get(id)
+      const { yaw } = court
+      hub.endFree()
+      game.go(court)
+      qa.step()
+      const prompt = hub.cue()?.text
+      ui.act('interact')
+      const now = performance.now.bind(performance)
+      let time = now()
+      const scores = []
+      try {
+        performance.now = () => time
+        for (const angle of [yaw, yaw + Math.PI]) {
+          game.p.yaw = angle
+          ui.act('interact')
+          time += 483
+          ui.act('interact')
+          for (let i = 0; i < 140; i++) {
+            time += 1000 / 60
+            hub.tick(1 / 60)
+          }
+          scores.push(document.querySelector('.shot-meter b').textContent)
         }
-        scores.push(document.querySelector('.shot-meter b').textContent)
+      } finally {
+        performance.now = now
       }
-    } finally {
-      performance.now = now
-    }
-    game.go(atlas.index.get('point/bolton'))
-    qa.step()
-    const cleared = !game.p.sport
-    hub.free('ball')
-    qa.step()
-    return { prompt, scores, cleared, gym: game.p.level }
-  })
-  assert.deepEqual(park, {
-    prompt: 'Play basketball',
-    scores: ['Hoops · 1 / 1', 'Hoops · 2 / 2'],
-    cleared: true,
-    gym: 'LDC-01',
-  })
+      game.go(atlas.index.get('point/bolton'))
+      qa.step()
+      const cleared = !game.p.sport
+      hub.free('ball')
+      qa.step()
+      return { prompt, scores, cleared, gym: game.p.level }
+    }, id)
+  for (const id of ['point/bolton-court', 'point/school-court']) {
+    assert.deepEqual(await outdoorGame(id), {
+      prompt: 'Play basketball',
+      scores: ['Hoops · 1 / 1', 'Hoops · 2 / 2'],
+      cleared: true,
+      gym: 'LDC-01',
+    })
+  }
   await page.keyboard.press('i')
   await tap('[data-game=snowball]')
   const snow = await page.evaluate(() => {

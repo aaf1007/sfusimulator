@@ -96,6 +96,14 @@ try {
       ['9278 Slope Mews', 'point/fraser-9278'],
       ['Richard Bolton Park', 'point/bolton'],
       ['basketball court', 'point/bolton-court'],
+      ['University Highlands Basketball Court', 'point/school-court'],
+      ['school gravel field', 'point/school-field'],
+      ['roller hockey', 'point/hockey'],
+      ['tennis', 'point/tennis'],
+      ['softball', 'point/beedie'],
+      ['Field 2', 'point/field-2'],
+      ['Field 3', 'point/beedie'],
+      ['Field 4', 'point/field-4'],
       ['A&W', 'point/centreblock'],
       ['A and W', 'point/centreblock'],
       ['undefined', undefined],
@@ -118,6 +126,14 @@ try {
       [426, 424, 'point/discovery-park'],
       [560, -156.3, 'point/bolton', 1.68],
       [576, -157.2, 'point/bolton-court'],
+      [580, -115, 'point/school-court'],
+      [662, -118, 'point/school-field'],
+      [761, 96, 'point/hockey'],
+      [-418.6, 220, 'point/tennis'],
+      [-464, 230, 'point/tennis'],
+      [-683, 172, 'point/beedie'],
+      [-565, 194, 'point/field-2'],
+      [-837, 162, 'point/field-4'],
       [174, 26, 'building/FPGH'],
       [-109, -0.55, 'point/square', 2.4],
       [-449, -31, 'building/WMC'],
@@ -135,6 +151,22 @@ try {
         if (scale < min) continue
         check('map', [x, z, scale], hit(x, z, scale)?.id, id)
         picks++
+      }
+    }
+    // These are single-level playing surfaces, including the sloped
+    // school site. Measure the field itself, not its bounding rectangle.
+    for (const [id, sport, , rings] of data.sport) {
+      if (!['tennis', 'softball', 'basketball', 'roller_hockey', 'soccer'].includes(sport)) continue
+      if (!rings) throw new Error('No playing surface for ' + id)
+      const heights = rings[0].map(([x, z]) => space.floorAt(x, z))
+      check('field grade', id, Math.max(...heights) - Math.min(...heights) < 0.02, true)
+    }
+    // The gallery and covered footbridges have their own support geometry.
+    const custom = new Set(['737379800', '1039764755', '1575167805'])
+    for (const [id, , type, , [ring]] of data.b) {
+      if (type !== 'roof' || custom.has(id)) continue
+      for (const [x, z] of ring) {
+        check('shelter post', id + ' ' + x, space.solid(x, space.floorAt(x, z), z, 0.12), true)
       }
     }
     const first = hit(28, 12, 8),
@@ -210,6 +242,23 @@ try {
       check('third-person arrival', scene.title, p.mode === 'third' && game.model.root.visible, true)
       check('place', scene.title, game.place()[0], scene.title)
       check('collision', scene.title, space.solid(p.x, p.y, p.z, 0.264), false)
+    }
+    // Both entrances have a sign on the glazed panel above the door.
+    for (const door of window.qa.entrances.filter((d) => d.level === 'SH-01')) {
+      const { x, y, z, yaw } = door
+      game.go({ x: x + 2 * Math.sin(yaw), z: z + 2 * Math.cos(yaw), yaw })
+      window.qa.ui.mark(atlas.index.get('floor/SH-01'))
+      const flag = window.qa.scene.getObjectByName('Walking destination')
+      check(
+        'door pin',
+        z,
+        flag?.parent.visible &&
+          flag.visible &&
+          Math.hypot(flag.position.x - x, flag.position.z - z) < 0.5,
+        true,
+      )
+      check('visible sign', z, flag.position.y + flag.scale.y < y + 1.95, true)
+      window.qa.ui.mark(null)
     }
     for (const door of window.qa.entrances.filter((d) => d.level === 'AQ-03')) {
       const expected = door.title.includes('9000') ? 'Shrum Science Centre' : 'Academic Quadrangle'

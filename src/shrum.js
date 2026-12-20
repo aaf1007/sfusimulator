@@ -151,7 +151,7 @@ function kin() {
   slab(146.239, -5.459, 87.73, 4.235, 3.386, concrete, 'tile')
   entry('SCK-03', 'Kinesiology', 142.399, -5.456, 113.171, PI / 2, 2)
   slab(145.082, -5.457, 113.113, 5.881, 4.615, concrete, 'tile')
-  entry('SCP-03', 'Shrum  /  Physics', 98.547, -5.43, 86.717, 0, 2)
+  entry('SCP-03', 'Shrum • Physics', 98.547, -5.43, 86.717, 0, 2)
   slab(98.559, -5.43, 88.808, 5.99, 4.971, concrete, 'tile')
 }
 const concrete = 0xbdb8a9

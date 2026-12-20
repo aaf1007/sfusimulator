@@ -1,26 +1,41 @@
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
-import { clamp, footing, solid } from './space.js'
+import { canStep, clamp, crossesWall, footing, outdoorRadius, solid } from './space.js'
 
 export const bikeRacks = []
 export function rackNearby(p) {
-  return bikeRacks.find((r) => Math.abs(p.y - r.y) < 0.76 && Math.hypot(p.x - r.x, p.z - r.z) < r.reach)
+  let closest,
+    distance = Infinity
+  for (const rack of bikeRacks) {
+    if (Math.abs(p.y - rack.y) >= 0.76) continue
+    const d = Math.hypot(p.x - rack.x, p.z - rack.z)
+    if (d >= rack.reach || d >= distance) continue
+    closest = rack
+    distance = d
+  }
+  return closest
 }
 // Some racks face a building or a kerb. Aim the front wheel along an
 // open side of the rack so pressing forward works on the first try.
 function departure(p, rack) {
   const away = Math.atan2(rack.x - p.x, rack.z - p.z)
+  // Near the rack, starting parallel lets both wheels clear it. Use the
+  // same body radius as walking so standing right beside it still works.
+  const headings = [away, rack.yaw + Math.PI / 2, rack.yaw - Math.PI / 2, rack.yaw, rack.yaw + Math.PI]
+  for (let i = 1; i <= 6; i++) headings.push(away + (i * Math.PI) / 8, away - (i * Math.PI) / 8)
   let best,
-    range = 0.44
-  for (const offset of [0, 1, -1, 2, -2, 3, -3, 4, -4, 5, -5]) {
-    const body = away + (offset * Math.PI) / 8
-    const trial = { ride: 1, body, y: p.y }
-    for (let step = 0; step <= 54; step++) {
-      const d = step * 0.15
-      const x = p.x - Math.sin(body) * d,
-        z = p.z - Math.cos(body) * d
+    range = 1.35
+  for (const body of headings) {
+    const trial = { ride: 1, body, y: p.y, grounded: true }
+    const dx = -Math.sin(body),
+      dz = -Math.cos(body)
+    // Resolve small obstructions at the wheels before comparing the open
+    // distance ahead. The rider needs enough room to start steering.
+    for (let d = 0; d < 8.01; d += d < 2 ? 0.02 : 0.15) {
+      const x = p.x + dx * d,
+        z = p.z + dz * d
       const y = footing(x, z, trial.y)
-      if (solid(x, y, z, 0.28) || !rollsThrough(trial, x, y, z)) break
+      if (!canStep(trial, x, z, y, outdoorRadius) || !rollsThrough(trial, x, y, z)) break
       trial.y = y
       if (d > range) {
         best = body
@@ -31,18 +46,40 @@ function departure(p, rack) {
   }
   return best
 }
+function takeBike(p, rack) {
+  const yaw = departure(p, rack)
+  if (yaw !== undefined) return { x: p.x, y: p.y, z: p.z, yaw }
+  // In a tight corner the rider can take one short step beside the bike.
+  // Never reposition across a post, wall or stair.
+  const away = Math.atan2(rack.x - p.x, rack.z - p.z)
+  for (const distance of [0.12, 0.3, 0.55]) {
+    for (let i = 0; i < 16; i++) {
+      const angle = away + (i * Math.PI) / 8
+      const x = p.x - Math.sin(angle) * distance,
+        z = p.z - Math.cos(angle) * distance
+      if (crossesWall(p, x, z, outdoorRadius)) continue
+      const y = footing(x, z, p.y)
+      if (Math.abs(y - p.y) > 0.082 || !canStep(p, x, z, y, outdoorRadius)) continue
+      const yaw = departure({ x, y, z }, rack)
+      if (yaw !== undefined) return { x, y, z, yaw }
+    }
+  }
+}
 export function rentalSpot(p) {
   const sorted = bikeRacks
     .slice()
     .sort((a, b) => Math.hypot(p.x - a.x, p.z - a.z) - Math.hypot(p.x - b.x, p.z - b.z))
+  // Closely spaced rows can block both the front and back. Try the ends
+  // before sending the player to a different rack.
   for (const r of sorted)
-    for (const side of [1, -1]) {
-      const yaw = r.yaw + (side < 0 ? Math.PI : 0)
+    for (const offset of [0, Math.PI, Math.PI / 2, -Math.PI / 2]) {
+      const yaw = r.yaw + offset
       const x = r.x + 2 * Math.sin(yaw),
         z = r.z + 2 * Math.cos(yaw)
       const y = footing(x, z, r.y)
-      if (Math.abs(r.y - y) < 0.67 && !solid(x, y, z, 0.56) && departure({ x, y, z }, r) !== undefined)
-        return { x, z, yaw, title: 'Bike rack', kind: 'point' }
+      const spot = { x, y, z }
+      if (Math.abs(r.y - y) >= 0.67 || solid(x, y, z, 0.56) || rackNearby(spot) !== r) continue
+      if (departure(spot, r) !== undefined) return { x, z, yaw, title: 'Bike rack', kind: 'point' }
     }
 }
 export function mount(p, mode) {
@@ -54,9 +91,9 @@ export function mount(p, mode) {
   if (mode === 1) {
     const rack = rackNearby(p)
     if (!rack) return false
-    const heading = departure(p, rack)
-    if (heading === undefined) return false
-    p.yaw = heading
+    const start = takeBike(p, rack)
+    if (!start) return false
+    Object.assign(p, start)
   }
   p.ride = mode
   p.body = p.yaw

@@ -75,5 +75,7 @@ for ht,a,b in peaks:
  i,j=b+305,a+1110;r=max(3,int(ht*.31))
  placed[max(i-r,0):i+r,max(j-r,0):j+r]=1
  trees.append([int(a),int(b),round(min(36,float(ht)+.35),1),int(rng.random()<(0.66 if ht>12 else .16))])
+# Beedie Field's high fence, light poles and backstop produce canopy peaks.
+trees=[p for p in trees if not (-717<p[0]<-644 and 137<p[1]<208)]
 print('mapped canopy',len(peaks),'total',len(trees))
 Path('public/trees.json').write_text(json.dumps(trees,separators=(',',':')))
