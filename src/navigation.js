@@ -325,7 +325,7 @@ function search(g, start, goal, margin) {
     }
   }
 }
-function clearLine(g, from, to) {
+function clearLine(g, from, to, origin) {
   const w = g.width,
     { data } = g
   const ix = from % w,
@@ -348,13 +348,17 @@ function clearLine(g, from, to) {
     last = j
   }
   if (!elevations) return true
-  const ox = g.x + ix * g.step,
-    oz = g.z + iz * g.step
-  const steps = Math.ceil((Math.hypot(dx, dz) * g.step) / 0.064)
+  // The guide draws its first segment from the walker's actual position.
+  // Rounding that to the grid can put the line on the other side of a post.
+  const ox = origin?.x ?? g.x + ix * g.step,
+    oz = origin?.z ?? g.z + iz * g.step,
+    vx = g.x + (ix + dx) * g.step - ox,
+    vz = g.z + (iz + dz) * g.step - oz
+  const steps = Math.ceil(Math.hypot(vx, vz) / 0.064)
   let y = floorAt(ox, oz)
   for (let i = 1; i < steps; i++) {
-    const x = ox + (dx * g.step * i) / steps,
-      z = oz + (dz * g.step * i) / steps
+    const x = ox + (vx * i) / steps,
+      z = oz + (vz * i) / steps
     const next = floorAt(x, z)
     if (
       Math.abs(next - y) > 0.264 ||
@@ -436,7 +440,8 @@ export function route(g, a, b) {
         }
       }
     }
-    while (next > i + 1 && !clearLine(g, cells[i], cells[next])) next--
+    const origin = !g.parts && i === 0 ? a : null
+    while (next > i + 1 && !clearLine(g, cells[i], cells[next], origin)) next--
     out.push(position(g, cells[next]))
     i = next
   }

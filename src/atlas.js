@@ -14,7 +14,7 @@ export const scenes = [
     -144.34,
     1.132,
     1.45,
-    'Convocation graduation mall plaza',
+    'CML Convocation graduation mall plaza',
   ],
   ['quad', 'Academic Quadrangle', 'Upper gallery', -54, 4, -PI / 2, 'AQ courtyard'],
   ['grove', 'Quadrangle Garden', 'Northeast grove', 29.47, -14.37, 0.051, 'AQ courtyard square garden'],
@@ -67,15 +67,7 @@ export const scenes = [
     -1.58,
     'water jet fountain red umbrella Transportation Centre',
   ],
-  [
-    'rotunda',
-    'Transportation Centre',
-    'Rotunda',
-    -283.627,
-    1.152,
-    -1.508,
-    'TC transit west bus loop arrival court',
-  ],
+  ['rotunda', 'Transportation Centre', 'Rotunda', -283.627, 1.152, -1.508, 'TC arrival court'],
   [
     'gateway',
     'Main Entrance',
@@ -85,7 +77,7 @@ export const scenes = [
     0.063,
     'SFU Simon Fraser entrance sign university Gaglardi',
   ],
-  ['west', 'West Mall Centre', 'Lower courtyard', -395.79, 11.21, -0.127, 'WMC business beedie'],
+  ['west', 'West Mall Centre', 'Lower courtyard', -395.79, 11.21, -1.13, 'WMC business beedie'],
   [
     'stadium',
     'Terry Fox Field',
@@ -95,11 +87,11 @@ export const scenes = [
     -0.26,
     'Track running LDC football athletics',
   ],
-  ['scope', 'Trottier Observatory', 'Science plaza', 132, 12.63, 2.43, 'telescope astronomy TO'],
-  ['east', 'University High Street', 'East walk', 103.25, -3.98, -PI / 2, 'Strand Hall east campus'],
+  ['scope', 'Trottier Observatory', 'Science Courtyard', 132, 12.63, 2.43, 'telescope astronomy TO'],
+  ['east', 'East walk', 'Strand Hall', 103.25, -3.98, -PI / 2, 'Strand Hall east campus'],
   ['gathering', 'First Peoples’ Gathering House', 'East walk', 197, -4, 2.3, 'FPGH'],
   ['gallery', 'Gibson Art Museum', 'East walk', 225, 1.34, 0.23, 'GAM gallery art'],
-  ['transit', 'SFU Exchange', 'University High Street', 264.1, -12.38, -0.78, 'Transit bus loop 145 R5'],
+  ['transit', 'SFU Exchange', 'Main bus loop', 264.1, -12.38, -0.78, 'Transit 145 R5 143 N35'],
   [
     'rain-garden',
     'Rain Garden',
@@ -110,7 +102,7 @@ export const scenes = [
     'Rain garden ASSC SWH BLU courtyard',
   ],
   ['blusson', 'Blusson Hall', 'North court', 253.16, -57.74, -0.45, 'BLU Saywell Hall'],
-  ['commons', 'Dining Commons', 'West end', -566.4, 0.18, PI / 2, 'Food dining residence'],
+  ['commons', 'Dining Commons', 'West end', -566.4, 0.18, PI / 2, 'Food dining residence residences'],
   ['residence', 'Courtyard Residence', 'West campus', -483.71, -23.49, 0.805, 'residences housing'],
   [
     'science',
@@ -123,7 +115,15 @@ export const scenes = [
   ],
   ['north', 'Robert C. Brown Hall', 'North court', 0.417, -102.461, 1.177, 'RCB Education EDB north'],
   ['alumni', 'Diamond Alumni Centre', 'University Drive', -56.4, -200.36, 0.365, 'DAC alumni'],
-  ['corner', 'Cornerstone', 'UniverCity', 316.96, 4.73, -2.168, 'Shops restaurants'],
+  [
+    'corner',
+    'Cornerstone',
+    'University High Street',
+    316.96,
+    4.73,
+    -2.168,
+    'Shops restaurants UniverCity',
+  ],
   [
     'discovery',
     'Discovery 1',
@@ -133,6 +133,27 @@ export const scenes = [
     PI + 0.142,
     'DIS1 Fraser International College FIC',
   ],
+  [
+    'west-transit',
+    'Transportation Centre bus stops',
+    'Bay 2 · To SFU Exchange',
+    -266.3,
+    -47.9,
+    -PI / 2,
+    'TC buses 52806',
+  ],
+  [
+    'bay-4',
+    'SFU Exchange Bay 4',
+    '144 · University High Street',
+    366.42,
+    4.85,
+    PI,
+    'Bay 4 144 Metrotown 60662',
+  ],
+  ['housing', 'Residence & Housing', 'West campus', -730, 6, 2.34, 'West residences towers'],
+  ['univercity', 'UniverCity', 'Cornerstone Mews', 446, 46.5, 1.25, 'Shops village'],
+  ['discovery-park', 'Discovery Park', 'South campus', 430, 430, -2.87, 'Discovery campus'],
 ].map(([key, title, subtitle, x, z, yaw, aliases]) => ({
   id: 'point/' + key,
   key,
@@ -161,6 +182,10 @@ export const roomTypes = {
   seminar: 'Seminar room',
   lab: 'Computer lab',
 }
+// The south corridor on the shared AQ 3000 plan serves Shrum 9000.
+// The room codes take precedence at the junction by the AQ theatres.
+export const shrumConcourse = (level, z, room) =>
+  level === 'AQ-03' && (room ? room.sims[0].startsWith('SSC') : z >= 65)
 export const levelName = (level, p) =>
   level.startsWith('RCB-')
     ? level.slice(-1) + '000 · ' + p.level
@@ -168,6 +193,65 @@ export const levelName = (level, p) =>
 export const levelNumber = (level, p) =>
   levelName(level, p).replace('Level ', '').split(' · ')[0].replace(' Floor', '')
 const normalized = (x) => (x || '').toLowerCase().replace(/[^a-z0-9]/g, '')
+const buildingAliases = {
+  WMC: ['WMX', 'West Mall Complex'],
+  LIB: ['Bennett Library', 'Library', 'WAC Library'],
+  MBC: ['Maggie Benston Student Services Centre'],
+  SCB: ['SSCB', 'Shrum Biology'],
+  SCC: ['SSCC', 'Shrum Chemistry'],
+  SCK: ['SSCK', 'Shrum Kinesiology'],
+  SCP: ['SSCP', 'Shrum Physics'],
+  SSB: ['South Science Building'],
+  SUB: ['The SUB'],
+  TC: ['Transportation Center'],
+  LDC: ['Athletics', 'Gym'],
+}
+const placeAliases = {
+  transit: [
+    'Bus loop',
+    'Main bus loop',
+    'Upper bus loop',
+    'East bus loop',
+    'SFU bus loop',
+    'SFU Transit Exchange',
+    'Transit Exchange',
+    'Transit loop',
+    'SFU Transit loop',
+  ],
+  'west-transit': ['West bus loop', 'Lower bus loop', 'West transit loop', 'TC bus loop'],
+  residence: ['Residence', 'Residences'],
+  corner: ['University High Street', 'University High St'],
+  scope: ['Science Courtyard', 'Science plaza'],
+}
+// Some campus outlines cover more than one destination. The west side of
+// the arts complex is Saywell, and the auditorium shares the MBC shell.
+function campusBuildings(outlines, buildings, byCode) {
+  const byName = new Map([['rotunda', byCode.TC]])
+  for (const zone of buildings)
+    for (const name of [zone.title, ...(buildingAliases[zone.code] || [])])
+      byName.set(normalized(name), zone)
+  const shapes = []
+  for (const [, name, kind, , rings] of outlines) {
+    if (!name || kind === 'roof' || kind === 'bridge') continue
+    const zone = byName.get(normalized(name.split(' / ')[0].replace('&', 'and')))
+    if (zone) shapes.push({ zone, rings })
+  }
+  return (x, z) => {
+    for (const { zone, rings } of shapes) {
+      if (!inPolygon(x, z, rings)) continue
+      if (zone.code === 'BLU' && x < 202.3) return byCode.SWH
+      if (
+        zone.code === 'MBC' &&
+        byCode.DFA.levels.some(
+          ({ plan }) =>
+            plan.halls.some((p) => inPolygon(x, z, p)) || plan.rooms.some((r) => inPolygon(x, z, r.p)),
+        )
+      )
+        return byCode.DFA
+      return zone
+    }
+  }
+}
 const mainFloors = {
   AQ: 'AQ-03',
   LIB: 'LIB-03',
@@ -189,20 +273,17 @@ function floorKeys(level, plan) {
   if (/^[1-9](?:st|nd|rd|th)$/.test(number)) forms.push(number.slice(0, -2))
   if (level === 'RCB-07') forms.push('red')
   if (level === 'RCB-08') forms.push('blue')
-  const titles = [plan.code, plan.name]
-  if (plan.code === 'LIB') titles.push('Library', 'Bennett Library')
-  if (plan.code === 'WMC') titles.push('WMX')
+  const titles = [plan.code, plan.name, ...(buildingAliases[plan.code] || [])]
   return titles.flatMap((title) => forms.flatMap((n) => [normalized(title + n), normalized(n + title)]))
 }
 export const floorQuery = (item, q) =>
   item.floorKeys?.includes(normalized(q).replace(/level|floor/g, ''))
-export function atlas(indoors) {
+export function atlas(indoors, outlines = []) {
   const buildings = [],
     rooms = [],
     levels = [],
     features = [],
     byCode = {}
-  const known = new Set()
   for (const [level, p] of Object.entries(indoors)) {
     const code = level.split('-')[0],
       floor = levelName(level, p)
@@ -220,7 +301,7 @@ export function atlas(indoors) {
     const l = {
       id: 'floor/' + level,
       kind: 'floor',
-      title: floor,
+      title: level === 'AQ-03' ? '3000 · SSC 9000' : floor,
       subtitle: p.name,
       code,
       level,
@@ -262,6 +343,7 @@ export function atlas(indoors) {
         aliases += ' Bennett library individual study private study carrel quiet study'
       if (r.type === 'group') aliases += ' Bennett library group study'
       const title = roomName(r)
+      const shrum = shrumConcourse(level, r.mid[1], r)
       let item = {
         kind: 'room',
         id: 'room/' + level + '/' + b + '/' + r.id,
@@ -271,7 +353,9 @@ export function atlas(indoors) {
         subtitle:
           r.b === 'DFA'
             ? 'Family Auditorium'
-            : (r.feature || roomTypes[r.type]) + ' · ' + (r.sims[1] !== r.id ? r.id : floor),
+            : (r.feature || roomTypes[r.type]) +
+              ' · ' +
+              (shrum ? 'Shrum 9000 · ' + r.id : r.sims[1] !== r.id ? r.id : floor),
         room: r,
         x: r.mid[0],
         z: r.mid[1],
@@ -280,7 +364,9 @@ export function atlas(indoors) {
       zone.rooms.push(item)
       rooms.push(item)
     }
-    for (let q of p.areas) {
+    // Each shape on the floor map is a destination. Keep the largest
+    // first for a generic search, and disambiguate the other sections by ID.
+    for (const q of [...p.areas].sort((a, b) => b.r - a.r)) {
       const label =
         q.label ||
         (q.type === 'Gallery, Display Room'
@@ -288,23 +374,20 @@ export function atlas(indoors) {
           : q.type === 'Swimming Pool Areas'
             ? 'Swimming pool'
             : q.type)
-      if (known.has(level + label)) continue
-      known.add(level + label)
-      const largest = q.label
-        ? q
-        : p.areas.filter((a) => a.type === q.type && !a.label).sort((a, b) => b.r - a.r)[0]
-      const [x, z] = largest.entry || largest.mid
+      const shared = !q.label && p.areas.some((a) => a !== q && !a.label && a.type === q.type)
+      const [x, z] = q.entry || q.mid
+      const detail = q.note || (shared ? 'Area ' + q.id : '')
       features.push({
-        id: 'area/' + level + '/' + largest.id,
+        id: 'area/' + level + '/' + q.id,
         kind: 'area',
         code,
         level,
-        aliases: largest.aliases || '',
+        aliases: [q.aliases, code + q.id].filter(Boolean).join(' '),
         title: label,
-        subtitle: code + ' · ' + floor + (largest.note ? ' · ' + largest.note : ''),
+        subtitle: code + ' · ' + floor + (detail ? ' · ' + detail : ''),
         x,
         z,
-        area: largest,
+        area: q,
       })
     }
   }
@@ -327,36 +410,42 @@ export function atlas(indoors) {
   const index = new Map(items.map((a) => [a.id, a]))
   for (const item of items) {
     const { title, code, aliases, room } = item
+    const names = item.kind === 'building' ? buildingAliases[code] : placeAliases[item.key]
+    item.otherNames = (names || []).map(normalized)
     item.terms = [
       title,
       code,
       room?.id,
       aliases,
       ...(aliases || '').split(' '),
-      room?.b + '' + room?.id,
+      room && room.b + room.id,
       item.subtitle,
-      code + '' + item.subtitle,
+      code && code + item.subtitle,
       byCode[code]?.title,
+      ...item.otherNames,
     ]
-      .filter((x) => x && x !== 'undefinedundefined')
+      .filter(Boolean)
       .map(normalized)
     if (item.kind === 'room') item.terms.push(normalized(roomTypes[room.type]))
     if (room?.type === 'workshop') item.terms.push(...workshopCourses[room.id].map(normalized))
   }
   function search(query, list = items) {
+    // "AQ room 3182" and "Room 3182" are common ways of quoting a timetable.
+    query = query?.replace(/\b(?:classroom|room)\s+(?=[a-z]?\d)/i, '')
     const q = normalized(query)
-    if (!q) return list
+    if (!q) return query?.trim() ? [] : list
+    const tokens = query.trim().toLowerCase().split(/\s+/).map(normalized).filter(Boolean)
     const rank = (item) => {
       const a = item.terms
       if (normalized(item.title) === q) return item.kind === 'building' ? 0 : 1
       if (normalized(item.code) === q && item.kind === 'building') return 0
       if (item.room && normalized(item.room.id) === q) return 1
+      if (item.otherNames.includes(q)) return 1
       if (item.kind === 'floor' && floorQuery(item, q)) return /level|floor/.test(q) ? 0.5 : 1.5
       if (a.includes(q)) return 2
       if (a.some((t) => t.startsWith(q))) return 3
       if (a.some((t) => t.includes(q))) return 4
-      const tokens = query.trim().toLowerCase().split(/\s+/)
-      if (tokens.every((token) => a.some((t) => t.includes(normalized(token))))) return 5
+      if (tokens.every((token) => a.some((t) => t.includes(token)))) return 5
       return 10
     }
     return list
@@ -386,7 +475,8 @@ export function atlas(indoors) {
       (aim?.room || aim?.area ? Math.hypot(q.x - aim.x, q.z - aim.z) * 1.24 : 0)
     return list.slice().sort((a, b) => score(a) - score(b))[0]
   }
-  const place = (x, z) => {
+  const buildingAt = campusBuildings(outlines, buildings, byCode)
+  const place = (x, z, y) => {
     // Name the landmark at its forecourt, then fall back to the wider district.
     let nearby = null,
       radius = 8.52
@@ -401,13 +491,20 @@ export function atlas(indoors) {
     let portal = null,
       dist = 6.08
     for (const door of entrances) {
+      if (Math.abs(y - door.y) > 1.52) continue
       const d = Math.hypot(x - door.x, z - door.z)
       if (d < dist) {
         portal = door
         dist = d
       }
     }
+    if (portal && shrumConcourse(portal.level, portal.z))
+      return ['Shrum Science Centre', '9000 Level entrance']
     if (portal) return [indoors[portal.level].name, 'Entrance']
+    if (x > -291 && x < -255 && z > -60 && z < -42)
+      return ['Transportation Centre', x < -272 ? 'Bay 1 · Outbound' : 'Bay 2 · To SFU Exchange']
+    if (x >= -130.102 && x <= -89.021 && Math.abs(Math.abs(z + 0.553) - 15.694) < 2.183)
+      return ['Freedom Square', y > -3.3 ? (z < 0 ? 'North walkway' : 'South walkway') : 'Lower court']
     if (x > 17 && x < 40 && z < -18.4 && z > -41) return ['Quadrangle Garden', 'Northeast grove']
     if (x >= -68.4 && x <= 68.6 && Math.abs(z) <= 68.6) {
       if (x >= -46 && x <= -18 && Math.abs(z) < 40) return ['Reflecting Pond', 'Academic Quadrangle']
@@ -417,7 +514,7 @@ export function atlas(indoors) {
       ]
     }
     if (x >= -244 && x < -68 && Math.abs(z) < 20)
-      return x > -126
+      return x > -130.102
         ? ['Freedom Square', 'Academic Quadrangle steps']
         : ['Convocation Mall', 'Central campus']
     if (x > -469 && x < -324 && Math.abs(z) < 28)
@@ -427,8 +524,10 @@ export function atlas(indoors) {
       ]
     if (x > -490 && x < -296 && z > 70 && z < 181) return ['Terry Fox Field', 'SFU Stadium']
     if (x >= -323 && x < -244 && Math.abs(z) < 44) return ['Transportation Centre', 'Rotunda']
+    const building = buildingAt(x, z)
+    if (building) return [building.title, 'Burnaby campus']
     if (z > 66 && z < 166 && x > -91 && x < 169) return ['Shrum Science Centre', 'South campus']
-    if (x > 76 && x < 249 && z > -14 && z < 9) return ['University High Street', 'East walk']
+    if (x > 76 && x < 249 && z > -14 && z < 9) return ['East walk', 'East campus']
     if (x >= 252 && x <= 306 && z < 0 && z > -54) return ['SFU Exchange', 'East campus']
     let best = 45,
       item
@@ -439,9 +538,14 @@ export function atlas(indoors) {
         best = d
       }
     }
-    if (item) return [item.title, item.subtitle]
-    const nearest = buildings.find((b) => Math.hypot(x - b.x, z - b.z) < 44)
-    if (nearest) return [nearest.title, 'Burnaby campus']
+    for (const b of buildings) {
+      const d = Math.hypot(x - b.x, z - b.z)
+      if (d < best) {
+        item = b
+        best = d
+      }
+    }
+    if (item) return [item.title, item.kind === 'building' ? 'Burnaby campus' : item.subtitle]
     if (x > 310 && z < 208) return ['UniverCity', 'Burnaby Mountain']
     if (x < -520 && z < 140) return ['Residence & Housing', 'West campus']
     return ['Burnaby Mountain', z > 250 ? 'South campus' : x < 0 ? 'West campus' : 'East campus']
@@ -457,6 +561,7 @@ export function atlas(indoors) {
     index,
     search,
     closestDoor,
+    buildingAt,
     place,
   }
 }

@@ -15,6 +15,7 @@ export function directory(panel, { game, atlas, chart, go, mark, pin, initial, v
   let tab = p.level ? 'rooms' : 'point',
     filter = p.level?.split('-')[0] || null,
     selected = null,
+    beforeSearch = null,
     results = []
   const s = { x: -116, z: 14, scale: 1.1, level: null, player: p, selected: null }
   let render = 0
@@ -169,6 +170,7 @@ export function directory(panel, { game, atlas, chart, go, mark, pin, initial, v
   }
   function rows() {
     const q = input.value.trim()
+    if (!q) beforeSearch = null
     const set = q
       ? undefined
       : tab === 'point'
@@ -249,12 +251,23 @@ export function directory(panel, { game, atlas, chart, go, mark, pin, initial, v
       tab = key
       rows()
     }
-  input.addEventListener('input', rows)
+  function updateSearch() {
+    // Previewing a result changes the visible floor and the travel target.
+    // Clearing the query must restore the map that was being browsed.
+    if (input.value.trim()) {
+      beforeSearch ??= { level: s.level, x: s.x, z: s.z, scale: s.scale }
+    } else {
+      if (beforeSearch) Object.assign(s, beforeSearch)
+      choose(null)
+    }
+    rows()
+  }
+  input.addEventListener('input', updateSearch)
   input.addEventListener('keydown', (e) => {
     if (!results.length) return
     if (e.key === 'Enter') {
       e.preventDefault()
-      go(selected || results[0])
+      if (selected) go(selected)
       return
     }
     if (!['ArrowDown', 'ArrowUp'].includes(e.key)) return
@@ -266,7 +279,7 @@ export function directory(panel, { game, atlas, chart, go, mark, pin, initial, v
   })
   $('#clear-finder').onclick = () => {
     input.value = ''
-    rows()
+    updateSearch()
     input.focus()
   }
   $('.building-back').onclick = campus

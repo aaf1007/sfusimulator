@@ -1,4 +1,5 @@
 import { levelsAt } from './flights.js'
+import { groveTrees } from './terraces.js'
 import { passagesAt } from './passages.js'
 import { inPolygon, clamp } from './space.js'
 import { PI, TAU } from './kit.js'
@@ -187,6 +188,7 @@ const labels = [
   ['LDC', -394, 46],
   ['DC', -611, 9],
   ['SH', 134, -32],
+  ['FPGH', 174, 26],
   ['GAM', 221, -26],
   ['RCB', -54, -130],
   ['EDB', 42, -109],
@@ -206,14 +208,25 @@ const labels = [
   ['HAL', -97.182, -57],
 ]
 const features = [
-  ['Convocation Mall', -174, 1],
-  ['Terry Fox Field', -396, 130],
-  ['SFU Exchange', 285, -39],
-  ['UniverCity', 458, 45],
-  ['Discovery Park', 426, 424],
-  ['Residence', -726, 2],
-  ['First Peoples’ Gathering House', 174, 26],
+  ['Convocation Mall', -174, 1, 'point/mall', 0.69],
+  ['Freedom Square', -109, -0.55, 'point/square', 2.4],
+  ['Terry Fox Field', -396, 130, 'point/stadium', 0.69],
+  ['SFU Exchange', 285, -39, 'point/transit', 1],
+  ['UniverCity', 458, 45, 'point/univercity', 0.69],
+  ['Discovery Park', 426, 424, 'point/discovery-park', 0.69],
+  ['Residence', -726, 2, 'point/housing', 0.69],
+  ['First Peoples’ Gathering House', 174, 26, 'building/FPGH', 2.2],
 ]
+function showCode(code, scale) {
+  if (code === 'FPGH') return scale > 0.45 && scale < 2.2
+  if (scale < 0.34) return ['LIB', 'AQ', 'WMC', 'ASB', 'SUB', 'RCB', 'DC'].includes(code)
+  return scale > 0.45 || code.length < 4
+}
+function showPoint(key, scale) {
+  if (scale >= 0.69 && ['univercity', 'housing', 'discovery-park'].includes(key)) return false
+  if (scale < 0.9 && ['grove', 'square', 'bay-4'].includes(key)) return false
+  return scale >= 0.62 || !['quad', 'sub', 'gallery', 'science', 'alumni', 'gathering'].includes(key)
+}
 export function screenPoint(x, z, s) {
   return [(x - s.x) * s.scale + s.w * 0.5, (z - s.z) * s.scale + s.h * 0.5]
 }
@@ -414,11 +427,7 @@ export function cartography(data, atlas, trees) {
     fill(ctx, path(data.court[32526866]), '#6dafbe', '#fffcef', 0.83)
     fill(ctx, path(data.court[639911013]), '#fffdfa')
     for (let i = 0; i < 3; i++) circle(ctx, -43, -20 - i * 5, 2.1, '#d6ad64')
-    for (let i of [-1, 1])
-      for (let j = -3; j <= 3; j++) {
-        circle(ctx, 28.7 + j * 3.72, -30 + 10.7 * i, 1.81, '#729f67')
-        circle(ctx, 28.7 + i * 11.4, -30 + 3.62 * j, 1.81, '#729f67')
-      }
+    for (const [x, z] of groveTrees) circle(ctx, x, z, 1.81, '#729f67')
   }
   function outdoor(ctx, s) {
     const size = s.scale
@@ -468,12 +477,30 @@ export function cartography(data, atlas, trees) {
     ctx.fillStyle = '#d6b59a'
     for (let i = -2; i < 3; i++) ctx.fillRect(-221, -1 + i * 7, 90, 2)
     ctx.fillStyle = '#fff9ed'
-    ctx.fillRect(-131, -13, 37.6, 26)
-    ctx.fillRect(-95.1, -7.6, 27, 15.2)
+    ctx.fillRect(-130.102, -13.55, 35.102, 26)
+    ctx.fillRect(-95.1, -8.77, 27, 16.44)
     ctx.fillRect(68, -8, 98, 14)
     ctx.fillRect(167, -7, 94, 8)
-    ctx.fillStyle = '#84989a'
-    ctx.fillRect(-124, -17, 2, 34)
+    // The lateral galleries span the square. Show the stairs between
+    // them instead of a single barrier across the whole approach.
+    for (const side of [-1, 1]) {
+      const z = -0.553 + side * 15.694
+      ctx.fillStyle = '#b6a89a'
+      ctx.fillRect(-129.994, z - 2.1825, 40.973, 4.365)
+      ctx.fillStyle = '#f1e7d7'
+      ctx.fillRect(-129.994, z - 1.831, 40.973, 3.662)
+    }
+    ctx.fillStyle = '#c5b6a5'
+    for (const [start, end, count] of [
+      [-124.407, -122.605, 6],
+      [-94.432, -91.691, 8],
+      [-89.058, -83.898, 15],
+      [-76.679, -71.378, 14],
+      [-69.488, -65.455, 16],
+    ]) {
+      const step = (end - start) / count
+      for (let j = 0; j < count; j++) ctx.fillRect(start + step * j, -8.56, step * 0.48, 16)
+    }
     if (s.selected && s.selected.kind === 'building') {
       const v = s.selected
       for (const b of buildings)
@@ -544,29 +571,21 @@ export function cartography(data, atlas, trees) {
     } else {
       for (let [t, u, v] of labels) {
         let [x, y] = screenPoint(u, v, s)
-        if (
-          obscured(x, y) ||
-          x < -10 ||
-          x > s.w + 10 ||
-          y < 0 ||
-          y > s.h ||
-          (s.scale < 0.34 && !['LIB', 'AQ', 'WMC', 'ASB', 'SUB', 'RCB', 'DC'].includes(t))
-        )
+        if (obscured(x, y) || x < -10 || x > s.w + 10 || y < 0 || y > s.h || !showCode(t, s.scale))
           continue
-        if (s.scale > 0.45 || t.length < 4)
-          text(
-            ctx,
-            t,
-            x,
-            y,
-            '#3e5154',
-            '#f8f8f0ae',
-            s.mini ? 10.2 : clamp(9.12 + s.scale * 2.3, 9.65, 14.3),
-          )
+        text(
+          ctx,
+          t,
+          x,
+          y,
+          '#3e5154',
+          '#f8f8f0ae',
+          s.mini ? 10.2 : clamp(9.12 + s.scale * 2.3, 9.65, 14.3),
+        )
       }
       if (!s.mini)
-        for (const [t, u, v] of features) {
-          if (s.scale < (t.includes('House') ? 2.2 : t.includes('Exchange') ? 1.7 : 0.69)) continue
+        for (const [t, u, v, , minScale] of features) {
+          if (s.scale < minScale) continue
           const [x, y] = screenPoint(u, v, s)
           text(ctx, t, x, y, '#465952', '#ffffff8c', 11.3)
         }
@@ -601,12 +620,7 @@ export function cartography(data, atlas, trees) {
     if (!s.level && !s.mini)
       for (let q of atlas.scenes) {
         const [x, z] = screenPoint(q.x, q.z, s)
-        if (
-          s.scale < 0.62 &&
-          ['grove', 'quad', 'sub', 'gallery', 'science', 'alumni', 'square', 'gathering'].includes(q.key)
-        )
-          continue
-        if (s.scale < 0.9 && ['grove', 'square'].includes(q.key)) continue
+        if (!showPoint(q.key, s.scale)) continue
         if (s.selected === q) continue
         marker(ctx, x, z, false)
       }
@@ -631,26 +645,27 @@ export function cartography(data, atlas, trees) {
         atlas.features.find((a) => a.level === s.level && inPolygon(u, v, a.area.p))
       )
     }
+    // Compare visible markers and labels in screen pixels. A nearby
+    // marker's touch radius must not swallow the centre of a label.
     let found,
-      dist = 13.4 / s.scale
-    for (let a of atlas.scenes) {
-      const d = Math.hypot(u - a.x, v - a.z)
-      if (d < dist) {
-        dist = d
-        found = a
-      }
+      dist = Infinity
+    function pick(item, a, b, label) {
+      const dx = Math.abs(u - a) * s.scale,
+        dz = Math.abs(v - b) * s.scale,
+        d = Math.hypot(dx, dz)
+      if (d >= dist || (d > 13.4 && (!label || dz > 9 || dx > label.length * 3.35))) return
+      dist = d
+      found = item
     }
+    for (const [key, a, b] of labels) if (showCode(key, s.scale)) pick(atlas.byCode[key], a, b, key)
+    for (const [name, a, b, id, minScale] of features)
+      if (s.scale >= minScale) pick(atlas.index.get(id), a, b, name)
+    for (const q of atlas.scenes) if (showPoint(q.key, s.scale) || s.selected === q) pick(q, q.x, q.z)
     if (found) return found
-    for (const [key, a, b] of labels) {
-      const d = Math.hypot(u - a, v - b)
-      if (d < Math.max(18, 18 / s.scale) && d < dist + 22) {
-        found = atlas.byCode[key]
-        dist = d - 22
-      }
-    }
-    if (found) return found
+    const building = atlas.buildingAt(u, v)
+    if (building) return building
     return {
-      id: 'placed',
+      id: 'placed/' + u.toFixed(2) + '/' + v.toFixed(2),
       kind: 'point',
       title: 'Dropped pin',
       subtitle: 'Burnaby Mountain',

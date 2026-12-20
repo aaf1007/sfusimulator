@@ -4,6 +4,13 @@ import * as T from 'three'
 import { time, sunDir } from './kit.js'
 
 let reflecting = false
+let generation = 0
+export function resetLighting(renderer) {
+  // A restored WebGL context has new textures even at the same camera pose.
+  generation++
+  renderer.shadowMap.autoUpdate = false
+  renderer.shadowMap.needsUpdate = true
+}
 
 // Cache reflections when the lens is stationary. The ripples are evaluated
 // in the pond shader on every frame, independently of this reflected view.
@@ -19,6 +26,7 @@ export function reflection(surface, renderer, quality) {
     dir = new T.Vector3(),
     weather = new T.Vector3()
   let last = -100,
+    version,
     previous
   surface.onBeforeRender = function (gl, world, camera, ...args) {
     if (reflecting) return
@@ -35,6 +43,7 @@ export function reflection(surface, renderer, quality) {
     const fixed = view.equals(camera.matrixWorldInverse) && projection.equals(camera.projectionMatrix)
     const age = now - last
     if (
+      version === generation &&
       age >= 0 &&
       age < (q === 'High' ? 0.031 : q === 'Performance' ? 0.102 : 0.064) &&
       fixed &&
@@ -46,6 +55,7 @@ export function reflection(surface, renderer, quality) {
       if (!surface.userData.crop) target.scissorTest = false
       else if (!restrict(camera, 0.011 + 0.045 * conditions.value.y)) return
     }
+    version = generation
     last = now
     view.copy(camera.matrixWorldInverse)
     projection.copy(camera.projectionMatrix)

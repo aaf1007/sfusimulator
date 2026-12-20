@@ -53,7 +53,7 @@ export function menu(panel, name, props) {
       <div class="binding-table">${keys.map(([label, key]) => `<div><span>${label}</span><kbd>${key}</kbd></div>`).join('')}</div>
       <h3>On a touch screen</h3>
       <p>Move with the left stick. Drag it farther to run. Swipe anywhere else to look and pinch to zoom. Tap the map to find a classroom.</p>
-      <h3>With a controller</h3><p>Use the sticks to move and look. A jumps, X interacts, Y changes the view, and the right trigger makes you run.</p>`
+      <h3>With a controller</h3><p>Press A to play. Use the sticks to move and look. A jumps, X interacts, Y changes the view or lands, and the right trigger makes you run. Start toggles the map. B closes menus.</p>`
   } else if (name === 'settings') {
     content = `<h3>Time of day</h3>${picker()}
       ${select('weather', 'Weather', weatherChoices)}

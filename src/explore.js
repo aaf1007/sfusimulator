@@ -7,6 +7,7 @@ import { PI, TAU, V, scene } from './kit.js'
 import {
   floorAt,
   footing,
+  supportHeight,
   terrain,
   solid,
   cameraDistance,
@@ -26,7 +27,7 @@ import {
   wingAt,
   lobby,
 } from './inside.js'
-import { levelName } from './atlas.js'
+import { levelName, shrumConcourse } from './atlas.js'
 import { entrances } from './mall.js'
 import { stops } from './transit.js'
 import { student } from './student.js'
@@ -63,10 +64,11 @@ export function outdoorInteraction(p) {
     const d = drag(p, a.x, a.z)
     if (d < range) {
       range = d
-      hint = { type: 'door', text: 'Enter ' + a.title.split('  /')[0], target: a }
+      hint = { type: 'door', text: 'Enter ' + a.title.split(/\s+\//)[0], target: a }
     }
   }
   for (const a of stops) {
+    if (Math.abs(p.y - a.y) > 1.52) continue
     const d = drag(p, a.x, a.z)
     if (d >= range) continue
     range = d
@@ -178,8 +180,8 @@ export function explorer({ camera, atlas, data, setFloor, outfit, settings, audi
         bottom: Math.max(...zs),
       }
     })
-  function clear(x, z) {
-    const y = floorAt(x, z)
+  function clear(x, z, feet) {
+    const y = footing(x, z, feet)
     if (x < west || x > east || z < north || z > south || solid(x, y, z, 0.312)) return false
     for (const q of within) {
       if (x < q.left || x > q.right || z < q.top || z > q.bottom) continue
@@ -193,10 +195,10 @@ export function explorer({ camera, atlas, data, setFloor, outfit, settings, audi
     }
     return true
   }
-  function landing(x, z) {
+  function landing(x, z, feet) {
     x = clamp(x, west, east)
     z = clamp(z, north, south)
-    if (clear(x, z)) return [x, z]
+    if (clear(x, z, feet)) return [x, z]
     for (let j = 1; j < 180; j++) {
       const step = j < 14 ? 0.31 : 0.51,
         r = j * step
@@ -204,15 +206,15 @@ export function explorer({ camera, atlas, data, setFloor, outfit, settings, audi
       for (let i = 0; i < count; i++) {
         let u = x + Math.sin((i * TAU) / count) * r,
           v = z + Math.cos((i * TAU) / count) * r
-        if (clear(u, v)) return [u, v]
+        if (clear(u, v, feet)) return [u, v]
       }
     }
     return [spawn.x, spawn.z]
   }
-  function locate(x, z, yaw, pitch, mode) {
+  function locate(x, z, yaw, pitch, mode, height = floorAt(x, z)) {
     p.x = x
     p.z = z
-    p.y = floorAt(x, z)
+    p.y = height
     p.yaw = p.body = yaw
     p.pitch = pitch
     p.speed = p.vx = p.vz = p.vy = p.tilt = p.air = jump = p.phase = 0
@@ -231,13 +233,13 @@ export function explorer({ camera, atlas, data, setFloor, outfit, settings, audi
   }
   function exit(door = galleryDoor()) {
     if (!p.plan) return
-    const place = door ? { x: door.x, z: door.z, yaw: door.yaw + PI } : exitPosition
+    const place = door ? { x: door.x, y: door.y, z: door.z, yaw: door.yaw + PI } : exitPosition
     p.plan = null
     p.level = null
     p.door = null
     setFloor(null)
-    const [x, z] = landing(place.x, place.z)
-    locate(x, z, place.yaw, -0.17, p.groundView)
+    const [x, z] = landing(place.x, place.z, place.y)
+    locate(x, z, place.yaw, -0.17, p.groundView, footing(x, z, place.y))
     p.arrival = 0.3
   }
   function go(item, fromDoor = null, guide = null) {
@@ -250,7 +252,7 @@ export function explorer({ camera, atlas, data, setFloor, outfit, settings, audi
         p.plan = null
         p.level = null
       }
-      const [x, z] = landing(item.x, item.z)
+      const [x, z] = landing(item.x, item.z, item.y)
       const pitch = {
         memorial: p.groundView === 'first' ? 0.029 : -0.046,
         avocado: -0.206,
@@ -260,7 +262,12 @@ export function explorer({ camera, atlas, data, setFloor, outfit, settings, audi
         mall: -0.112,
         scope: -0.075,
         commons: -0.126,
-        west: -0.119,
+        west: 0.081,
+        'west-transit': 0.23,
+        'bay-4': 0.22,
+        'discovery-park': 0.035,
+        housing: 0.22,
+        univercity: 0.08,
         rotunda: 0.237,
         'rain-garden': 0.061,
         blusson: -0.059,
@@ -273,7 +280,14 @@ export function explorer({ camera, atlas, data, setFloor, outfit, settings, audi
       }
       // Leave the sculpture clear of the avatar’s silhouette in third person.
       const offset = item.key === 'memorial' && p.groundView === 'third' ? -0.417 : 0
-      locate(x, z, (item.yaw ?? 0) + offset, pitch[item.key] ?? -0.168, p.groundView)
+      locate(
+        x,
+        z,
+        (item.yaw ?? 0) + offset,
+        pitch[item.key] ?? -0.168,
+        p.groundView,
+        footing(x, z, item.y),
+      )
       exitPosition = null
       p.door = null
     } else {
@@ -282,10 +296,11 @@ export function explorer({ camera, atlas, data, setFloor, outfit, settings, audi
       const door = fromDoor || atlas.closestDoor(level, item.x, item.z, item)
       if (!same || !exitPosition) {
         exitPosition = fromDoor
-          ? { x: p.x, z: p.z, yaw: fromDoor.yaw + PI }
+          ? { x: p.x, y: p.y, z: p.z, yaw: fromDoor.yaw + PI }
           : door
             ? {
                 x: door.x + Math.sin(door.yaw) * 1.45,
+                y: door.y,
                 z: door.z + Math.cos(door.yaw) * 1.45,
                 yaw: door.yaw + PI,
               }
@@ -379,14 +394,18 @@ export function explorer({ camera, atlas, data, setFloor, outfit, settings, audi
     const { level, x, z, a, mode } = friend
     const turn = a + slot * 2.39996
     if (!level) {
+      if (p.plan) exit()
+      // A pose can identify an underpass. Resolve both the deck and the
+      // nearby meeting point against the local collision map.
+      const deck = mode === 1 ? undefined : footing(x, z, friend.y)
       for (let i = 0; i < 16; i++) {
         const u = x + 2.09 * Math.sin(turn + (i * PI) / 8),
           v = z + 2.09 * Math.cos(turn + (i * PI) / 8)
-        if (p.plan) exit()
-        if (!clear(u, v)) continue
+        if (!clear(u, v, deck)) continue
+        if (deck !== undefined && Math.abs(footing(u, v, deck) - deck) > 1.25) continue
         const face = yawTo(u, v, x, z)
         const offset = p.groundView === 'third' && mode !== 1 ? (camera.aspect < 1 ? 0.493 : 0.417) : 0
-        go({ x: u, z: v, yaw: face + offset })
+        go({ x: u, y: deck, z: v, yaw: face + offset })
         p.body = face
         if (mode === 1) {
           flight()
@@ -395,7 +414,7 @@ export function explorer({ camera, atlas, data, setFloor, outfit, settings, audi
         }
         return
       }
-      go({ x, z, yaw: a })
+      go({ x, y: deck, z, yaw: a })
       return
     }
     const floor = atlas.index.get('floor/' + level)
@@ -445,8 +464,8 @@ export function explorer({ camera, atlas, data, setFloor, outfit, settings, audi
   }
   function stand() {
     if (!seatFrom) return
-    const { x, z, yaw, pitch, mode } = seatFrom
-    locate(x, z, yaw, pitch, mode)
+    const { x, y, z, yaw, pitch, mode } = seatFrom
+    locate(x, z, yaw, pitch, mode, supportHeight(x, z, y, p.plan ? 0.244 : 0.264))
   }
   function seatedView(target) {
     if (target.desk || target.outdoor) return [target.angle, target.desk ? -0.144 : 0.016]
@@ -470,7 +489,7 @@ export function explorer({ camera, atlas, data, setFloor, outfit, settings, audi
     model.root.visible = false
   }
   function sit(target) {
-    if (!p.seat) seatFrom = { x: p.x, z: p.z, yaw: p.yaw, pitch: p.pitch, mode: p.mode }
+    if (!p.seat) seatFrom = { x: p.x, y: p.y, z: p.z, yaw: p.yaw, pitch: p.pitch, mode: p.mode }
     const [yaw, pitch] = seatedView(target)
     p.seat = target
     p.mode = 'first'
@@ -502,8 +521,7 @@ export function explorer({ camera, atlas, data, setFloor, outfit, settings, audi
       cameraUpdate(1)
     }
     if (type === 'bus') {
-      if (target.link === 'west') go({ x: -278, z: -45.3, yaw: 2.93, title: 'Transportation Centre' })
-      else go(atlas.index.get('point/transit'))
+      go(atlas.index.get(target.link === 'west' ? 'point/west-transit' : 'point/transit'))
     }
     if (type === 'land') flight()
     p.hint = null
@@ -573,7 +591,7 @@ export function explorer({ camera, atlas, data, setFloor, outfit, settings, audi
     }
     p.hint = outdoorInteraction(p)
   }
-  function move(x, z) {
+  function move(x, z, radius) {
     if (x < west || x > east || z < north || z > south) return false
     if (p.plan && !insidePlanBounds(x, z, p.plan)) return false
     // When traversing the midpoint of a returning stair, the far half
@@ -582,7 +600,7 @@ export function explorer({ camera, atlas, data, setFloor, outfit, settings, audi
     const floor = transfer?.landing ?? footing(x, z, p.y),
       step = floor - p.y
     if (step > 0.274 || (step < -1.61 && p.grounded)) return false
-    if (solid(x, Math.max(floor, p.y), z, p.plan ? 0.244 : 0.264)) return false
+    if (solid(x, Math.max(floor, p.y), z, radius)) return false
     p.x = x
     p.z = z
     return true
@@ -590,7 +608,8 @@ export function explorer({ camera, atlas, data, setFloor, outfit, settings, audi
   function walk(dt, amount, running) {
     // Substeps prevent thin wall tunnelling and keep a regular pace up stairs.
     const slices = Math.max(1, Math.ceil(dt * Math.max(60, p.speed * 10))),
-      sub = dt / slices
+      sub = dt / slices,
+      radius = p.plan ? 0.244 : 0.264
     for (let i = 0; i < slices; i++) {
       const x = p.x,
         z = p.z,
@@ -602,9 +621,9 @@ export function explorer({ camera, atlas, data, setFloor, outfit, settings, audi
         jump = 0
         audio?.step('jump')
       }
-      if ((dx || dz) && !move(x + dx, z + dz)) {
-        if (dx && !move(x + dx, z)) p.vx *= 0.47
-        if (dz && !move(p.x, z + dz)) p.vz *= 0.47
+      if ((dx || dz) && !move(x + dx, z + dz, radius)) {
+        if (dx && !move(x + dx, z, radius)) p.vx *= 0.47
+        if (dz && !move(p.x, z + dz, radius)) p.vz *= 0.47
       }
       if (p.plan) {
         const flight = crossFlight(p.level, p.x, p.z, x, z)
@@ -619,7 +638,7 @@ export function explorer({ camera, atlas, data, setFloor, outfit, settings, audi
           p.hint = null
         }
       }
-      const floor = footing(p.x, p.z)
+      const floor = supportHeight(p.x, p.z, p.y, radius)
       const dist = Math.hypot(p.x - x, p.z - z)
       if (p.grounded && floor > p.y - 0.31) {
         p.y = floor
@@ -798,14 +817,14 @@ export function explorer({ camera, atlas, data, setFloor, outfit, settings, audi
       const area = p.plan.areas.find((a) => inPolygon(p.x, p.z, a.p))
       const current = p.room ? roomName(p.room) : area?.label || area?.type
       if (!p.room && area?.note) return [current, area.note]
-      if (p.room?.sims && p.room.sims[0].startsWith('SSC') && p.level === 'AQ-03')
-        return [current, 'Shrum · 9000 Level']
+      if (shrumConcourse(p.level, p.z, p.room))
+        return current ? [current, 'Shrum · 9000 Level'] : ['Shrum Science Centre', '9000 Level']
       return [
         current || p.plan.name,
         (current ? p.level.split('-')[0] + ' · ' : '') + levelName(p.level, p.plan),
       ]
     }
-    return atlas.place(p.x, p.z)
+    return atlas.place(p.x, p.z, p.y)
   }
   function change(options) {
     model.dispose()

@@ -50,7 +50,7 @@ For a longer walk, start in **AQ 3149** and pin **BLU 10031**. Follow the dots t
 
 **Touch** · Move with the left stick, swipe to look, and pinch to zoom. Tap the minimap to search or open the upper-right menu for more actions.
 
-**Controller** · Move and look with the sticks. Hold the right trigger to run. **A** jumps, **X** interacts, and **Y** changes the camera.
+**Controller** · Press **A** to play. Move and look with the sticks. Hold the right trigger to run. **A** jumps, **X** interacts, and **Y** switches views or lands you in flight. **Start** toggles the map and **B** closes menus.
 
 ## Play offline or with friends
 

@@ -31,7 +31,7 @@ export function controls(canvas, game, settings, actions) {
     dz = 0,
     touchY = 0,
     run = false,
-    lastPad = [],
+    lastPad = null,
     lastDist = 0
   const holder = document.getElementById('stick'),
     knob = holder.querySelector('i')
@@ -209,6 +209,30 @@ export function controls(canvas, game, settings, actions) {
     },
     { passive: false },
   )
+  function controller() {
+    let pad
+    try {
+      pad = navigator.getGamepads?.().find((p) => p && p.connected !== false)
+    } catch {}
+    if (!pad) {
+      lastPad = null
+      return
+    }
+    const previous = lastPad?.index === pad.index ? lastPad?.buttons : null
+    const buttons = pad.buttons.map((b) => !!b.pressed)
+    lastPad = { index: pad.index, buttons }
+    // Apply each dead zone to a stick, so diagonal input starts at the same radius.
+    const axis = (i) =>
+      Math.hypot(pad.axes[i] || 0, pad.axes[i ^ 1] || 0) > 0.145 ? pad.axes[i] || 0 : 0
+    return { axis, button: (i) => !!buttons[i], down: (i) => buttons[i] && !previous?.[i] }
+  }
+  function readMenu() {
+    const pad = controller()
+    if (!pad) return
+    if (actions.paused()) {
+      if (pad.down(9) || pad.down(1)) actions.act('back')
+    } else if (!game.p.ready && pad.down(0)) actions.act('start')
+  }
   function read(dt) {
     let x = dx + Number(pressed('KeyD')) - Number(pressed('KeyA')),
       z = dz + Number(pressed('KeyW')) - Number(pressed('KeyS'))
@@ -216,28 +240,24 @@ export function controls(canvas, game, settings, actions) {
     let fast = pressed('ShiftLeft', 'ShiftRight') || run
     let hx = Number(pressed('ArrowRight')) - Number(pressed('ArrowLeft')),
       hy = Number(pressed('ArrowDown')) - Number(pressed('ArrowUp'))
-    let pad
-    try {
-      pad = navigator.getGamepads?.()[0]
-    } catch {}
+    const pad = controller()
     if (pad) {
-      const axis = (i) => (Math.abs(pad.axes[i] || 0) > 0.145 ? pad.axes[i] : 0)
-      const button = (i) => pad.buttons[i]?.pressed
+      const { axis, button, down } = pad
       x += axis(0)
       z -= axis(1)
       hx += axis(2)
       hy += axis(3)
-      if (button(0) && !lastPad[0]) game.jump()
-      if (button(2) && !lastPad[2]) actions.act('interact')
-      if (button(3) && !lastPad[3]) actions.act('view')
-      if (button(9) && !lastPad[9]) actions.act('map')
+      if (down(0)) game.jump()
+      if (down(2)) actions.act('interact')
+      if (down(3)) actions.act('view')
+      if (down(9)) actions.act('map')
       if (button(7) || button(10)) fast = true
-      v += Number(!!button(0)) - Number(!!button(1))
-      lastPad = pad.buttons.map((b) => b.pressed)
+      v += Number(button(0)) - Number(button(1))
     }
-    if (hx || hy) game.look(hx * dt * 2.36 * settings.sensitivity, hy * dt * 1.64 * settings.sensitivity)
+    const lookSpeed = (dt * settings.sensitivity) / Math.max(1, Math.hypot(hx, hy))
+    if (hx || hy) game.look(hx * lookSpeed * 2.36, hy * lookSpeed * 1.64)
     const n = Math.max(1, Math.hypot(x, z))
     return { x: x / n, z: z / n, rise: clamp(v, -1, 1), fast }
   }
-  return { release, read, lock, touch }
+  return { release, read, readMenu, lock, touch }
 }

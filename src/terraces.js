@@ -4,6 +4,17 @@ import { addMesh, geometry, mat, group, slab, stair, box, wall, stone, metal, be
 import { clamp, floor, walkSurface } from './space.js'
 
 export const galleryHeight = 2.08
+// Keep the grove on the map aligned with the trunks in the courtyard.
+// Leave the south approach to the sculpture clear of the centre tree.
+export const groveTrees = []
+for (const side of [-1, 1]) {
+  for (let i = -3; i <= 3; i++) {
+    const x = side === 1 && i === 0 ? 27.48 : 28.7 + i * 3.72
+    const angle = i * 2.4 + side * 1.1
+    groveTrees.push([x, -30 + side * 10.69, angle])
+    if (Math.abs(i) < 3) groveTrees.push([28.7 + side * 11.38, -30 + i * 3.6, angle])
+  }
+}
 const turf = 0x728e50
 const ramp = (x, start, end) => clamp((x - start) / (end - start))
 const top = 5.59,

@@ -12,7 +12,7 @@ import { roofTerrace, westPlaza } from './plaza.js'
 import { precipitation, transition } from './weather.js'
 import { koi } from './koi.js'
 import { ovalMirror } from './aq-art.js'
-import { shadeBudget, reflection } from './rendering.js'
+import { shadeBudget, reflection, resetLighting } from './rendering.js'
 import { openDoors } from './doors.js'
 import { districts } from './districts.js'
 import { gardenMirrors } from './garden-water.js'
@@ -277,7 +277,7 @@ export async function boot(progress) {
     window.ready = true
     return
   }
-  const atlas = createAtlas(indoors),
+  const atlas = createAtlas(indoors, data.b),
     audio = sound(settings)
   const walking = await get('walking.bin', 'arrayBuffer')
     .then(readPaths)
@@ -341,8 +341,11 @@ export async function boot(progress) {
       leavesFall(clock, settings.motion)
     }
     if (!tour.active) {
-      if (!game.p.ready) game.cameraHome(clock)
-      else if (ui.active()) game.update(dt, clock, input.read(dt))
+      if (ui.active()) game.update(dt, clock, input.read(dt))
+      else {
+        if (!game.p.ready) game.cameraHome(clock)
+        input.readMenu()
+      }
     }
     party?.draw(clock)
     people(clock, tour.active ? tour.viewer : game.p, camera, settings.people, performanceMode(), party)
@@ -393,9 +396,23 @@ export async function boot(progress) {
       update,
     }
   window.ready = true
+  let lost = false
+  canvas.addEventListener('webglcontextlost', (e) => {
+    e.preventDefault()
+    lost = true
+    input.release()
+    ui.toast('Graphics interrupted. Waiting for the browser to recover…', 30000)
+  })
+  canvas.addEventListener('webglcontextrestored', () => {
+    lost = false
+    input.release()
+    resetLighting(renderer)
+    resize()
+    ui.toast('Graphics restored')
+  })
   function loop(now) {
     requestAnimationFrame(loop)
-    if (document.hidden || (import.meta.env.DEV && window.qa?.manual)) {
+    if (lost || document.hidden || (import.meta.env.DEV && window.qa?.manual)) {
       last = now
       return
     }

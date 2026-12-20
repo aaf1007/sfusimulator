@@ -528,7 +528,7 @@ export function wall(x, y, z, w, h, d, color = stone, material = 'stone', yaw = 
 }
 export function slab(x, y, z, w, d, color = stone, material = 'tile', thick = 0.24) {
   box(x, y - thick / 2, z, w, thick, d, color, material)
-  floor(x, z, w, d, y)
+  floor(x, z, w, d, y, 0, 0, thick)
 }
 export function cyl(x, y, z, rt, rb, h, c, m = 'plain', n = 10, yaw = 0, pitch = 0, roll = 0) {
   const s = Math.max(rt, rb),

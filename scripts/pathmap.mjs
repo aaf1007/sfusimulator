@@ -38,10 +38,24 @@ try {
     const map = c.getImageData(0, 0, width, height).data
     const data = new Uint8Array(length),
       values = new Float32Array(length)
-    function cliff(u, v, y, t, dx, dz) {
-      if (Math.abs(t - y) < 0.265) return false
-      const mid = floorAt(u + dx, v + dz)
-      return Math.max(Math.abs(mid - y), Math.abs(t - mid)) > 0.265
+    function blockedEdge(x, z, y, end, dx, dz) {
+      // Keep steep slopes out of the walking network even when the
+      // continuous terrain has no vertical lip.
+      if (Math.abs(end - y) >= 0.265) {
+        const mid = floorAt(x + dx / 2, z + dz / 2)
+        if (Math.max(Math.abs(mid - y), Math.abs(end - mid)) > 0.265) return true
+      }
+      // A post, a gap between decks or two risers can fit between
+      // clear cell centres. Sample at the same spacing as a route.
+      let previous = y
+      for (let i = 1; i < 8; i++) {
+        const u = x + (dx * i) / 8,
+          v = z + (dz * i) / 8,
+          next = floorAt(u, v)
+        if (Math.abs(next - previous) > 0.265 || solid(u, next, v, 0.281)) return true
+        previous = next
+      }
+      return Math.abs(previous - end) > 0.265
     }
     for (let j = 1; j < height - 1; j++) {
       let z = z0 + step * j
@@ -62,11 +76,11 @@ try {
         if (cost === 3 && (z > 254 || z < -171 || x < -694 || x > 456)) cost = 5
         data[t] = cost
         values[t] = y
-        if (data[t - 1] && cliff(x, z, y, values[t - 1], -0.25, 0)) {
+        if (data[t - 1] && blockedEdge(x, z, y, values[t - 1], -step, 0)) {
           data[t] |= 64
           data[t - 1] |= 16
         }
-        if (data[t - width] && cliff(x, z, y, values[t - width], 0, -0.25)) {
+        if (data[t - width] && blockedEdge(x, z, y, values[t - width], 0, -step)) {
           data[t] |= 128
           data[t - width] |= 32
         }

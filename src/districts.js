@@ -66,7 +66,9 @@ function courtyard() {
       const corner = i === Math.round(w / bay) - 1
       f.part(u, 4.48 + floors * 1.505, 0.145, bay - 0.024, floors * 3.01, 0.57, pick(cladding))
       f.part(u - bay / 2, 4.48 + floors * 1.505, 0.436, 0.061, 3.01 * floors, 0.22, 0x5c5550, 'plain')
-      if (i % 3 === 0) f.column(u, 1.55, 0.42, 0.46, 5.82, 0.65, 0xc4b4a7)
+      // The two canopy posts frame the entrance. Leave the doorway and sign clear.
+      const entrance = f === south && Math.abs(u - 14.8) < 4.7
+      if (i % 3 === 0 && !entrance) f.column(u, 1.55, 0.42, 0.46, 5.82, 0.65, 0xc4b4a7)
       for (let j = 0; j < floors; j++) {
         const v = 4.48 + 3.01 * (j + 0.5)
         const tilt = j % 3 === 1 && i % 3 === 1

@@ -328,7 +328,7 @@ function bridge(entry) {
     r = Math.atan(slope)
   const y = (h1 + h2) / 2,
     length = Math.hypot(span, h2 - h1)
-  floor(x, z, span, 4.912, y, slope)
+  floor(x, z, span, 4.912, y, slope, 0, 0.67)
   box(x, y - 0.322, z, length, 0.623, 4.915, 0xb8babe, 'plain', 0, 0, r)
   box(x, y - 0.012, z, length, 0.031, 4.777, 0xd9d2c6, 'deckTile', 0, 0, r)
   box(x, y - 0.578, z, length, 0.183, 4.581, 0x746d66, 'soffit', 0, 0, r)
