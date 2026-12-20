@@ -24,6 +24,10 @@ try {
       [-395.5, -18.105, 81.5, Math.PI, -0.21, 4.21, 0.609],
       [-307.372, -4.74, -8.552, Math.PI / 2, -0.28, 5.4, 5.4],
       [-307.372, -4.74, 7.93, Math.PI / 2, -0.28, 5.4, 5.4],
+      // The high planters at the west end of Convocation Mall can hide
+      // the player's torso even when the lens itself clears the concrete.
+      [-219.302, -3.81, -6.839, Math.PI + 0.094, -0.32, 4.21, 2.45],
+      [-217.552, -3.81, 6.572, -0.56, -0.32, 4.21, 2.25],
     ]) {
       const dir = {
         x: Math.sin(yaw) * Math.cos(pitch),
@@ -31,8 +35,44 @@ try {
         z: Math.cos(yaw) * Math.cos(pitch),
       }
       const d = space.cameraDistance({ x, y, z }, dir, zoom)
-      if (!(d > 0.1 && d < limit)) issues.push({ cause: 'camera in slab', x, z, d })
+      if (!(d > 0.1 && d < limit)) issues.push({ cause: 'camera sightline', x, z, d })
     }
+    // Compare the same frame with and without the avatar. A clear camera
+    // centre can still leave the player hidden by an entire crown of leaves.
+    const { renderer } = window.qa
+    const gl = renderer.getContext()
+    const w = Math.floor(gl.drawingBufferWidth * 0.13)
+    const h = Math.floor(gl.drawingBufferHeight * 0.27)
+    function centrePixels() {
+      window.qa.update(0)
+      const pixels = new Uint8Array(w * h * 4)
+      const x = (gl.drawingBufferWidth - w) >> 1
+      const y = (gl.drawingBufferHeight - h) >> 1
+      gl.readPixels(x, y, w, h, gl.RGBA, gl.UNSIGNED_BYTE, pixels)
+      return pixels
+    }
+    const zoom = p.zoom
+    for (const [x, z, yaw, pitch, distance] of [
+      [213.55, 60.47, 0, -0.32, 4.21],
+      [-405.14, -0.37, 1.1044, 0.14, 6],
+    ]) {
+      p.zoom = distance
+      game.go({ x, z, yaw })
+      p.pitch = pitch
+      window.qa.update(1 / 30)
+      const { root } = game.model
+      const parent = root.parent
+      const player = centrePixels()
+      parent.remove(root)
+      const background = centrePixels()
+      parent.add(root)
+      let changed = 0
+      for (let i = 0; i < player.length; i += 4) {
+        if (Math.abs(player[i] - background[i]) > 22) changed++
+      }
+      if (changed < w * h * 0.08) issues.push({ cause: 'player hidden by foliage', x, z, changed })
+    }
+    p.zoom = zoom
     // Hold sprint through takeoff for exactly 8/15 s. Split the frame at
     // key-up so input sampling cannot mask a frame-dependent jump.
     const hops = []

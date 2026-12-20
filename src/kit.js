@@ -23,6 +23,7 @@ export const pick = (a) => a[Math.floor(random() * a.length)]
 export const tint = (color, scale) => C(color).multiplyScalar(scale)
 export const scene = new T.Scene()
 export const climate = { value: new V() },
+  followDistance = { value: 0 },
   breeze = { value: 0 },
   time = { value: 0 },
   night = { value: 0 },
@@ -58,6 +59,20 @@ export const noise = canvasMap(256, 256, (ctx, w, h) => {
 })
 noise.wrapS = noise.wrapT = T.RepeatWrapping
 noise.colorSpace = T.NoColorSpace
+// Open a tapered sightline through foreground plants, from the lens to
+// the player's silhouette. Dither its edges so leaves still write depth.
+const thinFoliage = `
+  if (uFollowDistance > 0. && vViewPosition.z < uFollowDistance + .25) {
+    float t = min(vViewPosition.z / uFollowDistance, 1.);
+    vec2 radii = mix(vec2(.38),vec2(1.25,1.69),t);
+    vec2 offset = vViewPosition.xy - vec2(0.,.31*t);
+    float keep = smoothstep(.81,1.3,length(offset/radii));
+    keep = max(keep,smoothstep(.03,.25,vViewPosition.z-uFollowDistance));
+    float pattern = fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
+    if (pattern >= keep) discard;
+  }
+`
+
 // Material detail is evaluated in metres so adjacent pieces share the same grain.
 function finish(type, code, params = {}) {
   const room = [
@@ -88,6 +103,7 @@ function finish(type, code, params = {}) {
   const field =
     !room && !['lit', 'inside', 'display', 'clearRail', 'blocks', 'mallGlass', 'skylight'].includes(type)
   const organic = ['shrub', 'spray', 'petal', 'leaf', 'drift'].includes(type)
+  const foliage = (organic && type !== 'drift') || type === 'bark'
   const mat = new T.MeshLambertMaterial(params)
   mat.name = type
   mat.customProgramCacheKey = () => type
@@ -97,6 +113,7 @@ function finish(type, code, params = {}) {
     if (type === 'auto') s.uniforms.uOvercast = cloudUniforms.uOvercast
     if (field) Object.assign(s.uniforms, daylightUniforms, airUniforms)
     if (organic) s.uniforms.uClimate = climate
+    if (foliage) s.uniforms.uFollowDistance = followDistance
     Object.assign(s.uniforms, {
       uNoise: { value: noise },
       uTime: time,
@@ -133,6 +150,7 @@ function finish(type, code, params = {}) {
     ${room ? 'uniform sampler2D uPlan, uRoom;uniform vec4 uExtent, uPane, uFrame, uDayBeam;uniform vec2 uBars;' : ''}
 uniform sampler2D uNoise;uniform float uTime,uNight;uniform vec3 uSun,uHaze;
     varying vec3 vSite; varying vec3 vAxis;
+    ${foliage ? 'uniform float uFollowDistance;' : ''}
     ${field ? sampleSky + airShader : ''}
     ${type === 'glass' ? cloudShader : type === 'auto' ? 'uniform float uOvercast;' : ''}
     float gridline(vec2 p,float px){
@@ -145,6 +163,7 @@ uniform sampler2D uNoise;uniform float uTime,uNight;uniform vec3 uSun,uHaze;
       s.fragmentShader.replace(
         '#include <opaque_fragment>',
         `
+      ${foliage ? thinFoliage : ''}
       vec3 P=vSite; vec3 N=normalize(vAxis); vec3 A=abs(N);
       vec2 uvM=A.y>.7?P.xz:vec2(A.x>A.z?P.z:P.x,P.y);
       ${
