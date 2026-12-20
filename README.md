@@ -62,6 +62,7 @@ For the SFU Bookstore and MBC Food Court, follow **Central Parkade Walk** past t
 | Move | <kbd>W A S D</kbd> walk · Hold <kbd>Shift</kbd> to run · <kbd>Space</kbd> jump |
 | Look around | Drag or use the arrow keys · Scroll to zoom in third person |
 | Games | <kbd>I</kbd> challenges, rides, sports and gestures · <kbd>N</kbd> wave · <kbd>U</kbd> nearby chat online |
+| Bicycle or skateboard | <kbd>W</kbd> accelerate · <kbd>A D</kbd> steer · <kbd>S</kbd> brake · Hold <kbd>S</kbd> from rest to reverse |
 | Camera | <kbd>V</kbd> switch first and third person · <kbd>L</kbd> lock the pointer |
 | Interact | <kbd>E</kbd> use a door, sit, stand, or follow a nearby prompt |
 | Navigate | <kbd>M</kbd> map · <kbd>G</kbd> clear pin · <kbd>Q</kbd> choose floor · <kbd>X</kbd> exit building |

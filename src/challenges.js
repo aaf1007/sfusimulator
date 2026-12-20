@@ -3,7 +3,7 @@ import { floorAt, solid } from './space.js'
 import { byId, planFor, bestFor, formatTime, pointsFor, artwork } from './courses.js'
 import { challengePanel } from './challenge-panel.js'
 import { checkpoint, scavengers, lavaCourse } from './challenge-world.js'
-import { rentalSpot } from './riding.js'
+import { rentalSpot, ridingHint } from './riding.js'
 import { sports, freeThrowSpot, courtAt } from './sports.js'
 import { countEvent } from './online-api.js'
 
@@ -111,7 +111,7 @@ export function challenges({
       if (!game.mount(1)) return toast('Walk closer to the rack to borrow a bike.')
     }
     if (id === 'skate' && !game.mount(2)) return toast('Step onto dry, level ground first.')
-    toast('Forward to accelerate · Steer left or right · Back to brake', 4000)
+    toast(ridingHint, 4400)
   }
   function emote(index) {
     if (!p.ready) play()

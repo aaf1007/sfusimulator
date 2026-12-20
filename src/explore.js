@@ -177,8 +177,10 @@ export function explorer({ camera, atlas, data, walking, setFloor, outfit, setti
     jump = 0,
     flightStart,
     camY = 0,
+    rideLift = 0,
+    rideArm = 0,
+    closeView = 0,
     pitchLimit = -Math.PI / 2,
-    step = 0.5,
     focusSeat
   // The north-side footprints include open-air terraces, long overhangs
   // and underpasses. Use the walls and deck heights when landing there.
@@ -332,7 +334,7 @@ export function explorer({ camera, atlas, data, walking, setFloor, outfit, setti
     p.distance = p.zoom
     pitchLimit = -Math.PI / 2
     camY = p.y
-    step = 0.5
+    rideLift = rideArm = closeView = 0
   }
   function galleryDoor() {
     if (p.level !== 'AQ-04' || p.room || currentFlight(p)) return
@@ -883,12 +885,14 @@ export function explorer({ camera, atlas, data, walking, setFloor, outfit, setti
       const speed = Math.hypot(p.vx, p.vz)
       running = clamp((speed - 2.95) / 2.74)
       if (p.ride) {
-        p.phase += dist / (TAU * (p.ride === 1 ? 0.69 : 0.38))
+        const turn = dist / (TAU * (p.ride === 1 ? 0.69 : 0.38))
+        p.phase = (1 + p.phase + (p.rideSpeed < 0 ? -turn : turn)) % 1
       } else if (p.grounded) {
-        const stride = strideLength(speed, running)
-        p.phase += dist / stride
-        if (p.phase >= step) {
-          step += 0.5
+        // Mounting and dismounting reset the stride. Compare the feet
+        // within this step so the first footfall always plays on return.
+        const foot = Math.floor(p.phase * 2)
+        p.phase += dist / strideLength(speed, running)
+        if (Math.floor(p.phase * 2) !== foot) {
           audio?.step(p.plan ? 'inside' : isGrass() ? 'grass' : 'stone', running)
         }
       }
@@ -905,6 +909,10 @@ export function explorer({ camera, atlas, data, walking, setFloor, outfit, setti
       (Math.abs(p.x) < 49 && Math.abs(p.z) < 46 && (p.x > -21.52 || p.x < -39.7)) ||
       (p.x < -310 && p.z > 93 && p.z < 171)
     )
+  }
+  function cameraReach(pitch, distance, riding = false) {
+    viewDir.set(Math.sin(p.yaw) * Math.cos(pitch), -Math.sin(pitch), Math.cos(p.yaw) * Math.cos(pitch))
+    return cameraDistance(focus, viewDir, distance, 0.44, riding)
   }
   function cameraUpdate(dt) {
     let fov = settings.fov,
@@ -929,19 +937,45 @@ export function explorer({ camera, atlas, data, walking, setFloor, outfit, setti
     else {
       camY = ease(camY, p.y, 20, dt)
       focus.set(p.x, camY + 1.27, p.z)
+      let clearance = Infinity
       // Under a low roof, lower the camera before pulling it into the
       // backpack. Ease back to the player's chosen angle in open space.
       if (!p.plan) {
         const headroom = overheadHeight(p.x, p.y, p.z, outdoorRadius) - focus.y
-        const limit = -Math.asin(clamp((headroom - 0.27) / p.zoom))
+        // Look over low car roofs instead of pulling through the rider.
+        const lift = p.ride ? clamp(headroom - 0.3, 0, 0.44) : 0
+        rideLift = ease(rideLift, lift, 16, dt)
+        focus.y += rideLift
+        clearance = headroom - rideLift - 0.21
+        const limit = -Math.asin(clamp((headroom - rideLift - 0.27) / p.zoom))
         pitchLimit = Math.max(limit, ease(pitchLimit, limit, 7, dt))
         pitch = Math.max(pitch, pitchLimit)
       }
-      viewDir.set(Math.sin(p.yaw) * Math.cos(pitch), -Math.sin(pitch), Math.cos(p.yaw) * Math.cos(pitch))
-      const d = cameraDistance(focus, viewDir, p.zoom)
+      let d = cameraReach(pitch, p.zoom, !!p.ride)
+      let lift = rideLift
+      // Pull up over the rider at a tight turn. Keep steering and the
+      // viewing direction aligned, even with a post directly behind.
+      if (p.ride) {
+        rideArm = rideArm ? Math.min(d, ease(rideArm, d, 9, dt)) : d
+        d = rideArm
+      } else rideArm = 0
+      const reach = Math.min(p.zoom, 2.2)
+      const tight = p.ride ? clamp((reach - d) / (reach - 0.57)) : 0
+      closeView = Math.max(tight, ease(closeView, tight, 9, dt))
+      if (closeView > 0.001) {
+        const drop = clamp(1.55 - d, 0, lift)
+        focus.y -= drop
+        lift -= drop
+        const back = Math.max(0.04, d * Math.cos(pitch) * (1 - 0.2 * closeView))
+        const high = -d * Math.sin(pitch)
+        const rise = mix(high, Math.max(high, Math.min(1.45, clearance + drop)), closeView)
+        pitch = -Math.atan2(rise, back)
+        d = cameraReach(pitch, Math.min(p.zoom, Math.hypot(back, rise)))
+      }
       p.distance = Math.min(d, ease(p.distance, d, 10, dt))
       camera.position.copy(focus).addScaledVector(viewDir, p.distance)
       if (p.plan) camera.position.y = Math.min(camera.position.y, Math.max(0, camY) + 2.85)
+      if (lift > 0.001) pitch -= Math.atan2(lift * Math.cos(pitch), p.distance - lift * Math.sin(pitch))
     }
     model.root.visible = p.mode === 'third' && p.distance > 0.68
     camera.rotation.set(pitch, p.yaw, 0, 'YXZ')

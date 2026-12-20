@@ -14,7 +14,7 @@ const randomID = () =>
   Array.from(crypto.getRandomValues(new Uint8Array(16)), (n) => n.toString(16).padStart(2, '0')).join('')
 
 function pack(p, outfit, wave) {
-  const a = p.seat ? (p.seat.angle ?? p.seat.view) : p.mode === 'third' ? p.body : p.yaw
+  const a = p.seat ? (p.seat.angle ?? p.seat.view) : p.ride || p.mode === 'third' ? p.body : p.yaw
   return {
     x: num(p.x),
     y: num(p.y - (p.seat ? 1.18 : 0)),
@@ -367,7 +367,12 @@ export function sharedWalk({ game, atlas, camera, prefs }) {
         z = b.z + (v.z - b.z) * alpha
       model.root.position.set(x, y, z)
       model.root.rotation.y = b.a + delta(v.a, b.a) * alpha
-      const phase = b.stride + ((v.stride - b.stride + 1) % 1) * alpha
+      // Preserve the direction of the wheels through the phase wrap
+      // without another field on the wire.
+      const backing =
+        v.ride && v.ride === b.ride && (v.x - b.x) * Math.sin(v.a) + (v.z - b.z) * Math.cos(v.a) > 0.001
+      const cycle = v.stride - b.stride
+      const phase = b.stride + ((cycle + (backing ? -1 : 1)) % 1) * alpha
       const running = clamp((v.speed - 2.95) / 2.74)
       const waving = actor.waving ? Math.max(0, 1.72 - (time - actor.waving) * 0.001) : 0
       model.pose(

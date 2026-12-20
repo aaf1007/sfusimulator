@@ -3,6 +3,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { inGardenWater } from './garden-water.js'
 import { canStep, clamp, crossesWall, footing, outdoorRadius, solid } from './space.js'
 
+export const ridingHint = 'Steer left or right · Back to brake · Hold back from rest to reverse'
 export const bikeRacks = []
 export function rackNearby(p) {
   let closest,
@@ -18,12 +19,12 @@ export function rackNearby(p) {
 }
 // Compare headings with the same wheel contact and step limits as riding.
 // Use smaller samples near the start to catch a post beside a wheel.
-function openDistance(p, ride, body) {
+function openDistance(p, ride, body, limit = 8) {
   const trial = { ride, body, x: p.x, y: p.y, z: p.z, grounded: true }
   const dx = -Math.sin(body),
     dz = -Math.cos(body)
   let range = 0
-  for (let d = 0; d < 8.01; d += d < 2 ? 0.02 : 0.05) {
+  for (let d = 0; d < limit + 0.001; d += d < 2 ? 0.02 : 0.05) {
     const x = p.x + dx * d,
       z = p.z + dz * d
     const y = footing(x, z, trial.y)
@@ -136,7 +137,10 @@ export function mount(p, mode) {
     Object.assign(p, start)
   }
   p.ride = mode
-  p.body = p.yaw
+  p.braking = false
+  p.backAngle = undefined
+  p.backHeld = 0
+  p.approachHeading = p.body = p.yaw
   p.rideSpeed = p.speed = p.vx = p.vz = p.tilt = p.phase = 0
   return true
 }
@@ -154,8 +158,8 @@ const rollDirections = Array.from({ length: 8 }, (_, i) => {
   const angle = (i * Math.PI) / 4
   return [Math.sin(angle), Math.cos(angle)]
 })
-// A post and a kerb can pinch opposite ends of a stopped bike. Look
-// up to half a metre away for room to swing a tyre another 20 cm.
+// A post and a kerb can pinch opposite wheels when stopped. Look
+// up to half a metre away for room to continue the turn.
 // Only move one checked step, no farther than the wheel would travel.
 function makeRoom(p, before, sweep, move) {
   const next = p.body
@@ -195,7 +199,7 @@ function pivot(p, rotation, move) {
   if (rollsThrough(p, p.x, p.y, p.z)) return
   const offset = p.ride === 1 ? tireEnd : axleOffset(p.ride)
   const sweep = offset * Math.abs(rotation)
-  if (p.ride === 1 && p.rideSpeed < 0.5 && makeRoom(p, before, sweep, move)) return
+  if (Math.abs(p.rideSpeed) < 0.5 && makeRoom(p, before, sweep, move)) return
   const dx = offset * (Math.sin(p.body) - Math.sin(before))
   const dz = offset * (Math.cos(p.body) - Math.cos(before))
   if (move(p.x + dx, p.z + dz, outdoorRadius) || move(p.x - dx, p.z - dz, outdoorRadius)) return
@@ -206,20 +210,65 @@ function pivot(p, rotation, move) {
   if (move(p.x + x, p.z + z, outdoorRadius) || move(p.x - x, p.z - z, outdoorRadius)) return
   p.body = before
 }
+// Try the nearest clear line for the rear wheel. If the nose is
+// already pressed against a wall, straighten towards the approach
+// as the front wheel pivots off the obstruction.
+function reverseHeading(p) {
+  const open = (a) => openDistance(p, p.ride, a + Math.PI, 1.5)
+  let best = p.body,
+    range = open(p.body)
+  for (let i = 1; i <= 36 && range < 1.49; i++) {
+    const angle = (i * Math.PI) / 72
+    for (const a of [p.body - angle, p.body + angle]) {
+      const distance = open(a)
+      if (distance > range) {
+        range = distance
+        best = a
+      }
+    }
+  }
+  return range >= 0.85 ? best : p.approachHeading
+}
+
+const reverseDelay = 0.55
+const wrapAngle = (a) => Math.atan2(Math.sin(a), Math.cos(a))
+
 export function steer(p, dt, input, move) {
   const bike = p.ride === 1
+  const brake = input.z < -0.1 || input.rise > 0
+  // A bike can fit between two cars where it cannot turn around.
+  // A sustained brake always stops. Hold back from rest to walk it out.
+  p.braking = brake && (p.braking || p.rideSpeed > 0 || input.rise > 0)
+  p.backHeld = input.z < -0.5 && !p.braking ? p.backHeld + dt : 0
+  // If a stationary turn ran out of room, straighten the wheels
+  // along the approach before backing up. Steering always takes over.
+  if (p.rideSpeed > 0) p.approachHeading = p.body
+  if (p.backHeld <= reverseDelay || Math.abs(input.x) > 0.1) p.backAngle = undefined
+  else if (p.backHeld - dt <= reverseDelay && Math.cos(p.yaw - p.body) < 0.99)
+    p.backAngle = reverseHeading(p)
   const turn = -input.x * (bike ? 1.94 : 2.28) * dt
   p.yaw += turn
-  const delta = p.yaw - p.body
-  const rotation = clamp(Math.atan2(Math.sin(delta), Math.cos(delta)), -dt * 2.8, dt * 2.8)
+  const delta = (p.backAngle ?? p.yaw) - p.body
+  const rotation = clamp(wrapAngle(delta), -dt * 2.8, dt * 2.8)
   pivot(p, rotation, move)
-  const brake = input.z < -0.1 || input.rise > 0
+  if (p.backAngle !== undefined) {
+    p.yaw += clamp(wrapAngle(p.body - p.yaw), -dt * 2.8, dt * 2.8)
+  } else if (turn && Math.abs(delta - turn) <= 0.215) {
+    // Let the camera lead a tight turn a little. If the wheels jam,
+    // holding steer should not spin the view back through a parked car.
+    p.yaw = p.body + clamp(p.yaw - p.body, -0.21, 0.21)
+  }
   const acceleration = bike ? 5.4 : 3.8
   const limit = (bike ? 9.1 : 6.6) * (input.fast ? 1.33 : 1)
   const slope = clamp(grade(p, 0.56) / 0.56, -0.32, 0.32)
   const thrust = Math.max(0, input.z) * acceleration
   const loss = brake ? 14 : 1.1 + 0.008 * p.rideSpeed ** 2 + 5 * slope
-  p.rideSpeed = clamp(p.rideSpeed + (thrust - loss) * dt, 0, Math.max(limit, p.rideSpeed - 4 * dt))
+  if (p.backHeld > reverseDelay && (p.backAngle === undefined || Math.cos(delta) > 0.999))
+    p.rideSpeed = Math.max(input.z * 1.65, p.rideSpeed - 3.8 * dt)
+  // A stopped rider can plant a foot. Downhill coasting starts only
+  // after pushing off, including when the player lets go of reverse.
+  else if (p.rideSpeed <= 0 && !thrust) p.rideSpeed = 0
+  else p.rideSpeed = clamp(p.rideSpeed + (thrust - loss) * dt, 0, Math.max(limit, p.rideSpeed - 4 * dt))
   p.vx = -Math.sin(p.body) * p.rideSpeed
   p.vz = -Math.cos(p.body) * p.rideSpeed
   p.tilt +=

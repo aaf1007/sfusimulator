@@ -1,6 +1,7 @@
 import { visitWhenReady } from './visit.js'
 import { tutorial } from './tutorial.js'
 import { challenges } from './challenges.js'
+import { ridingHint } from './riding.js'
 import { mountFeedback } from './feedback.js'
 import { countEvent, hosted } from './online-api.js'
 import { boardIn } from './boards.js'
@@ -578,7 +579,7 @@ export function interfaceUI({
       case 'interact':
         if (hub.interact()) return
         if (p.hint?.type === 'rent') {
-          if (game.act()) toast('Pedal forward · Steer left or right · Back to brake', 3400)
+          if (game.act()) toast(ridingHint, 4400)
           else toast('Step clear of the rack before mounting.')
         } else if (p.hint?.type === 'board') act('board')
         else if (p.hint?.type === 'shop') open('closet')

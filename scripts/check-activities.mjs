@@ -54,6 +54,16 @@ try {
     ensure(p.rideSpeed > 0 && p.rideSpeed < velocity, 'No coasting')
     step(40, { z: -1 })
     ensure(!p.rideSpeed, 'No braking')
+    const brakedAt = { x: p.x, z: p.z }
+    step(90, { z: -1 })
+    ensure(!p.rideSpeed && p.x === brakedAt.x && p.z === brakedAt.z, 'Held brake reversed')
+    step(8)
+    step(18, { z: -1 })
+    ensure(!p.rideSpeed, 'Brief brake at rest reversed')
+    step(48, { z: -1 })
+    ensure(p.rideSpeed < -1 && p.rideSpeed > -2, 'Could not push back from rest')
+    step(2)
+    ensure(!p.rideSpeed, 'Coasted after reversing')
     game.toggleView()
     step(1)
     ensure(qa.scene.getObjectByName('Campus bicycle')?.parent?.visible, 'Missing bike model')
@@ -91,6 +101,21 @@ try {
       ensure(Math.hypot(p.x - start.x, p.z - start.z) > 1.3, 'Cannot pedal away after walking up')
       game.mount(0)
     }
+    // Stop against the kerb below the eastern racks, then push back
+    // uphill. A rider at rest used to start rolling downhill unprompted.
+    const hill = rentalSpot({ x: 590.47, z: -71.92 })
+    game.go(hill)
+    ensure(game.mount(1), 'Unable to borrow above the downhill kerb')
+    step(240, { z: 1 })
+    ensure(!p.rideSpeed && hill.y - p.y > 1, 'Missed the downhill stop')
+    step(8, { x: 1 })
+    const bottom = p.y
+    step(152, { z: -1 })
+    ensure(p.rideSpeed < -1 && p.y - bottom > 0.2, 'Could not back up the slope')
+    const uphill = { x: p.x, z: p.z }
+    step(180)
+    ensure(!p.rideSpeed && p.x === uphill.x && p.z === uphill.z, 'Rolled downhill from rest')
+    game.mount(0)
     // The bench beside the ramp leaves a shallow opening to the east.
     // Mounting here used to swing the board 150 degrees back to the west.
     for (const [x, z] of [
@@ -183,6 +208,47 @@ try {
         ensure(p.x < stop - 3, 'Could not turn around at the parkade')
         game.mount(0)
       }
+    }
+    // Between cars the bike is longer than the gap is wide. A rider
+    // trying a U-turn must still be able to straighten and push back.
+    for (const [ride, x, yaw, steer] of [
+      [1, -210.06, 0, 1],
+      [1, -204.86, 0, -1],
+      [1, -194.98, -Math.PI / 4, -1],
+      [2, -211.62, Math.PI / 6, 1],
+    ]) {
+      game.go(rentalSpot(gate))
+      ensure(game.mount(ride), 'Could not mount for the parking aisle')
+      Object.assign(p, { x, y: -9.35, z: 15.75, yaw, body: yaw })
+      ensure(rollsThrough(p, p.x, p.y, p.z), 'Illegal parking approach')
+      step(180, { z: 1 })
+      ensure(p.rideSpeed === 0 && p.z < 14.5, 'Did not reach the parked vehicles')
+      const checkCamera = () => {
+        const { x, y, z } = qa.camera.position
+        ensure(p.distance > 0.68, 'Rider disappeared between cars')
+        ensure(!space.solid(x, y - 0.08, z, 0.07, 0.17, y), 'Camera went inside a car')
+      }
+      for (let i = 0; i < (ride === 1 ? 97 : 83); i++) {
+        step(1, { x: steer })
+        checkCamera()
+      }
+      step(35)
+      const start = { x: p.x, z: p.z }
+      for (let i = 0; i < 215; i++) {
+        const phase = p.phase
+        step(1, { z: -1 })
+        checkCamera()
+        ensure(rollsThrough(p, p.x, p.y, p.z), 'Wheel crossed a car')
+        ensure(!space.solid(p.x, p.y, p.z, space.outdoorRadius), 'Rider crossed a car')
+        if (p.rideSpeed < -0.2) {
+          const rotation = (phase - p.phase + 1) % 1
+          ensure(rotation > 0 && rotation < 0.03, 'Wheel rotated the wrong way')
+        }
+      }
+      ensure(Math.hypot(p.x - start.x, p.z - start.z) > 0.85, 'Wedged between cars')
+      step(3)
+      ensure(!p.rideSpeed, 'Release failed to stop the wheels')
+      game.mount(0)
     }
     // At the rain garden a post by the east rim and a tree by the
     // north rim can pinch opposite ends of the bike during a U-turn.
