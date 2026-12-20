@@ -23,6 +23,26 @@ export function elevatorsAt(level) {
   return byLevel.get(level) || []
 }
 
+// The east and west cars in Lorne Davies share two floors. Both the
+// walking guide and the car buttons should show the same connecting stop.
+export function elevatorStop(lift, from, to) {
+  if (!to || from === to) return
+  if (lift.levels.includes(to)) return to
+  const onward = elevatorsAt(to)
+  const connects = (level) => onward.some((door) => door.lift.levels.includes(level))
+  if (connects(from)) return
+  const start = lift.levels.indexOf(from)
+  let stop,
+    best = Infinity
+  for (const [i, level] of lift.levels.entries()) {
+    const distance = Math.abs(i - start)
+    if (distance >= best || !connects(level)) continue
+    best = distance
+    stop = level
+  }
+  return stop
+}
+
 // The 4000 level has separate garden towers. The teaching corridor
 // connects to the south lift, away from the isolated gallery landings.
 bank('AQ', -60.97, -22.26, west, '03 05 06')

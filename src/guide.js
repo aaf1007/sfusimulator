@@ -12,6 +12,7 @@ import {
   outdoorRadius,
 } from './space.js'
 import { walkGrid, wingAt, wingFor } from './inside.js'
+import { elevatorStop } from './elevators.js'
 import { nearest, position as gridPoint, route, sample } from './navigation.js'
 
 const rejoinDistance = 2.53
@@ -274,6 +275,30 @@ export function guidance(game, atlas, outside) {
       polys[0]
     )
   }
+  function nextLeg(pin) {
+    const stations = p.plan.code === pin.code && p.level !== pin.level ? wingAt(p.x, p.z).stations : []
+    const distance = (s) => Math.hypot(p.x - s.x, p.z - s.z)
+    const here = stations.find(
+      (s) => s.lift?.levels.includes(pin.level) && (p.hint?.target === s || distance(s) < 0.36),
+    )
+    if (here) return { station: here, stop: pin.level }
+
+    const walk = towardLevel(p.level, pin.level, p, pin, hall)
+    if (walk) return walk
+    // On a floor with no continuous stair route, lead the player to a
+    // working chooser in their wing. Prefer a direct car, then a connection.
+    const choices = [...stations].sort((a, b) => distance(a) - distance(b))
+    let connection
+    for (const station of choices) {
+      if (!station.lift) continue
+      const stop = elevatorStop(station.lift, p.level, pin.level)
+      if (stop === pin.level) return { station, stop }
+      if (stop) connection ??= { station, stop }
+    }
+    if (connection) return connection
+    const station = choices.find((s) => !s.lift)
+    return station ? { station, stop: pin.level } : false
+  }
   function reset() {
     markers.hide()
     active = activeDoor = selectedLeg = null
@@ -314,9 +339,19 @@ export function guidance(game, atlas, outside) {
       if (!pin.level) return prompt('Go outside', 'exit')
       const split = p.level === 'AQ-04' || p.level === 'SWH-100' || p.level === 'TASC2-9000'
       if (p.level !== pin.level || (split && hall(p.level, p) !== hall(p.level, pin))) {
-        selectedLeg ??= towardLevel(p.level, pin.level, p, pin, hall) || false
+        selectedLeg ??= nextLeg(pin)
         if (!selectedLeg) return changeFloor()
-        if (selectedLeg.peer) {
+        if (selectedLeg.station) {
+          const { station, stop } = selectedLeg
+          target = station
+          const floor = atlas.index.get('floor/' + stop).title
+          const access = station.lift
+            ? 'Elevator'
+            : station.type === 'terrace' ? 'Roof access' : 'Stairs'
+          heading = access + ' to ' + floor
+          if (p.hint?.target === station) return prompt(heading, 'interact')
+          if (Math.hypot(p.x - station.x, p.z - station.z) < 0.26) return changeFloor()
+        } else if (selectedLeg.peer) {
           if (p.hint?.target === selectedLeg)
             return prompt('Continue to ' + selectedLeg.peer.label, 'interact')
           target = selectedLeg.point
@@ -370,7 +405,7 @@ export function guidance(game, atlas, outside) {
         path = p.plan ? connectedPath(g, p, target, stairs) : fromPlayer(g, p, target)
         recheck = performance.now() + (path.length > 1 ? 560 : 2500)
       }
-      if (stairs && !path.length) return changeFloor()
+      if ((stairs || selectedLeg?.station) && !path.length) return changeFloor()
       if (path.length > 1) {
         const pts = [position, ...path.slice(1)]
         if (p.plan) leadTurn(p, pts)

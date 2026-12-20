@@ -33,7 +33,7 @@ For a guided visit, choose **Campus tour** on the title screen. Use the arrow ke
 
 For a longer walk, start in **AQ 3149** and pin **BLU 10031**. Follow the dots through Saywell Hall and take the stairs to Blusson Hall. Teal arrows on the map connect adjoining floor plans.
 
-At an elevator, press <kbd>E</kbd> or tap **Elevator** to see the floors that bank serves. Step out beside the same elevator on arrival. For another wing or a floor the elevator skips, choose **All floors** or press <kbd>Q</kbd>.
+At an elevator, press <kbd>E</kbd> or tap **Elevator** to see the floors that bank serves. The guide highlights **Destination** for a direct ride or **Change here** when you need a second elevator. Follow the guide to the next car after you step out. To switch wings or choose any floor, select **All floors** or press <kbd>Q</kbd>.
 
 ## Controls
 

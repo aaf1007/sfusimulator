@@ -406,6 +406,10 @@ const mainFloors = {
   TASC1: 'TASC1-7000',
   TASC2: 'TASC2-7000',
 }
+const ordinals = [
+  'first', 'second', 'third', 'fourth', 'fifth', 'sixth',
+  'seventh', 'eighth', 'ninth', 'tenth', 'eleventh',
+]
 function floorKeys(level, plan) {
   const number = levelNumber(level, plan)
   const forms = [number]
@@ -415,6 +419,14 @@ function floorKeys(level, plan) {
     if (number === '0') forms.push('base')
     else if (number === '00') forms.push('ground')
     else forms.push(number[0], level.slice(-2))
+  }
+  // Accept the way a floor number is spoken as well as the number on
+  // the button. RCB's 6000, 7000, ... are room ranges, starting in the basement.
+  const n = Number(forms.find((f) => /^[1-9]\d?$/.test(f)))
+  if (plan.code === 'RCB') forms.push(plan.level.replace(/ Level$/, ''))
+  else if (ordinals[n - 1]) {
+    const suffix = ['st', 'nd', 'rd'][n - 1] || 'th'
+    forms.push(n + suffix, ordinals[n - 1])
   }
   if (level === 'RCB-07') forms.push('red')
   if (level === 'RCB-08') forms.push('blue')
