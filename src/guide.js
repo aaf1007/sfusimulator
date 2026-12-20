@@ -217,9 +217,14 @@ function leadTurn(p, points) {
 // The ribbon normally starts at the player and skips the centre of the
 // first grid cell. Keep that cell when it takes us clear of a corner.
 function fromPlayer(g, p, target, line = route(g, p, target)) {
-  // A jump can leave the player beyond the walk grid, for example in a
-  // shallow pool. Find a clear exit before pointing through planted islands.
-  if (!line.length && !p.plan && p.grounded && !g.data[sample(g, p.x, p.z)]) {
+  // A jump can leave the player outside the walk grid. A route from
+  // the nearest cell is no help if that cell is across a wall or railing.
+  if (
+    !p.plan &&
+    p.grounded &&
+    !g.data[sample(g, p.x, p.z)] &&
+    (!line.length || blockedAhead(p, line[0], 2.5))
+  ) {
     const start = nearest(g, p.x, p.z, 8, 0, (i) => !blockedAhead(p, gridPoint(g, i), 12))
     if (start) {
       const [x, z] = gridPoint(g, start)

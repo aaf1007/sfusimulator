@@ -25,6 +25,10 @@ try {
         game.mapPin({ id: 'placed/-263/1.5', title: 'Above parkade', x: -263, z: 1.5, y: -8.577, yaw: 0 }),
       ],
       ['Fountain overlook', { title: 'Fountain overlook', x: -225, z: -15, y: -2.688 }],
+      ['South corridor', { id: 'corridor', title: 'South corridor', x: -431, z: 15.5, y: -9.35 }],
+      ['Raised planter', { id: 'planter', title: 'Raised planter', x: -390, z: 9.5, y: -8.872 }],
+      ['Court shelter', { id: 'shelter', title: 'Court shelter', x: -394.5, z: 0, y: -9.35 }],
+      ['Upper arcade', { id: 'arcade', title: 'Upper arcade', x: -379, z: 8.57, y: -6.03 }],
       ['Visitor walk', { id: 'north', title: 'North walk', x: -478.48, z: -19.29, y: -9.35 }],
       ['Visitor drive', { id: 'road', title: 'Visitor drive', x: -478.48, z: -19.29, y: -13.485 }],
       ['Covered walk', { id: 'bridge', title: 'Covered walk', x: -486.9, z: -26.6, y: -9.35 }],
@@ -224,6 +228,14 @@ try {
       test(b, a)
     }
     for (const id of ['2200', '2202', '2810', '2820', '2830']) test('South walk', 'WMC-02/' + id)
+    // Keep the courtyard approach open, including after a jump onto
+    // the planter. Its nearest path cell is behind the stair railing.
+    for (const hz of [15, 24, 60]) {
+      test('South corridor', 'WMC-02/2533', { hz, fast: true, door: [-394.49, -8.13] })
+      test('Raised planter', 'Court shelter', { hz, fast: true })
+      test('Court shelter', 'Upper arcade', { hz, fast: true })
+      test('Upper arcade', 'Court shelter', { hz, fast: true })
+    }
     // The upper and lower destinations have identical map coordinates.
     // The guide must lead the player around the stair turn in both directions.
     for (const hz of [15, 24, 60]) {

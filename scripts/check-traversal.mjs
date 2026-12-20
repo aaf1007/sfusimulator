@@ -227,6 +227,29 @@ try {
           issues.push({ cause: 'fell into Strand court', hz, z, at: [p.x, p.y, p.z] })
       }
     }
+    // Jump into the low edge of the West Mall shelter from outside
+    // and from below. Test the rendered trim height independently.
+    for (const hz of [15, 60]) {
+      for (const offset of [0, 1.3]) {
+        const eave = 4.832
+        game.go({ x: -394.58, z: eave + offset, yaw: 0 })
+        const ground = p.y
+        game.jump()
+        let peak = 0
+        for (let i = 0; i < hz; i++) {
+          tick(offset ? 1 : 0, true, 1 / hz)
+          const rise = p.y - ground
+          peak = Math.max(peak, rise)
+          const touches = Math.abs(p.z - eave) < space.outdoorRadius + 0.0535
+          if (blocked() || (touches && rise + space.headHeight > 2.498)) {
+            issues.push({ cause: 'West Mall eave collision', hz, offset, rise, z: p.z })
+            break
+          }
+        }
+        if (peak < 0.6 || !p.grounded || (offset && p.z >= eave))
+          issues.push({ cause: 'stuck at West Mall shelter', hz, offset, peak, z: p.z })
+      }
+    }
     // Strand Hall has two routes at the same coordinates. A jump below
     // the treads must stay below them, and the top must still be climbable.
     for (const hz of [15, 30, 60, 120]) {
