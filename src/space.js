@@ -117,6 +117,8 @@ function overlaps(q, x, z, radius) {
 }
 export const outdoorRadius = 0.264
 const footClearance = 0.06
+export const groundSnap = 0.31
+const maxStepDown = 1.61
 const bodyHeight = 1.68
 export const headHeight = 1.8
 // Projecting ledges should stop a walking player at the same height as
@@ -188,7 +190,14 @@ export function canStep(p, x, z, floor, radius) {
   // While rising, feet have to clear the front of the next tread.
   // Applying the walking allowance here lets a jump pass through its underside.
   if (!p.grounded && p.vy > 0 && step > footClearance) return false
-  if (step > 0.274 || (step < -1.61 && p.grounded)) return false
+  if (step > 0.274) return false
+  if (p.grounded && step < -maxStepDown) {
+    // Keep the drop guard when leaving a path. A jump can already have
+    // landed on a planter above that drop. Let the player retrace it
+    // while each step still has support within the motor's snap range.
+    if (p.y - footing(p.x, p.z, p.y) <= maxStepDown) return false
+    if (supportHeight(x, z, p.y, radius) <= p.y - groundSnap) return false
+  }
   return !solid(x, Math.max(floor, p.y), z, radius)
 }
 export function stepHeight(p, x, z, floor, radius) {
