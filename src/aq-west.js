@@ -111,8 +111,8 @@ function sideGallery(s, entry) {
   }
   for (let i = 0; i <= 6; i++) {
     const z = axis + s * (20.018 + i * 7.95)
-    box(-76.547, -3.5, z, 0.519, 8.332, 0.41, bed, 'aggregate')
-    if (s < 0 || i !== 6) box(-76.543, 0.863, z, 0.601, 0.472, 0.594, bed, 'aggregate')
+    wall(-76.547, -3.5, z, 0.519, 8.332, 0.41, bed, 'aggregate')
+    if (s < 0 || i !== 6) wall(-76.543, 0.863, z, 0.601, 0.472, 0.594, bed, 'aggregate')
   }
   if (s < 0) parapet(-76.32, wing, 0.24, 47.946, balcony, 1.035)
   else {

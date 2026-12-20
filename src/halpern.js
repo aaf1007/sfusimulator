@@ -134,7 +134,7 @@ function gardenEntrance() {
   const x = -88.021
   for (let s of [-1, 1]) {
     wall(x - 0.804, level + 1.546, axis + s * 2.233, 1.409, 3.127, 0.35, 0xb2a699, 'aggregate')
-    box(x - 0.418, level + 1.421, axis + s * 1.849, 1.311, 2.901, 0.467, 0xbc824b, 'cedar')
+    wall(x - 0.418, level + 1.421, axis + s * 1.849, 1.311, 2.901, 0.467, 0xbc824b, 'cedar')
     for (let k = 0; k < 5; k++)
       box(
         x + 0.214,
@@ -146,7 +146,7 @@ function gardenEntrance() {
         0xe5a657,
         'cedar',
       )
-    box(x - 0.34, level + 1.373, axis + s * 0.769, 0.232, 2.753, 1.583, 0x415b5c, 'glass')
+    wall(x - 0.34, level + 1.373, axis + s * 0.769, 0.232, 2.753, 1.583, 0x415b5c, 'glass')
     box(x - 0.176, level + 1.444, axis + s * 0.107, 0.079, 2.814, 0.071, steel, 'plain')
     box(x - 0.051, level + 1.114, axis + s * 0.256, 0.087, 0.782, 0.031, 0xe3e2dc, 'plain')
   }
@@ -223,8 +223,8 @@ function grounds() {
     if (z < -58) planter(-88.908, z, 1.108, d, -8.881, -8.388)
     else planter(-88.908, -52.145, 1.108, 16.882, -8.881, -8.388)
   }
-  flowers(-88.218, -8.151, -52.319, 1.196, 15.819, 46)
-  flowers(-88.218, -8.151, -71.691, 1.096, 10.823, 32)
+  flowers(-88.908, -8.388, -52.319, 0.876, 15.819, 46)
+  flowers(-88.908, -8.388, -71.691, 0.876, 10.823, 32)
   for (let z of [-72.342, -46.591]) deciduous(-83.853, -6.313, z, 4.773, 0x87a237, true)
   const a = -86.316,
     b = -81.13,

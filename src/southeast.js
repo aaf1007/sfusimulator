@@ -1,5 +1,6 @@
 import { PI, box, wall, cyl, sign, slab, seedFor, pick, rand } from './kit.js'
 import { entry } from './mall.js'
+import { block } from './space.js'
 import { parked } from './vehicles.js'
 import { wallPart, ramp } from './science-fabric.js'
 import { roofVent } from './north.js'
@@ -81,7 +82,7 @@ function classrooms() {
     for (let q of [-1, 1]) {
       wall(u + s * 1.477, floor + 1.724, mid + q * 2.341, 0.134, 3.669, 0.143, silver, 'plain')
       p(q * 1.998, floor + 2.08, 0.107, 0.584, 1.083, 0.226, metal)
-      p(q * 1.998, floor + 2.08, 0.259, 0.454, 0.973, 0.11, 0x41545c, 'glass')
+      wall(u + s * 0.259, floor + 2.08, mid - s * q * 1.998, 0.454, 0.973, 0.11, 0x41545c, 'glass', a)
     }
   }
   slab(306.244, floor, mid, 4.547, 5.166, pave, 'tile', 0.313)
@@ -105,6 +106,7 @@ function lot() {
   for (let z of [142.481, 146.131]) {
     box(350.834, -6.519, z, 7.641, 0.018, 0.115, 0xd9bf56)
     cyl(347.931, -6.051, z, 0.084, 0.086, 0.849, 0xcbad54)
+    block(347.931, -6.051, z, 0.172, 0.849, 0.172)
   }
   lamp(347.186, -6.501, 131.37, 4.484)
   lamp(348.892, -6.543, 155.321, 4.429)

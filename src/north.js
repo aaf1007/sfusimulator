@@ -57,6 +57,10 @@ function wing(left, right, back, front, top, count = 2, finish = 'concrete', fac
     ['w', true, -1, left, z, d],
   ]) {
     if (!faces.includes(side)) continue
+    // The belt and window sills project from the recessed glazing.
+    const centre = (low + top) / 2
+    if (axis) block(mid - dir * 0.13, centre, u, 0.39, top - low, v)
+    else block(u, centre, mid - dir * 0.13, v, top - low, 0.39)
     const put = (a, y, b, width, height, depth, c = fascia, mat = m) => {
       if (axis) box(mid + dir * b, y, a, depth, height, width, c, mat)
       else box(a, y, mid + dir * b, width, height, depth, c, mat)
@@ -66,7 +70,9 @@ function wing(left, right, back, front, top, count = 2, finish = 'concrete', fac
     for (let k = 0; k <= bays; k++) {
       const a = u + (k - bays / 2) * bay
       const cap = k === 0 ? 0.174 : k === bays ? -0.174 : 0
-      put(a + cap, low - 1.832, -inset + 0.169, 0.349, 3.244, 0.49, cast, 'aggregate')
+      const b = mid + dir * (-inset + 0.169)
+      if (axis) wall(b, low - 1.832, a + cap, 0.49, 3.244, 0.349, cast, 'aggregate')
+      else wall(a + cap, low - 1.832, b, 0.349, 3.244, 0.49, cast, 'aggregate')
       if (k < bays) {
         put(a + bay * 0.5, low - 2.947, -inset + 0.019, bay, 1.68, 0.088, 0x6c6860, 'aggregate')
         for (let j = 1; j < 4; j++)
@@ -409,7 +415,7 @@ function courts() {
     for (let j = -4; j <= 4; j++) {
       const v = z + (length * j) / 8
       if (z === -87.442 || Math.abs(v - z) > 2.34)
-        box(x + s * 0.114, y + 1.745, v, 0.19, 3.513, 0.074, steel, 'plain')
+        wall(x + s * 0.114, y + 1.745, v, 0.19, 3.513, 0.074, steel, 'plain')
     }
     for (let q of [-1, 1]) {
       const v = z + q * 3.187
@@ -471,7 +477,7 @@ function classroomApproaches() {
   const a = -92.347,
     y = terrain(a, -149.065)
   for (const u of [-1, 1]) wall(a, y + 0.821, -149.065 + u * 1.398, 0.089, 1.653, 0.117, black, 'plain')
-  box(a, y + 1.144, -149.065, 0.13, 1.016, 2.864, frame, 'plain')
+  wall(a, y + 1.144, -149.065, 0.13, 1.016, 2.864, frame, 'plain')
   sign('Robert C. Brown Hall', a - 0.072, y + 1.359, -149.065, 2.746, 0.363, -PI / 2, '#353939')
   sign('Classroom Complex', a - 0.072, y + 0.947, -149.065, 2.724, 0.357, -PI / 2, '#353939')
   // Western concrete steps follow the alternating classroom ranges.

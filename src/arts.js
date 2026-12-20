@@ -27,6 +27,17 @@ function skin(x, z, angle, length, start, levels, court, overhang = false) {
   const part = (u, y, v, w, h, d, color, m = 'plain', pitch = 0) => {
     box(x + u * c + v * s, y, z - u * s + v * c, w, h, d, color, m, angle, pitch)
   }
+  // The curtain wall extends beyond the structural shell on both sides
+  // of the courtyard, including the exposed ends of its timber posts.
+  block(
+    x + s * 0.05,
+    (floorBand[start] + floorBand[levels]) / 2,
+    z + c * 0.05,
+    length + 0.22,
+    floorBand[levels] - floorBand[start],
+    0.7,
+    angle,
+  )
   const n = Math.round(length / 1.517),
     pitch = length / n
   for (let j = start; j < levels; j++) {
@@ -205,7 +216,7 @@ function terraces() {
     wall(x + q * 3.481, 1.017, v, 2.979, 4.281, 0.253, concrete, 'aggregate')
     wall(x + q * 4.807, 3.512, -85.8, 0.207, 1.104, 3.29, concrete, 'aggregate')
     for (let k of [0.206, 0.617, 1.083])
-      box(x + q * 3.445, lobby + k, v + 0.075, 2.884, 0.064, 0.069, steel, 'plain')
+      wall(x + q * 3.445, lobby + k, v + 0.075, 2.884, 0.064, 0.069, steel, 'plain')
     for (let i = -1; i <= 1; i++)
       cyl(x + q * 3.497 + i * 1.34, lobby + 0.505, v + 0.095, 0.041, 0.042, 1.177, steel)
     box(u, h - 0.239, mid, 0.248, 0.667, span + 0.25, offWhite, 'aggregate', 0, angle)
@@ -350,7 +361,7 @@ function livingWall() {
         k,
       )
     }
-  box(246.461, 3.29, -66.831, 14.889, 0.344, 1.034, sand, 'aggregate')
+  wall(246.461, 3.29, -66.831, 14.889, 0.344, 1.034, sand, 'aggregate')
   hedge(246.444, -66.043, 13.891, 1.879, 0.528, lobby, 0x547137)
 }
 

@@ -48,7 +48,8 @@ function observatory() {
   box(116, y + 3.72, 24.66, 7.52, 0.38, 5, 0xd9d8d2)
   box(116, y + 3.96, 24.7, 7.1, 0.075, 4.66, 0x706f66)
   box(116, y + 1.8, 22.36, 6.75, 3.15, 0.12, 0x1e343b, 'glass')
-  for (let i = 0; i <= 6; i++) box(112.83 + i * 1.06, y + 1.8, 22.16, 0.12, 3.6, 0.35, 0x4b555e, 'plain')
+  for (let i = 0; i <= 6; i++)
+    wall(112.83 + i * 1.06, y + 1.8, 22.16, 0.12, 3.6, 0.35, 0x4b555e, 'plain')
   cyl(x, y + 1.91, z, 3.2, 3.23, 3.79, 0x9c9a96, 'stone', 36)
   cyl(x, y + 3.84, z, 3.43, 3.43, 0.34, 0xbdbfbe, 'plain', 36)
   cyl(x, y + 4.07, z, 3.27, 3.27, 0.19, 0x444c57, 'plain', 36)
@@ -60,7 +61,7 @@ function observatory() {
     box(x + 3.29 * s, y + 1.85, z + 3.29 * c, 0.052, 3.7, 0.22, 0xd8d9d7, 'plain', a)
     if (j % 4 === 0) block(x + s * 3.08, y + 1.84, z + c * 3.08, 2.55, 3.71, 0.44, a)
   }
-  block(x, y + 1.5, z, 4.5, 3, 4.5)
+  for (let i = 0; i < 4; i++) block(x, y + 1.5, z, 5.63, 3, 2.35, (PI * i) / 4)
   const g = new T.SphereGeometry(1, 40, 14, 0, TAU, 0, PI / 2)
   shape(g, x, y + 4.16, z, 3.22, 3.25, 3.22, 0xe1e4e1)
   // Panel seams and paired raised shutter rails on the rotating cap.
@@ -234,6 +235,8 @@ function gatheringHouse() {
   p(0, 10.89, 0, 31.2, 0.78, 29.3, 0x444651, 'plain', 0, 0, -0.084)
   p(0, 10.48, 0, 31.02, 0.13, 29.12, 0xbd723a, 'plain', 0, 0, -0.084)
   p(0, 11.31, 0, 31.12, 0.124, 29.27, 0xd5d9d7, 'plain', 0, 0, -0.084)
+  // The vertical timber screens stand in front of the recessed glazing.
+  block(x - 12.4 * Math.sin(a), 7.6, z - 12.4 * Math.cos(a), 26.72, 11, 0.8, a)
   p(0, 5.89, -12.16, 26.72, 11.2, 0.34, 0x254055, 'glass')
   for (let i = 0; i < 20; i++) {
     let u = -13.02 + i * 1.37,
@@ -253,9 +256,24 @@ function gatheringHouse() {
         )
     }
   }
-  for (let q of [-1, 1])
+  // The timber panels and fins project past the hall on both sides.
+  const first = -12.06,
+    pitch = 1.3,
+    span = 19 * pitch
+  for (const q of [-1, 1]) {
+    const u = 13.51 * q,
+      mid = first + span / 2
+    block(
+      x + u * Math.cos(a) + mid * Math.sin(a),
+      7.05,
+      z - u * Math.sin(a) + mid * Math.cos(a),
+      0.5,
+      9.6,
+      span + 1.23,
+      a,
+    )
     for (let i = 0; i <= 19; i++) {
-      const v = -12.06 + i * 1.3
+      const v = first + i * pitch
       p(
         13.42 * q,
         4.83,
@@ -268,7 +286,8 @@ function gatheringHouse() {
       )
       p(13.65 * q, 4.92, v, 0.21, 9.6, 0.071, black)
     }
-  p(0, 0.25, -12.9, 26.96, 0.52, 0.73, grey, 'stone')
+  }
+  wall(x - 12.9 * Math.sin(a), 2.38, z - 12.9 * Math.cos(a), 26.96, 0.52, 0.73, grey, 'stone', a)
   slab(174.1, 2.19, 4, 33.31, 5.22, 0xbbad9a)
   for (let q of [1, -1])
     for (let j = 0; j < 6; j++)
@@ -295,6 +314,15 @@ function gibson() {
     [248.08, -18.61, 14.12, 6.3, 0],
   ]) {
     const p = local(u, 2.14, v, a)
+    block(
+      u + 0.225 * Math.sin(a),
+      2.14 + w * 0.45,
+      v + 0.225 * Math.cos(a),
+      d + 0.13,
+      w * 0.923,
+      0.94,
+      a,
+    )
     p(0, w * 0.45, 0, d, w * 0.923, 0.49, 0x324954, 'glass')
     p(0, w - 0.4, 0, d + 0.51, 1.37, 1.91, 0xc9c6bb, 'stone')
     p(0, w - 1.15, 0, d + 0.3, 0.16, 2.02, 0xb68047)
@@ -348,7 +376,7 @@ function lightCourt() {
   for (let j = 0; j <= 20; j++) {
     const z = -65.17 + j * 1.504
     box(72.29, -1.116, z, 0.086, 3.42, 0.074, metal, 'plain')
-    if (j % 4 === 0) box(72.326, -0.924, z, 0.203, 3.9, 0.285, grey)
+    if (j % 4 === 0) wall(72.326, -0.924, z, 0.203, 3.9, 0.285, grey)
   }
   box(72.286, -0.192, -50.145, 0.085, 0.071, 30.1, metal, 'plain')
   wall(72.045, 1.449, -50.28, 0.472, 1.291, 34.38, grey)
@@ -363,7 +391,7 @@ function lightCourt() {
     box(x, hgt - 0.208, z, w + 0.086, 0.482, d + 0.085, grey)
   }
   for (let z of [-48.276, -44.561, -41, -37.314, -33.52]) {
-    box(91.747, -0.37, z, 0.45, 4.888, 0.374, 0x9f998d)
+    wall(91.747, -0.37, z, 0.45, 4.888, 0.374, 0x9f998d)
     if (z < -34) box(91.835, -0.951, z + 1.56, 0.19, 3.41, 2.997, 0x34505b, 'glass')
   }
   // Landing, stairs and the upper connecting walk.

@@ -56,7 +56,7 @@ function shopfront(f, width, hub, x) {
     const [a, , b] = f.at(u, 0, 0.25)
     const ground = terrain(a, b) - f.at(0, 0, 0)[1]
     const offset = u - 0.22 * bay
-    f.part(offset, ground + 1.13, 0.327, 2.18, 2.43, 0.057, 0x233b46, 'glass')
+    f.solid(offset, ground + 1.13, 0.327, 2.18, 2.43, 0.057, 0x233b46, 'glass')
     for (const side of [-1, 0, 1])
       f.part(offset + side * 1.06, ground + 1.17, 0.38, 0.058, 2.37, 0.07, frame, 'plain')
     f.part(offset, ground + 2.36, 0.38, 2.2, 0.106, 0.083, frame, 'plain')

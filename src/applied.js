@@ -27,8 +27,8 @@ function mainVolume() {
   structure(169.008, 236.016, 149.153, 162.279, roof + 0.039, 3, 'wes', modern)
   // Short return faces inside the small courtyard.
   for (let z of [138.286, 149.191]) {
-    box(217.529, 0.24, z, 10.119, 12.32, 0.214, 0x47575b, 'glass')
-    for (let j = 0; j <= 6; j++) box(212.64 + 1.635 * j, 0.244, z, 0.102, 12.371, 0.316, silver)
+    wall(217.529, 0.24, z, 10.119, 12.32, 0.214, 0x47575b, 'glass')
+    for (let j = 0; j <= 6; j++) wall(212.64 + 1.635 * j, 0.244, z, 0.102, 12.371, 0.316, silver)
     for (let j = 0; j < 4; j++)
       box(217.52, roof - rise * j - 0.221, z, 10.324, 0.744, 0.603, silver, 'aggregate')
   }
@@ -113,7 +113,7 @@ function north() {
     wall(u, 1.749, 61.119, 0.294, 1.879, 2.306, grey, 'aggregate')
     beam([u, 3.099, 60.301], [u, 3.099, 62.27], 0.042, steel)
     for (let k = 0; k < 3; k++) cyl(u, 2.882, 60.342 + k * 0.92, 0.031, 0.031, 0.469, steel)
-    box(x + q * 4.864, level + 2.741, 73.174, 0.618, 5.711, 2.444, 0xb8b8af, 'aggregate')
+    wall(x + q * 4.864, level + 2.741, 73.174, 0.618, 5.711, 2.444, 0xb8b8af, 'aggregate')
     wall(x + q * 4.913, level + 1.895, 72.137, 0.397, 3.981, 0.395, black, 'plain')
     box(x + q * 4.861, level + 3.241, 72.157, 0.447, 0.248, 0.447, silver)
   }

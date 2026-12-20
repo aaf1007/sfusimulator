@@ -60,7 +60,7 @@ function eastStair() {
   wall(84.648, -0.997, 66.589, 0.326, 5.341, 15.819, 0xbdb5a3, 'aggregate')
   box(72.948, 0.042, z, 2.082, 3.633, 5.061, 0x3e484f, 'glass')
   wall(73.231, 0.05, z, 1.228, 3.929, 5.163, 0x444f51, 'glass')
-  for (const u of [-1, 1]) box(74.02, 0.06, z + u * 2.483, 0.517, 4.316, 0.365, concrete, 'aggregate')
+  for (const u of [-1, 1]) wall(74.02, 0.06, z + u * 2.483, 0.517, 4.316, 0.365, concrete, 'aggregate')
   entry('AQ-03', 'Academic Quadrangle', 74.126, low, z, PI / 2, 1)
   box(75.043, 1.896, z, 4.75, 0.398, 5.342, edge, 'aggregate')
   for (const args of [
@@ -115,7 +115,7 @@ function kine() {
   slab(125.115, mid - 0.023, 57.214, 39.622, 1.914, 0xaca395, 'tile', 0.285)
   for (let s of [-1, 1]) {
     const u = x + s * 9.997
-    box(u, -4.317, 63.785, 16.129, 0.895, 3.254, 0x657e35, 'lawn')
+    wall(u, -4.317, 63.785, 16.129, 0.895, 3.254, 0x657e35, 'lawn')
     hedge(u, 63.808, 15.242, 1.888, 0.586, -3.894, 0x547431)
     wall(u, -3.431, 61.817, 16.129, 1.331, 0.28, concrete, 'aggregate')
     wall(x + s * 2.124, -4.529, 63.431, 0.311, 2.536, 4.478, concrete, 'aggregate')
@@ -147,7 +147,7 @@ function lowerCourt() {
     const z = 104.82 + q * 6.94,
       x = 153.972
     wall(x, lower + 0.214, z, 7.689, 0.493, 3.119, concrete, 'aggregate')
-    box(x, lower + 0.467, z, 7.302, 0.224, 2.713, 0x658636, 'lawn')
+    wall(x, lower + 0.467, z, 7.302, 0.224, 2.713, 0x658636, 'lawn')
     flowers(x, lower + 0.557, z, 6.939, 2.36, 130)
     const u = x + q * 2.24
     deciduous(u, lower + 0.578, z, 6.542)

@@ -19,7 +19,7 @@ export function face(x, y, z, angle) {
 export function ribbon(f, a, b, base, high, pitch, trim = ink) {
   const n = Math.round((b - a) / pitch),
     step = (b - a) / n
-  f.part((a + b) / 2, base + high / 2, 0.12, b - a, high, 0.14, windowBlue, 'glass')
+  f.solid((a + b) / 2, base + high / 2, 0.12, b - a, high, 0.14, windowBlue, 'glass')
   for (let i = 0; i <= n; i++) {
     f.part(a + i * step, base + high * 0.5, 0.23, 0.072, high, 0.157, trim, 'plain')
   }

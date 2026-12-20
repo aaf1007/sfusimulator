@@ -21,8 +21,9 @@ function glazedWing(x1, x2, z1, z2, base, height, levels) {
   wall(x, 0.5 * (base + top), z, w, top - base, d, 0x425263, 'glass')
   for (let i = 0; i <= levels; i++) {
     const h = base + i * height
-    // The foundation projects beyond the glass at eye level on the downhill side.
-    const band = i === 0 && base < lower ? wall : box
+    // The foundation projects beyond the glazing, from ankle height in
+    // the arcade to above head height on the downhill side.
+    const band = i === 0 ? wall : box
     band(x, h + 0.176, z, w + 0.704, 0.642, d + 0.636, concrete)
     band(x, h - 0.199, z, w + 0.59, 0.109, d + 0.535, shade)
     band(x, h + 0.486, z, w + 0.748, 0.071, d + 0.675, coping)
@@ -51,7 +52,15 @@ function glazedWing(x1, x2, z1, z2, base, height, levels) {
           'plain',
         )
         if (j % 4 === 0 || j === n)
-          box(x + a * 1.001, (base + top) / 2, z + b * 1.002, 0.413, top - base + 0.246, 0.437, concrete)
+          wall(
+            x + a * 1.001,
+            (base + top) / 2,
+            z + b * 1.002,
+            0.413,
+            top - base + 0.246,
+            0.437,
+            concrete,
+          )
       }
     }
   }
@@ -195,8 +204,10 @@ function arcade(x1, x2, z, depth, s) {
     wall(u, -4.452, z + s * (depth * 0.5 - 0.344), 0.4, 3.155, 0.38, concrete)
     box(u, -5.851, z + s * (depth * 0.5 - 0.344), 0.469, 0.383, 0.457, shade)
     if (j % 4 === 1) {
-      bench(u + 1.942, main, z + s * (depth * 0.5 - 0.624), s > 0 ? PI : 0, 2.612, true)
-      bin(u - 0.638, main, z + s * (depth * 0.5 - 0.588))
+      // The gym's concrete fins project into the south arcade.
+      const row = s > 0 ? z + 0.26 : z - depth / 2 + 0.624
+      bench(u + 1.942, main, row, s > 0 ? PI : 0, 2.612, true)
+      bin(u - 0.638, main, row + s * 0.036)
     }
   }
 }
@@ -313,7 +324,8 @@ export function westCentre() {
   slab(-393.4, lower, -10.655, 24.81, 2.165, concrete, 'tile')
   for (const [start, end] of [
     [-458.51, -409.263],
-    [-377.148, -327.49],
+    // Leave the return walk around the columns clear at the Rotunda.
+    [-377.148, -328.56],
   ]) {
     const x = (start + end) * 0.5
     glazedWing(start, end, -12.433, 12.742, main - 0.232, 3.65, 1)
@@ -347,7 +359,7 @@ export function westCentre() {
     if (x === -438.3 || x === -339.21)
       entry('WMC-03', 'West Mall Centre   /   3000', x, main, -12.848, PI, 2)
     else {
-      box(x, -3.941, -12.741, 5.11, 2.67, 0.276, 0x353c43, 'plain')
+      wall(x, -3.941, -12.741, 5.11, 2.67, 0.276, 0x353c43, 'plain')
       sign('WEST MALL CENTRE', x, -3.668, -12.917, 4.95, 0.747, PI, '#2f3639')
       sign(
         west ? '←   3500     •     WEST' : 'EAST     •     3200   →',
@@ -363,13 +375,16 @@ export function westCentre() {
   }
   for (let q of [-1, 1]) {
     const x = q === 1 ? -322.347 : -463.76
-    box(x, -3.737, 0.143, 0.217, 1.231, 5.817, frame, 'plain')
+    // Both end signs span the covered pedestrian route. Keep the bottom
+    // above a walker's head and let the crossbar stop a jump.
+    const board = main + 2.95
+    wall(x, board, 0.143, 0.217, 1.231, 5.817, frame, 'plain')
     const a = (q * PI) / 2
-    sign('West Mall Centre', x + 0.124 * q, -3.496, 0.143, 5.57, 0.531, a, '#313d40')
+    sign('West Mall Centre', x + 0.124 * q, board + 0.241, 0.143, 5.57, 0.531, a, '#313d40')
     // Both levels open to the north, on opposite sides of the reader at each end.
     const levels = q > 0 ? '3000    /    2000    ↗' : '↖    3000    /    2000'
-    sign(levels, x + 0.125 * q, -4.028, 0.143, 4.437, 0.395, a, '#313d40')
-    for (let i of [-1, 1]) wall(x, -4.709, 0.143 + 2.75 * i, 0.134, 2.709, 0.144, metal, 'plain')
+    sign(levels, x + 0.125 * q, board - 0.291, 0.143, 4.437, 0.395, a, '#313d40')
+    for (let i of [-1, 1]) wall(x, main + 1.475, 0.143 + 2.75 * i, 0.134, 2.95, 0.144, metal, 'plain')
   }
   courtyard()
 }

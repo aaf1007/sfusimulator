@@ -151,7 +151,8 @@ function face(x, z, a, w, base, h, n, panels, blades = false) {
   function part(u, y, v, width, height, d, t, m = 'plain') {
     box(x + c * u + s * v, y, z - s * u + c * v, width, height, d, t, m, a)
   }
-  part(0, base + h - 0.076, 0.172, w + 0.087, 0.164, 0.454, cap)
+  if (blades) block(x + s * 0.23, base + h / 2, z + c * 0.23, w + 0.09, h, 0.52, a)
+  wall(x + s * 0.172, base + h - 0.076, z + c * 0.172, w + 0.087, 0.164, 0.454, cap, 'plain', a)
   part(0, base + 0.064, 0.095, w, 0.114, 0.283, rib)
   part(0, base + 0.172, 0.157, w, 0.106, 0.317, alloy)
   for (let j = 0; j < n; j++) {
@@ -299,7 +300,7 @@ function vestibule(entry) {
     const x = -113.347 - j * 5.648
     box(x, -4.422, 30.728, 2.084, 3.193, 0.245, 0x788486, 'plain')
     for (let s of [-1, 1]) {
-      box(x + s * 0.488, -4.481, 30.565, 0.877, 2.821, 0.145, 0x465757, 'glass')
+      wall(x + s * 0.488, -4.481, 30.565, 0.877, 2.821, 0.145, 0x465757, 'glass')
       box(x + s * 0.104, -4.782, 30.447, 0.034, 0.609, 0.049, cap, 'plain')
     }
   }
@@ -497,7 +498,7 @@ function southDrive(entry) {
   slab(-82.132, -9.85, 98.764, 7.983, 22.519, 0xd0c9bf, 'deckTile', 0.472)
   slab(-86.102, -9.85, 105.478, 4.062, 3.433, 0xc4bdb4, 'deckTile', 0.523)
   wall(-86.102, -12.35, 105.477, 4.062, 4.901, 3.432, 0x909491, 'aggregate')
-  box(-83.882, -11.974, 104.832, 6.041, 3.547, 6.675, 0x969893, 'aggregate')
+  wall(-83.882, -11.974, 104.832, 6.041, 3.547, 6.675, 0x969893, 'aggregate')
   box(-83.875, -10.227, 82.849, 3.398, 0.509, 10.329, 0x938d85, 'aggregate')
   for (let k = 0; k < 4; k++) {
     const x = -111.63 + 3.045 * k
@@ -513,7 +514,7 @@ function southDrive(entry) {
   for (const x of [-132.022, -130.19, -128.358]) {
     box(x, -12.23, 103.841, 1.784, 2.997, 0.116, 0x384144, 'plain')
     for (let s of [-1, 1]) {
-      box(x + s * 0.44, -12.281, 103.928, 0.829, 2.661, 0.137, 0x71918e, 'glass')
+      wall(x + s * 0.44, -12.281, 103.928, 0.829, 2.661, 0.137, 0x71918e, 'glass')
       box(x + s * 0.122, -12.641, 104.029, 0.026, 0.742, 0.061, cap, 'plain')
     }
   }

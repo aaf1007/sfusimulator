@@ -169,6 +169,7 @@ export function explorer({ camera, atlas, data, walking, setFloor, outfit, setti
       ([id, n, t]) =>
         t !== 'roof' &&
         t !== 'bridge' &&
+        t !== 'grandstand' &&
         id !== '87234462' &&
         id !== '87234465' &&
         id !== '32526868' &&

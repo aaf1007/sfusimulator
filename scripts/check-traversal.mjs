@@ -252,6 +252,69 @@ try {
       }
     }
     const { route, sample } = await import('/src/navigation.js')
+    // Walk each stadium entrance and each aisle both ways. These flights
+    // share a floor with the landing and two steps with each row of seats.
+    const stands = [
+      ...[-454.99, -419.73, -373.697, -342.29].map((x) => [x, 84, 80.35]),
+      [-419.73, 77.21, 66.5],
+      [-373.697, 77.21, 66.5],
+      ...[-452.26, -437.73, -423.2, -371.59, -358.27, -344.95].map((x) => [x, 80.45, 73.07]),
+      ...[-416.22, -402.933, -389.067, -375.78].map((x) => [x, 80.45, 66.57]),
+    ]
+    for (const [x, front, back] of stands) {
+      for (const [z, end, sign] of [
+        [front, back, -1],
+        [back, front, 1],
+      ]) {
+        game.go({ x, z, yaw: sign < 0 ? 0 : Math.PI })
+        if (Math.hypot(p.x - x, p.z - z) > 0.05) issues.push({ cause: 'stadium landing', x, z })
+        for (let i = 0; i < 180 && (p.z - end) * sign < 0; i++) {
+          const y = p.y
+          tick(1, true, 1 / 24)
+          if (blocked() || Math.abs(p.y - y) > 0.5) {
+            issues.push({ cause: 'stadium step', x, z: p.z })
+            break
+          }
+        }
+        if ((p.z - end) * sign < -0.05) issues.push({ cause: 'stadium aisle', x, z, end, stopped: p.z })
+      }
+    }
+    // These points were inside visible architecture. Keep the old
+    // positions as collision checks even as the walkable tests move out.
+    for (const [x, y, z] of [
+      [-91.163, -6, 61.081], // SUB fin
+      [97.584, 2.179, -19.569], // Strand Hall ribbon
+      [-178.342, -5.08, -18.689], // Library vestibule
+      [308.08, -6.433, 142.02], // Science entrance glazing
+      [558.2, 16, -195.9], // Water tower
+      [123.88, 2.22, 23.55], // Observatory
+    ]) {
+      if (!space.solid(x, y, z, space.outdoorRadius)) issues.push({ cause: 'missing facade', x, y, z })
+    }
+    // Walk at the actual speed and angle that used to put the camera
+    // or the avatar's torso inside each wall, column or post.
+    for (const [x, z, angle, targetX, targetZ] of [
+      [200.803, 166.697, 1.75, 202.629, 164.896], // Applied Sciences walkway
+      [-577.5, 3, 1, -577.5, 4.113], // Dining Commons
+      [190.783, 33.59, 0.224 / Math.PI, 190.275, 31.469], // Gathering House screen
+      [-333.197, 15.303, 1.25, -331.648, 16.852], // Athletics facade
+      [-457, 181.4, 0, -457, 179.013], // Field light
+      [-222.217, 17.082, 1.375, -219.831, 18.07], // Mall pier
+      [-85.908, -62.668, 0.625, -88.216, -61.724], // Halpern doors
+      [-296.543, -15.842, 1.125, -295.555, -13.456], // Rotunda
+      [75.649, 60.881, 0.375, 74.111, 60.23], // AQ entrance
+      [-455.842, -13.668, 1.375, -453.637, -12.755], // West Mall sign
+    ]) {
+      game.go({ x, z, yaw: angle * Math.PI })
+      if (Math.hypot(p.x - x, p.z - z) > 0.05) issues.push({ cause: 'blocked approach', x, z })
+      for (let i = 0; i < 45; i++) {
+        tick(1, false, 1 / 30)
+        if (blocked() || Math.hypot(p.x - targetX, p.z - targetZ) < 0.2) {
+          issues.push({ cause: 'walked through architecture', x, z, targetX, targetZ })
+          break
+        }
+      }
+    }
     const { walking, atlas } = window.qa
     const mall = atlas.index.get('point/mall')
     // Enclosed Shrum lawns, pools, a service yard and a road below a
@@ -297,7 +360,7 @@ try {
       [-283.358, -19.109, -13.4, -277.5, -22],
       [-283.143, 8.891, -11.758, -277.5, 21.5],
       [-103.639, -15.099, -6, -100, -21.5],
-      [-91.163, 61.081, -6, -87.5, 69],
+      [-90.557, 61.081, -6, -87.5, 69],
       [-99.865, 12.581, -6, -108, 20.5],
       [-96.1, -14.289, -6, -100, -21.5],
       [-113.92, 12.081, -6, -108, 20.5],
@@ -379,12 +442,12 @@ try {
       [-66.29, 55.831, 2.08, 5.414],
       [-221.045, 15.422, -5.08, -3.091],
       [-221.045, 15.422, -2.688, -0.335],
-      [-459.013, 13.333, -6.03, -2.978],
+      [-459.3, 13.333, -6.03, -2.978],
       [-576.45, -2.827, -5.865, -2.59],
-      [-178.342, -18.689, -5.08, -2.494, 1.161],
+      [-178.342, -14.875, -5.08, -2.494, 0],
       [-10.388, 65.076, 2.08, 5.33, 1.412],
-      [97.584, -19.569, 2.179, 5.322, Math.PI],
-      [307.809, 141.96, -6.433, -2.962, -0.12],
+      [97.18, -19.569, 2.179, 5.322, Math.PI],
+      [307.65, 141.96, -6.433, -2.962, -0.12],
     ]) {
       for (const mode of ['first', 'third']) {
         p.groundView = mode
