@@ -23,6 +23,22 @@ try {
     function check(kind, name, actual, expected) {
       if (actual !== expected) failures.push({ kind, name, actual, expected })
     }
+    // The two disconnected road ends used to curl into separate kerbs
+    // under the Applied Sciences walkway. Test the map and baked asphalt.
+    const paths = new Set(data.paths.map((line) => JSON.stringify(line)))
+    check('paths', 'distinct map lines', paths.size, data.paths.length)
+    const crossing = data.paths.find(
+      ([, , path, name]) => name === 'Science Road' && path[0][0] < 202.6 && path.at(-1)[0] > 202.6,
+    )
+    check('road', 'Science Road width', crossing?.[1], 4.5)
+    // Sample the central four metres. land.js draws asphalt where green exceeds 0.5.
+    const streets = await createImageBitmap(await (await fetch('/streets.webp')).blob())
+    const tile = new OffscreenCanvas(10, 8).getContext('2d')
+    tile.drawImage(streets, (200 + 1500) * 2, (172.5 + 640) * 2, 10, 8, 0, 0, 10, 8)
+    streets.close()
+    const rgba = tile.getImageData(0, 0, 10, 8).data
+    const paved = rgba.every((v, i) => i % 4 !== 1 || v >= 128)
+    check('road', 'Science Road asphalt', paved, true)
     // Check the built scene too. Tall UniverCity towers used to disappear
     // when a terrace was more than 23 metres above the base of the building.
     const roofs = await (await fetch('/roofs.json')).json()

@@ -180,10 +180,13 @@ for p,t,i in polys:
  if t.get('amenity')=='parking' or k=='parking':area.append((3,q,'#888587'));blocked.append(q)
  if t.get('area')=='yes' and t.get('highway'):area.append((4,q,'#bbb7ab'));blocked.append(q)
  if t.get('amenity')=='fountain':area.append((4,q,'#76a1a3'))
+seen_roads=set()
 for i,(a,t) in ways.items():
  k=t.get('highway')
  if not k or k in ('platform','construction','corridor') or t.get('area')=='yes' or any(x is None for x in a):continue
- if t.get('tunnel')=='yes':continue
+ # Both Science Road and its footpath stay at grade below the glazed
+ # walkway. Leave the other tunnels out of the ground texture.
+ if t.get('tunnel')=='yes' and i not in ('996770191','1575254450'):continue
  line=LineString(a).intersection(domain)
  if line.is_empty:continue
  typ=0 if k in ('steps','footway','path','pedestrian','cycleway','track') else (1 if k=='service' else 2)
@@ -194,8 +197,14 @@ for i,(a,t) in ways.items():
  except:pass
  for q in sh.get_parts(line):
   if q.length<.3:continue
-  q=q.simplify(.14);blocked.append(q.buffer(w/2+1.1))
-  roads.append([typ,w,np.array(q.coords).round(1).tolist(),t.get('name',''),t.get('oneway')=='yes'])
+  q=q.simplify(.14)
+  # Stacked ways sometimes project to the same path on the flat map.
+  points=tuple(map(tuple,np.array(q.coords).round(1)))
+  road=(typ,w,points,t.get('name',''),t.get('oneway')=='yes')
+  if road in seen_roads:continue
+  seen_roads.add(road)
+  roads.append(road)
+  blocked.append(q.buffer(w/2+1.1))
 save('campus',dict(b=B,paths=roads,court=D,sport=pitches,water=water))
 # Vector-colour terrain with painted road verges, lanes and baked contact shading.
 scale=3;size=(2680*scale,1600*scale)

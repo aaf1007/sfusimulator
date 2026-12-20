@@ -537,13 +537,17 @@ try {
       }
     }
 
-    // Cross both roads under the north portals and at the south kerbs.
-    // Starting below the deck exercises the same height choice as a return trip.
+    // Test both directions under the Rotunda and the glazed walkways
+    // across Science Road, starting at road grade below the overhead deck.
     for (const [a, b] of [
       [[-303.93, -16.716], [-294.17, -16.31]],
       [[-264.61, -16.6], [-253.52, -16.6]],
       [[-303.8, 24], [-294.9, 19]],
       [[-265.5, 19.1], [-254.1, 20.4]],
+      [[54, 171], [68, 171]],
+      [[116, 174.2], [129, 173.4]],
+      [[196, 174.2], [209, 174.5]],
+      [[196, 179.1], [209, 179.4]],
     ]) {
       for (const [[x, z], [u, v]] of [[a, b], [b, a]]) {
         game.go({ x, y: space.terrain(x, z), z, yaw: Math.atan2(x - u, z - v) })
@@ -553,8 +557,10 @@ try {
           tick(1)
           clear = !blocked() && Math.abs(p.y - space.terrain(p.x, p.z)) < 0.1
         }
-        if (!clear || remaining() > 0.16)
-          issues.push({ cause: 'Gaglardi Way crossing', x, z, u, v, at: [p.x, p.y, p.z] })
+        if (!clear || remaining() > 0.16) {
+          const cause = x < 0 ? 'Gaglardi Way crossing' : 'Science Road underpass'
+          issues.push({ cause, x, z, u, v, at: [p.x, p.y, p.z] })
+        }
         crossings++
       }
     }
