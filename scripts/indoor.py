@@ -704,11 +704,11 @@ for key in ['DC-200','DC-3000']:
 # separately from the surveyed indoor polygons on the storey beneath.
 terrace=box(-290.38,-17.311,-266.149,17.169).difference(Point(-278.25,-.311).buffer(5.366,quad_segs=16))
 shape=rings(terrace)
-out['TC-03']['access'].append(['lift',-268.84,12.434,rings(box(-269.93,9.12,-267.57,11.064))])
+out['TC-03']['access'].append(['terrace',-268.84,12.434,rings(box(-269.93,9.12,-267.57,11.064))])
 out['TC-03']['inferredAccess']=True
 out['TC-RF']={'code':'TC','key':'TC-RF','name':'Transportation Centre','level':'Rooftop','outdoor':True,'deck':-1.796,
  'rooms':[],'halls':[shape],'spawn':[-278.832,-11.29],'walls':[],'lounges':[],
- 'access':[['lift',-278.64,-12.322,rings(box(-279.863,-14.88,-277.27,-13.278))]],'inferredAccess':True,
+ 'access':[['terrace',-278.64,-12.322,rings(box(-279.863,-14.88,-277.27,-13.278))]],'inferredAccess':True,
  'areas':[dict(id='terrace',label='Rooftop terrace',type='Outdoor seating',p=shape,mid=[-278.04,11.21],
      r=5.163,box=[-278.209,11.37,22.4,10.47],entry=[-280.726,11.556,-1.343,-.081],
      aliases='TC rooftop terrace patio roof rotunda transportation centre SFU seating outdoor red umbrellas')]}

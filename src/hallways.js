@@ -1,4 +1,5 @@
 import { onFlight, saywell } from './flights.js'
+import { atElevator } from './elevators.js'
 import { passagesAt } from './passages.js'
 import { mountPassages } from './passage-doors.js'
 import { shaftsAt } from './stair-map.js'
@@ -494,7 +495,8 @@ export function corridors(p, coordinates) {
       if (S.key === 'SUB-1000' && x > -105 && z > 89.49) continue
       if (S.key === 'SUB-3000' && x > -107.675 && z > 77.2) continue
       if (len < 1.539 || (len < 8.31 && opening(F, len))) continue
-      let q = inset(p, S, x, z, len, a)
+      const lift = atElevator(p.key, x, z, a, len)
+      const q = !lift && inset(p, S, x, z, len, a)
       if (q) {
         const [y, c, v, h] = q
         const glassLen = Math.min(len - 0.481, 23.75)
@@ -515,15 +517,15 @@ export function corridors(p, coordinates) {
       }
       if (S.code === 'HAL' && z < -60.124 && z > -67.141) continue
       if (len < 3.04) {
-        if (len > 2.32 && index % 4 === 3) closedDoor(F, len, S)
+        if (!lift && len > 2.32 && index % 4 === 3) closedDoor(F, len, S)
         continue
       }
       const count = Math.max(1, Math.round(len / (S.classic ? 5.818 : 5.265)))
       const d = len / count
       for (let i = 0; i < count; i++) {
         const t = (i + 0.5) * d - len / 2
-        if (i || bay) {
-          const u = t - d * 0.5
+        const u = t - d * 0.5
+        if ((i || bay) && !(lift && atElevator(p.key, ...point(u, 0), a, 0.33))) {
           part(u, high * 0.5, 0.103, 0.327, high, 0.398, pier, 'cast')
           part(u, 0.079, 0.099, 0.355, 0.155, 0.432, 0x635e54)
           part(u - 0.08, 1.431, 0.293, 0.017, 2.76, 0.031, 0x8e8374)
@@ -536,7 +538,7 @@ export function corridors(p, coordinates) {
     let F = coordinates(x, z, yaw),
       n = ++index
     const [u, v] = F.point(0, 0.719)
-    if (!clear(p, u, v) || opening(F, len)) continue
+    if (!clear(p, u, v) || opening(F, len) || atElevator(p.key, x, z, yaw, len)) continue
     let door = p.rooms.some((r) => Math.hypot(x - r.door[0], z - r.door[1]) < 2.21)
     if (door) continue
     const spaced = boardPts.every((item) => Math.hypot(x - item[0], z - item[1]) > 19)

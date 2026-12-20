@@ -16,6 +16,7 @@ import {
   headHeight,
   terrain,
   solid,
+  crossesWall,
   cameraDistance,
   insidePlanBounds,
   inPolygon,
@@ -365,7 +366,10 @@ export function explorer({ camera, atlas, data, walking, setFloor, outfit, setti
       p.plan = plan
       p.level = level
       p.door = door
-      if (room) {
+      const stop = item.lift && landings.stations.find((q) => q.lift === item.lift)
+      if (stop) {
+        locate(stop.x, stop.z, orient(stop.x, stop.z, plan), -0.09, 'first')
+      } else if (room) {
         const [x, y, z, yaw] = visitRoom(room)
         const [u, v, , , , rise, rows] = room.fit
         const h = 1.62 + (room.offset || 0) + rise * (1 - rows.length)
@@ -594,6 +598,7 @@ export function explorer({ camera, atlas, data, walking, setFloor, outfit, setti
       return
     }
     if (p.plan) {
+      const seat = nearestSeat(p, { withinReach: true })
       if (!p.room) {
         const crossing = nearPassage(p)
         if (crossing) {
@@ -614,11 +619,21 @@ export function explorer({ camera, atlas, data, walking, setFloor, outfit, setti
         }
         const code = p.level.split('-')[0]
         if (atlas.byCode[code].levels.length > 1 || landings.wings.length > 1) {
-          const access = landings.stations.find((q) => drag(p, q.x, q.z) < 1.94)
-          if (access)
+          let access,
+            distance = 1.94
+          for (const station of landings.stations) {
+            const d = drag(p, station.x, station.z)
+            if (d >= distance || crossesWall(p, station.x, station.z, 0.06)) continue
+            access = station
+            distance = d
+          }
+          // The Library reading tables are within reach of the elevator.
+          if (access && !(access.lift && seat && drag(p, seat.x, seat.z) < distance))
             p.hint = {
               type: 'levels',
-              text: (access.type === 'lift' ? 'Elevator' : 'Stairs') + ' · Choose floor',
+              text: access.type === 'terrace'
+                ? 'Rooftop access · Choose floor'
+                : (access.lift ? 'Elevator' : 'Stairs') + ' · Choose floor',
               target: access,
             }
         }
@@ -640,9 +655,7 @@ export function explorer({ camera, atlas, data, walking, setFloor, outfit, setti
           return
         }
       }
-      const seat = nearestSeat(p.x, p.z)
-      if (seat && Math.hypot(p.x - seat.x, p.z - seat.z) < (seat.desk ? 1.053 : 1.68))
-        p.hint = { type: 'seat', text: 'Take a seat', target: seat }
+      if (seat) p.hint = { type: 'seat', text: 'Take a seat', target: seat }
       return
     }
     p.hint = outdoorInteraction(p)

@@ -246,13 +246,15 @@ function socialLounge(f, y, level, coordinates, seats) {
   pickets(edge, 80.605, east, 80.605, top, active)
   pickets(edge, 77.344, edge, 80.606, top, active)
   wall(-95.907, mid + 0.321, 80.989, 8.925, 0.334, 0.537, 0x825134, 'oak', active)
-  // Backless cushions with individual seams on the built-in bench.
+  const sit = (x, z, h, a) => {
+    if (level === 3) seats.push({ x, z, y: h + 1.177, angle: a, desk: true, public: true })
+  }
+  // Use the cushions facing the gaps between tables. The chairs intercept
+  // every approach to a bench spot directly behind a table.
   for (let i = 0; i < 11; i++) {
     const x = -99.984 + 0.817 * i
     wall(x, mid + 0.481, 81.005, 0.801, 0.077, 0.561, 0x464043, 'fabric')
-  }
-  const sit = (x, z, h, a) => {
-    if (level === 3) seats.push({ x, z, y: h + 1.177, angle: a, desk: true, public: true })
+    if ([0, 3, 7, 10].includes(i)) sit(x, 81.005, mid, PI)
   }
   const chair = (x, z, h, a) => {
     const F = coordinates(x, z, a),
@@ -288,7 +290,6 @@ function socialLounge(f, y, level, coordinates, seats) {
     cyl(x, mid + 0.035, 81.631, 0.188, 0.26, 0.047, ink, 'inside', 12)
     if (active) block(x, mid + 0.427, 81.631, 0.692, 0.678, 0.645)
     for (let s of [-1, 1]) chair(x + s * 0.548, 81.957, mid, s * 1.095)
-    sit(x, 81.038, mid, PI)
   }
   // Leaning counter directly behind the upper balustrade.
   const length = 7.71

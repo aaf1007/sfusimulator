@@ -1,0 +1,101 @@
+// An elevator trip stays at the same bank, even if another car is closer
+// to the floor's main landing or to the destination the player has pinned.
+import assert from 'node:assert/strict'
+import { launch, site } from './browser.mjs'
+
+const browser = await launch()
+try {
+  const page = await browser.newPage({ viewport: { width: 320, height: 568 }, hasTouch: true })
+  const errors = []
+  page.on('pageerror', (error) => errors.push(error.message))
+  await page.goto(site)
+  await page.waitForFunction(() => window.ready, null, { timeout: 90000 })
+  await page.locator('[data-act=start]').tap()
+  await page.waitForFunction(() => window.qa.game.p.ready)
+  const coverage = await page.evaluate(async () => {
+    const { game, atlas, space } = window.qa
+    const { p } = game
+    const { onFlight } = await import('/src/flights.js')
+    const { elevatorsAt } = await import('/src/elevators.js')
+    const banks = new Set()
+    let stops = 0
+    window.qa.manual = true
+    function advance(frames, z) {
+      for (let i = 0; i < frames; i++) game.update(1 / 60, i / 60, { x: 0, z, rise: 0, fast: false })
+    }
+    for (const building of Object.values(atlas.byCode)) {
+      for (const floor of building.levels) {
+        for (const { lift, x, z, yaw } of elevatorsAt(floor.level)) {
+          const name = floor.level + ' elevator at ' + x + ', ' + z
+          banks.add(lift)
+          stops++
+          game.go({ ...floor, lift })
+          advance(10, 0)
+          if (p.level !== floor.level || p.hint?.target?.lift !== lift)
+            throw Error(name + ' lost its return trip')
+          if (
+            Math.hypot(p.x - x, p.z - z) > 4 ||
+            onFlight(p.level, p.x, p.z, 0.36) ||
+            space.solid(p.x, p.y, p.z, 0.28)
+          )
+            throw Error(name + ' has an unsafe landing')
+          const start = { x: p.x, z: p.z }
+          advance(63, 1)
+          if (p.level !== floor.level || Math.hypot(p.x - start.x, p.z - start.z) < 1)
+            throw Error(name + ' faces a wall')
+          // Walkers at either car of a paired bank should get the same call button.
+          for (const side of lift.spacing ? [-1, 1] : [0]) {
+            const u = (side * lift.spacing) / 2
+            let found = false
+            for (let v = 1; v < 4; v += 0.1) {
+              const a = x + Math.sin(yaw) * v + Math.cos(yaw) * u
+              const b = z + Math.cos(yaw) * v - Math.sin(yaw) * u
+              if (space.solid(a, 0, b, 0.28) || !space.insidePlanBounds(a, b) || space.roomAt(a, b)) continue
+              Object.assign(p, { x: a, y: 0, z: b, vx: 0, vz: 0 })
+              advance(1, 0)
+              if (p.hint?.target?.lift === lift && !space.crossesWall(p, start.x, start.z, 0.06)) {
+                found = true
+                break
+              }
+            }
+            if (!found) throw Error(name + ' cannot be called at the door')
+          }
+        }
+      }
+    }
+    window.qa.manual = false
+    return { banks: banks.size, stops }
+  })
+  assert.deepEqual(coverage, { banks: 36, stops: 130 })
+
+  // The north-east Library elevator ends at six. Q and All floors still offer seven.
+  await page.evaluate(async () => {
+    const { elevatorsAt } = await import('/src/elevators.js')
+    const { game, atlas } = window.qa
+    const { lift } = elevatorsAt('LIB-01').find((q) => !q.lift.levels.includes('LIB-07'))
+    game.go({ ...atlas.index.get('floor/LIB-01'), lift })
+  })
+  const rows = page.locator('#panel .landing')
+  const call = async (level) => {
+    await page.waitForFunction((key) => {
+      const { game, ui } = window.qa
+      return ui.active() && game.p.level === key && game.p.hint?.target?.lift
+    }, level)
+    await page.locator('.interact').tap()
+    await rows.first().waitFor()
+    assert.equal(await rows.count(), 6)
+    assert.equal(await rows.filter({ hasText: 'Level 7000' }).count(), 0)
+    assert.ok(await page.locator('#panel .scrollbody').evaluate((el) => el.scrollWidth === el.clientWidth))
+  }
+  await call('LIB-01')
+  await rows.filter({ hasText: 'Level 6000' }).tap()
+  await call('LIB-06')
+  await rows.filter({ hasText: 'Level 1000' }).tap()
+  await call('LIB-01')
+  await page.locator('.all-floors').tap()
+  await rows.filter({ hasText: 'Level 7000' }).first().waitFor()
+  assert.deepEqual(errors, [])
+  console.log('Elevators', coverage, 'Library round trip and full directory passed')
+} finally {
+  await browser.close()
+}

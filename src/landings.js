@@ -1,7 +1,8 @@
 import { onFlight, levelsAt } from './flights.js'
+import { elevatorsAt } from './elevators.js'
 // SFU's public floor plans include several wings with no public corridor
 // between them. Give each a selectable landing instead of inventing a corridor.
-import { PI, box, cyl, sign, beam, metal } from './kit.js'
+import { PI, metal } from './kit.js'
 import { roomAt, solid, insidePlanBounds, inPolygon } from './space.js'
 import { ceilingHeight } from './hallways.js'
 import { component, position, nearest } from './navigation.js'
@@ -32,7 +33,25 @@ export function landingData(plan, g, arrival) {
     const entry = add(component(g, x, z))
     if (entry) entry.areas.push({ area, x, z })
   }
+  // Keep the call button in the hall facing the car, even on upper floors
+  // where the plan leaves a hole in the walkable polygon for the shaft.
+  for (const { lift, yaw, x: cx, z: cz } of elevatorsAt(plan.key)) {
+    const x = cx + Math.sin(yaw) * 2.33,
+      z = cz + Math.cos(yaw) * 2.33
+    const cell = nearest(g, x, z, 2.21, 0, (index) => {
+      if (!entries.has(g.parts[index])) return false
+      const [u, v] = position(g, index)
+      return !roomAt(u, v) && insidePlanBounds(u, v) && !onFlight(plan.key, u, v, 0.78) && !solid(u, 0, v, 0.54)
+    })
+    if (!cell) continue
+    const [u, v] = position(g, cell)
+    const item = { type: 'lift', lift, yaw, x: u, z: v, part: g.parts[cell] }
+    stations.push(item)
+    entries.get(item.part).stations.push(item)
+  }
   for (const [type, x, z, p] of plan.access) {
+    // Raw shaft outlines also include freight and service elevators.
+    if (type === 'lift') continue
     if (onFlight(plan.key, x, z, 0.661)) continue
     if (
       type === 'stairs' &&
@@ -44,7 +63,7 @@ export function landingData(plan, g, arrival) {
     const entry = entries.get(g.parts[cell])
     if (!entry) continue
     const [u, v] = position(g, cell)
-    if (roomAt(u, v) || stations.some((q) => Math.hypot(q.x - u, q.z - v) < 2.91)) continue
+    if (roomAt(u, v) || stations.some((q) => Math.hypot(q.x - u, q.z - v) < (q.lift ? 1.86 : 2.91))) continue
     const item = { x: u, z: v, type, part: entry.part, p }
     stations.push(item)
     entry.stations.push(item)
@@ -129,11 +148,11 @@ export function hallPosition(g, entry, target) {
   }
   return best
 }
-// Place signs above the surveyed stair or lift, keeping aisles clear below.
+// Suspend signs over stair and terrace shortcuts, leaving the aisle clear.
 export function markAccess(plan, stations, coordinates) {
-  for (const [i, s] of stations.entries()) {
-    const { x, z, p, type } = s,
-      lift = type === 'lift'
+  for (const s of stations) {
+    if (s.lift) continue
+    const { x, z, p, type } = s
     if (onFlight(plan.key, x, z, 1.122) || (plan.section && x > -106 && z > 66)) continue
     let best = -1,
       yaw = 0
@@ -161,7 +180,7 @@ export function markAccess(plan, stations, coordinates) {
     for (let side of [-1, 1]) {
       part(side * 0.45, (2.94 + ceiling) * 0.5, 0, 0.018, Math.max(0.12, ceiling - 2.94), 0.018, metal)
       label(
-        lift ? '↑↓   Elevator' : '↗   Stairs',
+        type === 'terrace' ? '↑   Rooftop terrace' : '↗   Stairs',
         0,
         2.743,
         side * 0.056,
@@ -174,27 +193,7 @@ export function markAccess(plan, stations, coordinates) {
     }
     part(0, 2.743, 0, wide + 0.015, 0.39, 0.106, 0x222f34)
     part(0, 2.54, 0, wide, 0.041, 0.105, 0xd41b3b)
-    // A continuous flat floor at the transition lets players approach from either side.
-    if (lift) {
-      let v = -0.85
-      for (let k = 0; k < 10; k++) {
-        const [u, t] = point(0, v)
-        if (!insidePlanBounds(u, t) || solid(u, 0, t, 0.21)) break
-        v -= 0.115
-      }
-      if (v < -1.93) continue
-      v += 0.22
-      part(0, 1.16, v, 1.83, 2.32, 0.094, 0x40474e)
-      for (let j of [-1, 1]) {
-        part(j * 0.359, 1.051, v + 0.057, 0.704, 2.1, 0.045, 0x999e9f)
-        part(j * 0.792, 1.14, v + 0.089, 0.145, 2.28, 0.11, 0x697174)
-      }
-      part(0, 2.18, v + 0.066, 0.39, 0.123, 0.066, metal)
-      part(0.039, 2.18, v + 0.109, 0.062, 0.042, 0.02, 0xffcb63, 'lit')
-      part(0.813, 1.145, v + 0.162, 0.099, 0.315, 0.058, metal)
-      for (let q of [-1, 1])
-        part(0.813, 1.145 + q * 0.07, v + 0.202, 0.054, 0.047, 0.024, 0xffdfa3, 'lit')
-    } else {
+    if (type === 'stairs') {
       // Distinctive tread nosings stop at the interactive stair transition.
       for (let j = 0; j < 7; j++) {
         const v = 0.88 - j * 0.28

@@ -349,7 +349,7 @@ function mainDining(y, coordinates, seats) {
 function mezzanine(coordinates, seats, y) {
   const F = coordinates(-608.825, -1.595, angle)
   for (let i = -2; i <= 2; i++) {
-    const [x, z] = F.point(4.421 * i, -1.214)
+    const [x, z] = F.point(4.421 * i, -1.562)
     table(coordinates(x, z, angle), seats, y, angle, 4)
   }
   for (let i = -1; i <= 1; i++) table(coordinates(-605.263 + 5.285 * i, -6.837, 0), seats, y, 0, 5, true)

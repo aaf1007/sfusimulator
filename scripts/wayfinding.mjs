@@ -101,8 +101,10 @@ try {
           for (let angle = 0; angle < 2; angle++)
             for (let i = -2; i <= 2; i++)
               for (let j = -4; j <= 4; j++) {
-                const x = q.x + (angle ? j * 1.63 : i * 1.02),
-                  z = q.z + (angle ? i * 1.02 : j * 1.63)
+                // Even a few millimetres can put a sign on the wrong side
+                // of a grid cell. Route from the exact point we publish.
+                const x = +(q.x + (angle ? j * 1.63 : i * 1.02)).toFixed(2),
+                  z = +(q.z + (angle ? i * 1.02 : j * 1.63)).toFixed(2)
                 const ref = { x, z, angle }
                 if (
                   onFlight(key, x, z, 1.51) ||
@@ -174,7 +176,7 @@ try {
           if (lines.every((q) => !q.length)) continue
           selected.push(s)
           left--
-          rows.push([+s.x.toFixed(2), +s.z.toFixed(2), s.angle, +s.w.toFixed(2), ...lines])
+          rows.push([s.x, s.z, s.angle, +s.w.toFixed(2), ...lines])
         }
       }
       for (const wing of floors.landings.wings) choose(wing)

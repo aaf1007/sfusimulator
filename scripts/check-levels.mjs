@@ -62,7 +62,7 @@ try {
         const [x, z] = indoors.arrival(area.mid)
         if (!lobbyParts.includes(grid.component(g, x, z))) areas.push(area.id)
       }
-      const entry = (plan.access || []).filter(([, x, z]) => grid.component(g, x, z, 1.6) === part)
+      const entry = indoors.landings.stations.filter((station) => station.part === part)
       let image
       if (issues.length || areas.length || list.length) {
         const canvas = document.createElement('canvas')
@@ -92,7 +92,7 @@ try {
           }
         }
         mark(...startAt, '#f80061', 6)
-        for (const [code, x, z] of plan.access) mark(x, z, code === 'lift' ? '#f9f134' : '#5677ae')
+        for (const { type, x, z } of indoors.landings.stations) mark(x, z, type === 'lift' ? '#f9f134' : '#5677ae')
         for (const [n, u, v, x, z, fail] of points) {
           mark(u, v, '#259963')
           mark(x, z, fail ? '#fc0404' : '#152a2e', 2, n)

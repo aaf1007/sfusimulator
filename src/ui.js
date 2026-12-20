@@ -105,7 +105,7 @@ export function interfaceUI({
     target.focus({ preventScroll: true })
     lastFocus = null
   }
-  function open(name) {
+  function open(name, lift) {
     clearTimeout(notice)
     message.classList.remove('visible')
     prompts.hidden = true
@@ -139,6 +139,9 @@ export function interfaceUI({
       visible = seatPicker(panel, game, close, audio)
     } else if (name === 'levels') {
       floors(panel, {
+        lift,
+        allFloors: () => open('levels'),
+        close,
         game,
         atlas,
         pin,
@@ -410,7 +413,7 @@ export function interfaceUI({
       case 'interact':
         if (p.hint?.type === 'board') open('board')
         else if (p.hint?.type === 'shop') open('closet')
-        else if (p.hint?.type === 'levels') open('levels')
+        else if (p.hint?.type === 'levels') open('levels', p.hint.target.lift)
         else if (['door', 'bus', 'exit', 'passage'].includes(p.hint?.type)) travel(() => game.act(pin))
         else if (game.act()) audio.tap()
         return
