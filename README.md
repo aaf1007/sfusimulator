@@ -21,7 +21,7 @@ npm run dev
 
 Open the local URL printed by Vite and choose **Play**. Drag to look around and use **W A S D** to walk. Press **M** to search for a room or landmark, such as **Terry Fox Statue**. First-time players get a three-step tutorial for these controls on a keyboard, touch screen or controller. Skip it at any time or replay it from **Controls**.
 
-For public or invite-only multiplayer, use `npm run online` and visit `http://localhost:8792/`. See [online setup and deployment](docs/online.md) to host a public URL. Vite starts the solo edition.
+For public or invite-only multiplayer, use `npm run online` and visit `http://localhost:8792/`. Vite starts the solo edition. [GitHub Actions](docs/online.md#automatic-deployment) tests pull requests and deploys the public beta when changes reach `main`.
 
 On the hosted site, phones start with smaller textures in **Performance** mode. You can search the whole campus immediately. The game downloads interiors as you approach or select buildings. **Balanced** and **High** restore full-resolution textures. The [standalone HTML](docs/development.md#package-a-build) includes every building for offline play.
 

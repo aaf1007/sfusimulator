@@ -18,6 +18,7 @@ def package(suffix, files):
 
 
 source = [root / s for s in [
+    '.github/workflows/deploy.yml',
     '.gitignore', 'package.json', 'package-lock.json', 'index.html', 'feedback.html',
     'vite.config.js', 'wrangler.jsonc', 'README.md', 'DATA.md', 'FRIENDS.md', 'Room-footprints.csv'
 ]]

@@ -33,7 +33,25 @@ npm run online
 
 Open `http://localhost:8792/`. Use separate browser profiles for separate players. Two tabs sharing a session cookie represent the same identity. The second connection to a room replaces the first. Wrangler stores local data under `.wrangler/`. This development server listens on loopback. Keep it private. The [LAN host](../FRIENDS.md) uses a separate local protocol.
 
-### Deploy a permanent site
+### Automatic deployment
+
+[SFU Simulator on GitHub Actions](https://github.com/aaf1007/sfusimulator/actions/workflows/deploy.yml) checks pull requests targeting `main` without access to the production credentials. It installs the locked dependencies, runs the server tests, builds both editions, checks a temporary local Worker and runs a Wrangler dry run.
+
+Each push to `main` in `aaf1007/sfusimulator`, including a merge, repeats those checks on the actual commit. Deployments run one at a time. Before publishing, the job checks that the commit is still the tip of `main`. It uploads the tested build to the existing `sfu-simulator` Worker and records the commit SHA in Cloudflare. It then checks that the game and feedback page serve the expected JavaScript and that the public room directory works.
+
+If a run fails before upload, the existing site stays live. A failed check **after** upload can mean the new version is already serving players. Inspect the Actions log and Cloudflare deployment history. Retry a transient failure on the current commit, or revert the faulty change on `main` to publish a fix. A code revert does not restore previous Durable Object data.
+
+The GitHub `production` environment allows only the `main` branch. The publish step uses two environment secrets, `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN`. To rotate the token, open Cloudflare **Manage account → Account API tokens**, create a [token for specified Workers](https://developers.cloudflare.com/changelog/post/2026-09-15-granular-worker-permissions/), select only `sfu-simulator` and grant **Editor**. Replace the token under GitHub **Settings → Environments → production**. Verify a deployment before revoking the previous token. Keep `MODERATOR_KEY` in Cloudflare. The workflow does not need that key.
+
+### Add a custom domain
+
+1. Choose an unused hostname on an active domain in the same Cloudflare account. Check for existing DNS records first. Avoid replacing a site that already uses that hostname.
+2. Open **Workers & Pages → sfu-simulator → Settings → Domains & Routes → Add → Custom Domain**. Enter the hostname and choose **Add Custom Domain**. [Cloudflare configures DNS and HTTPS](https://developers.cloudflare.com/workers/configuration/routing/custom-domains/). Keep the existing Worker name and leave the workers.dev address enabled.
+3. On the new address, check solo play, a private party and `/feedback`. Update the public links, QR codes and the workflow's `CAMPUS_SITE` once the new address works. Managing the domain in the dashboard keeps DNS permissions out of GitHub.
+
+The game uses the current hostname for passkeys. An existing passkey for the workers.dev address cannot sign in on an unrelated domain. Cookies and local progress are also separate. Keep the original address available to existing players and use one consistent address for new invitations.
+
+### First deployment or manual recovery
 
 Use a Cloudflare account with a workers.dev subdomain. The project uses SQLite-backed Durable Objects and does not require a billing upgrade. Check existing deployments before choosing the Worker name. The default in `wrangler.jsonc` is `sfu-simulator`. Keep the name and public hostname stable once people register passkeys.
 
@@ -124,7 +142,7 @@ A refused join shows one of these messages with **Continue solo**, **Try again**
 | Chosen room full | Campus full. Try another campus or play solo. |
 | Join rate limit reached | Too many players are joining. Try again shortly or explore solo. |
 
-To change a limit, edit `wrangler.jsonc` and run `npm run deploy`. A [code update](https://developers.cloudflare.com/durable-objects/concepts/durable-object-lifecycle/#code-updates) can restart active rooms, so connected players may need to reconnect. Then check the result.
+To change a limit, edit `wrangler.jsonc` and merge the change into `main`. Wait for the deployment to finish. A [code update](https://developers.cloudflare.com/durable-objects/concepts/durable-object-lifecycle/#code-updates) can restart active rooms, so connected players may need to reconnect. Then check the result.
 
 ```sh
 npm run moderate -- capacity
@@ -156,6 +174,7 @@ All the following test commands own their Worker, create isolated temporary SQLi
 
 | Command | What it checks |
 | --- | --- |
+| `node scripts/test-online.mjs --smoke` | After `npm run build`, checks the game and feedback entry scripts against the build and reads the room directory on an isolated local Worker. No browser download is required. |
 | `npm run test:online` | Real Worker requests and WebSockets, moderation, two isolated browsers, virtual passkeys, private and public rooms, friends, boards, games, reconnect, feedback and solo fallback. |
 | `npm run test:capacity` | Limits the fixture to four players and two rooms. Races public and private joins for the last seats, then checks that refused visitors get no guest session and that a player can replace their own connection at capacity. On a touch phone, checks **Try again** and **Continue solo**, that nothing retries on its own and that a pasted invitation survives a rate-limited retry. |
 | `npm run test:feedback` | Opens `/feedback` on a phone-sized page. Checks that it loads no 3D assets, keeps the draft after a failed send, sends no cookie and stores only the volunteered fields. Also checks origin and validation errors, operator listing and removal, **Give feedback** in the pause menu and **Report a loading problem** without WebGL. |

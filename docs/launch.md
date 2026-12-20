@@ -22,7 +22,7 @@ Use checks 1–6 to prepare for the private test. Use the playtest results and c
 | Gate | How to check | Passes when |
 | --- | --- | --- |
 | 1. Tests | `npm test`, `npm run test:online`, `npm run test:capacity`, `npm run test:https` and `npm run test:webkit` | Every command finishes without a failure on the release commit. `test:online` includes the feedback check. |
-| 2. Deployment | Open the current site. For a new release, build first, run `npx wrangler deploy --dry-run` and deploy once with `npm run deploy`. | The live URL shows the title screen over HTTPS on a phone using cellular data and on a laptop using Wi-Fi. |
+| 2. Deployment | For a new release, merge into `main` and check the [automatic deployment](online.md#automatic-deployment). Open the live site. | The live URL shows the title screen over HTTPS on a phone using cellular data and on a laptop using Wi-Fi. |
 | 3. Feedback | Run `npm run test:feedback` locally. Open `/feedback` on a phone. | The form sends a response. With WebGL disabled in the test browser, **Report a loading problem** opens the same form. A note containing a link is refused with an explanation. |
 | 4. Limits | `npm run moderate -- capacity` | `maxPlayers` is 128, `maxRooms` is 32 and `paused` is false. |
 | 5. Private party | `CAMPUS_SITE=https://sfu-simulator.antonflorendo7.workers.dev node scripts/check-friends.mjs --online` | The check passes. It uses two guests in a private party and never joins a public room. |
@@ -119,7 +119,7 @@ read -rs MODERATOR_KEY && export MODERATOR_KEY
 
 During the playtest, run `capacity` and `reports` every ten minutes. A player whose connection drops abruptly can stay counted for up to about 90 seconds. Afterwards, copy counts and anonymized notes into the scorecard, remove rehearsal feedback and dismiss test reports. Keep the terminal output private.
 
-To pause or resize online play, edit the limits in `wrangler.jsonc` and run `npm run deploy`. A value of `"0"` pauses new joins, while players who hold a seat can reconnect to it. A [code update](https://developers.cloudflare.com/durable-objects/concepts/durable-object-lifecycle/#code-updates) can restart active rooms, so connected players may need to reconnect. Run `capacity` afterwards, because an invalid value also pauses online play. See [capacity limits](online.md#capacity-limits).
+To pause or resize online play, edit the limits in `wrangler.jsonc` and merge into `main`. A value of `"0"` pauses new joins, while players who hold a seat can reconnect to it. A [code update](https://developers.cloudflare.com/durable-objects/concepts/durable-object-lifecycle/#code-updates) can restart active rooms, so connected players may need to reconnect. Run `capacity` after deployment, because an invalid value also pauses online play. See [capacity limits](online.md#capacity-limits).
 
 ### If a post draws a crowd
 

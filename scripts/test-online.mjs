@@ -115,6 +115,7 @@ async function check(script, ...options) {
 try {
   await ready()
   if (secure) await check('check-hosted')
+  else if (process.argv.includes('--smoke')) await check('check-release')
   else if (process.argv.includes('--invite')) await check('check-friends', '--online')
   else if (process.argv.includes('--feedback')) await check('check-feedback')
   else if (capacityTest) await check('check-capacity')
