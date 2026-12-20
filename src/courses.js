@@ -153,7 +153,7 @@ export function planFor(id, atlas) {
     case 'bus':
       return {
         start: point('east'),
-        targets: [{ kind: 'point', x: 263.5, z: -19.36, title: 'Bay 1 · 145' }],
+        targets: [{ ...point('bay-1'), title: 'Bay 1 · 145' }],
       }
     case 'hunt':
       return { start: point('east'), targets: clues.map(([key, clue]) => ({ ...point(key), clue })) }

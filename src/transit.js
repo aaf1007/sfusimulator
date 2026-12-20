@@ -1,4 +1,5 @@
-import { PI, box, wall, cyl, sign, beam, spot, metal, glass, stone, slab, layer } from './kit.js'
+import { PI, box, wall, cyl, sign, spot, metal, layer } from './kit.js'
+import { busBays } from './bus-bays.js'
 import { block, terrain } from './space.js'
 import { bench, bin, lamp } from './garden.js'
 
@@ -85,7 +86,8 @@ function bus(x, z, yaw, rapid = false) {
     part(-1.32, 0.379, v, 0.165, 0.142, 1.36, 0xe9b335)
   }
 }
-function bay(x, z, number, route, yaw, link) {
+function bay({ key, pole: [x, z], approach, number, route, stop, link }) {
+  const yaw = Math.atan2(approach[0] - x, approach[1] - z)
   const y = terrain(x, z),
     s = Math.sin(yaw),
     c = Math.cos(yaw),
@@ -109,39 +111,50 @@ function bay(x, z, number, route, yaw, link) {
       '#183045',
     )
   }
+  // The stop code faces both directions along the platform.
+  box(x, y + 2.305, z, 0.56, 0.227, 0.104, ink, 'plain', yaw)
+  for (const side of [-1, 1])
+    sign(
+      stop,
+      x + s * side * 0.056,
+      y + 2.305,
+      z + c * side * 0.056,
+      0.54,
+      0.213,
+      side > 0 ? yaw : yaw + PI,
+      '#173654',
+    )
   block(x, y + 1, z, 0.19, 2, 0.19)
-  if (link) stops.push({ x, y, z, yaw, link })
+  if (link) stops.push({ x, y, z, yaw, link, key })
+}
+function shelter(x, z) {
+  const y = terrain(x, z)
+  bench(x, y, z, PI / 2, 3.38, true)
+  bin(x, terrain(x, z - 3.61), z - 3.61)
+  const glass = 0x8da9b5
+  for (const side of [-1, 1]) {
+    const edge = z + side * 2.55
+    wall(x - 0.63, y + 1.48, edge, 0.115, 2.96, 0.12, metal)
+    wall(x + 0.68, y + 1.56, edge, 0.1, 2.83, 0.12, metal)
+    wall(x + 0.03, y + 1.42, edge, 1.25, 2.42, 0.048, glass, 'clearRail')
+    for (const h of [0.21, 1.21, 2.64]) box(x + 0.03, y + h, edge, 1.36, 0.06, 0.084, metal, 'plain')
+  }
+  const rear = x - 0.63
+  wall(rear, y + 1.45, z, 0.051, 2.4, 5.07, glass, 'clearRail')
+  for (const h of [0.24, 1.22, 2.64]) box(rear, y + h, z, 0.084, 0.056, 5.1, metal, 'plain')
+  for (const d of [-0.85, 0.85]) box(rear, y + 1.49, z + d, 0.083, 2.93, 0.073, metal, 'plain')
+  box(x + 0.09, y + 3.01, z, 2.01, 0.19, 5.78, ink, 'plain')
+  box(x + 0.09, y + 2.9, z, 0.33, 0.062, 4.31, 0xffedc4, 'lit')
 }
 export function transit() {
   layer('out')
   bus(267, -26.74, 0.005)
   bus(277.55, -31.55, 0.012, true)
-  bay(263.5, -20.5, 1, '145', 0, 'west')
-  bay(274.2, -24.1, 2, 'R5  N35', 0, 'west')
-  bay(282.28, -17.62, 3, '143', 0, 'west')
-  bay(366.42, 7.58, 4, '144', 0, 'west')
-  // Only the uphill platform takes riders back to the main exchange.
-  bay(-280, -49.6, 1, 'OUTBOUND', PI / 2)
-  bay(-263.4, -47.9, 2, 'SFU EXCHANGE', -PI / 2, 'east')
-  for (const [x, z] of [
-    [273.72, -27.72],
-    [281.6, -22.55],
-    [289.41, -21.83],
-    [262, -28],
-  ]) {
-    const y = terrain(x, z)
-    bench(x, y, z, -PI / 2, 3.38, true)
-    bin(x, y, z + 2.21)
-    for (let j of [-1, 1]) {
-      wall(x + 0.72, y + 1.53, z + 2.52 * j, 0.12, 3.07, 0.12, metal)
-      box(x + 0.69, y + 1.82, z + 2.56 * j, 1.55, 1.62, 0.07, 0x44626e, 'glass')
-    }
-    box(x, y + 3.06, z, 2.34, 0.22, 6.05, 0x353e48, 'plain')
-    box(x, y + 2.94, z, 0.38, 0.065, 4.31, 0xffedc4, 'lit')
-  }
+  for (const platform of busBays) bay(platform)
+  // Leave a continuous path along the kerb from either end of each island.
+  shelter(261.95, -28.03)
+  shelter(272.94, -27.72)
+  shelter(281.03, -22.55)
+  shelter(289.22, -21.83)
   for (let i = 0; i < 4; i++) lamp(296.18, terrain(296.18, -48 + i * 12), -48 + i * 12, 6.32)
-  for (let i = 0; i < 10; i++) {
-    let x = 300 + i * 0.94
-    box(x, terrain(x, -18) + 0.045, -18, 0.58, 0.074, 4.02, 0xe5e3cf, 'plain')
-  }
 }

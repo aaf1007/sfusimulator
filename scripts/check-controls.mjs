@@ -190,6 +190,35 @@ try {
     await sprint(false)
   }
   console.log('Second-finger pause and joystick recovery passed in portrait and landscape')
+
+  await phone.locator('.locator[data-act=map]').tap()
+  for (const [width, height] of [
+    [320, 568],
+    [568, 320],
+  ]) {
+    await phone.setViewportSize({ width, height })
+    for (const address of ['9388 Tower Road', '8761 University Crescent']) {
+      await phone.locator('#finder').fill(address)
+      const card = phone.locator('.selected-place')
+      await card.waitFor({ state: 'visible' })
+      assert.ok((await card.innerText()).includes(address), address)
+      const readable = await card.evaluate((el) => {
+        // Fractional line heights can round up by one pixel in scrollHeight.
+        const fits = (node) =>
+          node.scrollWidth <= node.clientWidth && node.scrollHeight <= node.clientHeight + 1
+        const tappable = (node) => {
+          const { x, y, width, height } = node.getBoundingClientRect()
+          return node.contains(document.elementFromPoint(x + width / 2, y + height / 2))
+        }
+        return (
+          [...el.querySelectorAll('b, span')].every(fits) &&
+          [...el.querySelectorAll('button')].every(tappable)
+        )
+      })
+      assert.ok(readable, width + 'px destination card for ' + address)
+    }
+  }
+  console.log('Full addresses and map actions fit on small phones')
   assert.deepEqual(errors, [])
 } finally {
   await browser.close()

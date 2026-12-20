@@ -758,9 +758,7 @@
   }
   .selected-place b,
   .selected-place span {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    overflow-wrap: anywhere;
   }
   .selected-place b {
     font-size: 13px;

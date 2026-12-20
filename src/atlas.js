@@ -1,6 +1,7 @@
 import { workshopCourses } from './math-workshops.js'
 import { PI } from './kit.js'
 import { entrances } from './mall.js'
+import { busBays } from './bus-bays.js'
 import { park as parkCourt, school as schoolCourt } from './bolton.js'
 import { exteriors } from './landmarks.js'
 import { roomName } from './inside.js'
@@ -102,7 +103,7 @@ export const scenes = [
   ['east', 'East walk', 'Strand Hall', 103.25, -3.98, -PI / 2, 'Strand Hall east campus'],
   ['gathering', 'First Peoples’ Gathering House', 'East walk', 197, -4, 2.3, 'FPGH'],
   ['gallery', 'Gibson Art Museum', 'East walk', 225, 1.34, 0.23, 'GAM gallery art'],
-  ['transit', 'SFU Exchange', 'Main bus loop', 264.1, -12.38, -0.78, 'Transit 145 R5 143 N35'],
+  ['transit', 'SFU Exchange', 'Main bus loop', 264.1, -12.38, -0.78, 'Transit bus terminal'],
   [
     'rain-garden',
     'Rain Garden',
@@ -144,24 +145,6 @@ export const scenes = [
     PI + 0.142,
     'DIS1 Fraser International College FIC',
   ],
-  [
-    'west-transit',
-    'Transportation Centre bus stops',
-    'Bay 2 · To SFU Exchange',
-    -266.3,
-    -47.9,
-    -PI / 2,
-    'TC buses 52806',
-  ],
-  [
-    'bay-4',
-    'SFU Exchange Bay 4',
-    '144 · University High Street',
-    366.42,
-    4.85,
-    PI,
-    'Bay 4 144 Metrotown 60662',
-  ],
   ['housing', 'Residence & Housing', 'West campus', -730, 6, 2.34, 'West residences towers'],
   ['univercity', 'UniverCity', 'Cornerstone Mews', 446, 46.5, 1.25, 'Shops village'],
   ['bolton', 'Richard Bolton Park', 'UniverCity', 609, -142, -0.45, 'playgrounds picnic swings slide'],
@@ -201,6 +184,36 @@ export const scenes = [
   aliases,
   kind: 'point',
 }))
+for (const bay of busBays) {
+  const {
+    key,
+    pole,
+    approach: [x, z],
+    number,
+    route,
+    stop,
+    subtitle,
+    link,
+  } = bay
+  const station = link === 'west' ? 'SFU Exchange' : 'Transportation Centre'
+  scenes.push({
+    id: 'point/' + key,
+    kind: 'point',
+    key,
+    title: station + ' Bay ' + number,
+    subtitle,
+    x,
+    z,
+    yaw: Math.atan2(x - pole[0], z - pole[1]),
+    pitch: 0.24,
+    // At Bay 3 a lamp stands to the left of the sign.
+    thirdYaw: key === 'bay-3' ? 0.52 : -0.52,
+    thirdPitch: -0.084,
+    // Finish the route in reach of the sign, including from the far sidewalk.
+    arrivalRadius: 0.66,
+    aliases: `Bay ${number} ${stop} ${route} ${subtitle}`,
+  })
+}
 export const roomTypes = {
   single: 'Individual study room',
   group: 'Group study room',
@@ -259,7 +272,20 @@ const placeAliases = {
     'Transit loop',
     'SFU Transit loop',
   ],
-  'west-transit': ['West bus loop', 'Lower bus loop', 'West transit loop', 'TC bus loop'],
+  'bay-1': ['Bay 1', 'SFU Transit Exchange Bay 1', 'Production Way', 'Production Way University'],
+  'bay-2': ['Bay 2', 'SFU Transit Exchange Bay 2', 'RapidBus', 'NightBus', 'Hastings Street'],
+  'bay-3': ['Bay 3', 'SFU Transit Exchange Bay 3'],
+  'bay-4': ['Bay 4', 'SFU Transit Exchange Bay 4'],
+  'west-outbound': ['TC Bay 1', 'SFU Transportation Centre Bay 1'],
+  'west-transit': [
+    'TC Bay 2',
+    'SFU Transportation Centre Bay 2',
+    'Transportation Centre bus stops',
+    'West bus loop',
+    'Lower bus loop',
+    'West transit loop',
+    'TC bus loop',
+  ],
   residence: ['Residence', 'Residences'],
   corner: ['University High Street', 'University High St', 'Cornerstone Building'],
   scope: ['Science Courtyard', 'Science plaza'],
@@ -594,7 +620,8 @@ export function atlas(indoors, interiors, outlines = [], sports = []) {
     if (x > -490 && x < -296 && z > 70 && z < 181) return ['Terry Fox Field', 'SFU Stadium']
     if (x >= -323 && x < -244 && Math.abs(z) < 44) return ['Transportation Centre', 'Rotunda']
     const building = buildingAt(x, z)
-    if (building) return [building.title, building.kind === 'point' ? building.subtitle : 'Burnaby campus']
+    if (building)
+      return [building.title, building.kind === 'point' ? building.subtitle : 'Burnaby campus']
     if (z > 66 && z < 166 && x > -91 && x < 169) return ['Shrum Science Centre', 'South campus']
     if (x > 76 && x < 249 && z > -14 && z < 9) return ['East walk', 'East campus']
     if (x >= 252 && x <= 306 && z < 0 && z > -54) return ['SFU Exchange', 'East campus']

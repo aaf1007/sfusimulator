@@ -273,8 +273,6 @@ export function explorer({ camera, atlas, data, setFloor, outfit, settings, audi
         scope: -0.075,
         commons: -0.126,
         west: 0.081,
-        'west-transit': 0.23,
-        'bay-4': 0.22,
         'discovery-park': 0.035,
         housing: 0.22,
         univercity: 0.08,
@@ -288,13 +286,14 @@ export function explorer({ camera, atlas, data, setFloor, outfit, settings, audi
         grove: -0.087,
         gallery: -0.054,
       }
-      // Leave the sculpture clear of the avatar’s silhouette in third person.
-      const offset = item.key === 'memorial' && p.groundView === 'third' ? -0.417 : 0
+      // Keep nearby signs and sculptures clear of the avatar's silhouette.
+      const third = p.groundView === 'third'
+      const offset = item.key === 'memorial' ? -0.417 : (item.thirdYaw ?? 0)
       locate(
         x,
         z,
-        (item.yaw ?? 0) + offset,
-        pitch[item.key] ?? item.pitch ?? -0.168,
+        (item.yaw ?? 0) + (third ? offset : 0),
+        (third ? item.thirdPitch : undefined) ?? pitch[item.key] ?? item.pitch ?? -0.168,
         p.groundView,
         footing(x, z, item.y),
       )

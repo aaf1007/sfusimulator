@@ -28,7 +28,10 @@ import { terrain, block, inPolygon } from './space.js'
 import { dressElevation, exteriorProfile, waterTower } from './mountain.js'
 import { streetscapes, streetside } from './high-street.js'
 import { bench, lamp, deciduous } from './garden.js'
+import { exchangeShelters } from './bus-bays.js'
+
 const handmade = new Set([
+  ...exchangeShelters,
   '87234462',
   '87234465',
   '104324',
