@@ -32,10 +32,12 @@ export function stadiumRoof(x, z) {
 
 // Leave a stacked walkway or entrance at the end that connects to
 // the grid. Its other level can share the same map coordinates.
+const saywellTurn = { x: 75.52, y: -2.851, z: -64.971 }
 const halpernTurn = { x: -77.5, y: -6, z: -69.5 }
 const residenceTurn = { x: -486.9, y: -9.35, z: -19.29 }
 const visitorTurn = { x: -477.76, z: -22.5 }
 export function entranceTurn({ x, y, z }) {
+  if (y < -1 && x > 72.3 && x < 78.51 && z > -68.1 && z < -65.72) return saywellTurn
   if (y > -10 && x > -488.22 && x < -485.58 && z < -20 && z > -51.28) return residenceTurn
   if (y < -11 && x > -483.45 && x < -472.07 && z > -21 && z < -14.6) return visitorTurn
   if (y < -2.3 && x > -77 && x < -70.6 && z > -71.5 && z < -67.3) return halpernTurn

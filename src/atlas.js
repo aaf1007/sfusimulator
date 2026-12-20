@@ -260,6 +260,21 @@ for (const bay of busBays) {
     aliases: `Bay ${number} ${stop} ${route} ${subtitle}`,
   })
 }
+scenes.push({
+  id: 'point/clinic',
+  kind: 'point',
+  key: 'clinic',
+  title: 'Clinical Psychology Centre',
+  subtitle: 'Saywell Hall · SWH 9044 entrance',
+  aliases: 'CPC SWH9044 SWH 9044 Clinical Psychology Center',
+  x: 176.579,
+  y: -0.886,
+  z: -64.957,
+  yaw: -0.076,
+  pitch: 0.126,
+  thirdPitch: -0.087,
+  arrivalRadius: 1.08,
+})
 export const roomTypes = {
   single: 'Individual study room',
   group: 'Group study room',
@@ -351,6 +366,7 @@ const placeAliases = {
   'novo-i-north': ['Novo 1 North Tower'],
   'novo-i-south': ['Novo 1 South Tower'],
   corner: ['University High Street', 'University High St', 'Cornerstone Building'],
+  'saywell-west': ['SWH west', 'SWH 9000 entrance', 'Strand Hall court to Saywell Hall'],
   'saywell-north': ['SWH north', 'Saywell Hall north entrance', 'North Parking Lot to Saywell Hall'],
   'shrum-9000': ['SSC 9000', 'Shrum 9000', 'Shrum Science 9000'],
   'biology-9000': ['Biology 9000', 'Shrum Biology 9000', 'SCB 9000', 'SSCB 9000'],
@@ -700,6 +716,14 @@ export function atlas(indoors, interiors, outlines = [], sports = []) {
   }
   const buildingAt = campusBuildings(outlines, buildings, byCode, places, sports)
   const place = (x, z, y) => {
+    if (x >= 186.47 && x <= 193 && z > -65.88 && z < -61.5 && y > 2.86 && y < 3.4)
+      return ['Saywell Hall', 'Clinic stairs']
+    if (x > 148.96 && x < 186.47 && z > -67.64 && z < -63.7 && y < 3.288) {
+      if (x < 178.18 && y < 0.38) return ['Clinical Psychology Centre', 'Saywell Hall · 9000 entrance']
+      if (z > -65.87 && x >= 178.18) return ['Saywell Hall', 'Clinic stairs']
+    }
+    if (x > 68 && x < 192.74 && z > -68.09 && z < -65.78 && y > 1.94 && y < 3.27)
+      return ['Saywell Hall', 'AQ walkway']
     const balcony = balconyAt({ x, z, y })
     if (balcony)
       return balcony.side > 0
@@ -758,6 +782,10 @@ export function atlas(indoors, interiors, outlines = [], sports = []) {
     if (portal?.level.startsWith('MBC-'))
       return [indoors[portal.level].name, levelName(portal.level, indoors[portal.level]) + ' entrance']
     if (portal) return [indoors[portal.level].name, 'Entrance']
+    if (x > 72.08 && x < 92.35 && z > -67.98 && z < -51.64 && y < 0)
+      return ['Strand Hall court', 'Saywell Hall · 9000 walkway']
+    if (x >= 92.35 && x < 124.1 && z > -73.1 && z < -65.65 && y < 0.5)
+      return ['Saywell Hall', 'Under the AQ walkway']
     if (inSouthCorridor(x, z, y) && x >= -326.47)
       return [x < -244 ? 'Transportation Centre' : 'Central Parkade', 'South corridor']
     if (y > -0.4 && z >= -100.61 && z <= -80.33 && x >= -77.12 && x <= -47.71)
@@ -797,7 +825,9 @@ export function atlas(indoors, interiors, outlines = [], sports = []) {
     if (x >= 252 && x <= 306 && z < 0 && z > -54) return ['SFU Exchange', 'East campus']
     let best = 45,
       item
-    for (let a of scenes) {
+    for (const a of scenes) {
+      // A nearby entrance on another deck is a poor district label.
+      if (a.y != null && Math.abs(y - a.y) > 1.84) continue
       const d = Math.hypot(x - a.x, z - a.z)
       if (d < best) {
         item = a

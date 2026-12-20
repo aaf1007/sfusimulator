@@ -1,7 +1,7 @@
 // The Arts and Social Sciences Complex wraps one landscaped court.
 // Saywell is two storeys. Blusson rises one storey higher to the east.
 import { PI, box, wall, cyl, slab, sign, blob, stair, seedFor, rand, pick, tint } from './kit.js'
-import { block, floor } from './space.js'
+import { block } from './space.js'
 import { bench, lamp, hedge, bin } from './garden.js'
 import { gardenWater } from './garden-water.js'
 import { entry } from './mall.js'
@@ -39,6 +39,7 @@ function skin(x, z, angle, length, start, levels, court, overhang = false) {
     0.7,
     angle,
   )
+  const frontGallery = angle === 0 && z > -69 && z < -67 && x < 193
   const n = Math.round(length / 1.517),
     pitch = length / n
   for (let j = start; j < levels; j++) {
@@ -69,9 +70,16 @@ function skin(x, z, angle, length, start, levels, court, overhang = false) {
         }
       }
     }
-    if (!overhang) continue
+    if (!overhang || (frontGallery && j === 0)) continue
     const capY = high - 0.866
-    part(0, capY, 0.935, length + 0.223, 0.076, 2.064, 0x6c7e81, 'skylight', 0.044)
+    // The sun screen along the south gallery is an open bank of
+    // aluminium blades. The bright strips are visible from the AQ.
+    if (frontGallery) {
+      for (let i = 0; i < 10; i++) {
+        const v = 0.158 + i * 0.197
+        part(0, capY - 0.069 * v + 0.046, v, length + 0.037, 0.051, 0.143, silver, 'plain', 0.169)
+      }
+    } else part(0, capY, 0.935, length + 0.223, 0.076, 2.064, 0x6c7e81, 'skylight', 0.044)
     for (const v of [0.122, 0.847, 1.961])
       part(0, capY - 0.069 * v, v, length + 0.019, 0.077, 0.089, steel)
     for (let k = 0; k <= n; k++) {
@@ -145,7 +153,28 @@ function range(left, right, back, front, levels, roof, facades, green = true) {
   }
 }
 // Bridge linking the library side of the AQ to the covered gallery.
+function lowerWing() {
+  // Lounge 9080 fills the west bays under the glazed bridge. Only the
+  // narrow corridor on its north side continues past the light well.
+  wall(82.384, -0.899, -70.594, 19.036, 6.962, 4.861, darkGlass, 'glass')
+  wall(85.311, -0.813, -67.428, 13.241, 5.093, 1.55, concrete, 'aggregate')
+  wall(99.464, -0.899, -72.29, 15.164, 6.962, 1.379, darkGlass, 'glass')
+  // The grade drops toward the loading lane. Return the concrete
+  // sill around the corner and keep the glazing above it.
+  wall(91.952, -2.817, -69.276, 0.41, 3.87, 4.938, concrete, 'aggregate')
+  wall(99.591, -2.817, -72.191, 15.297, 3.87, 1.602, concrete, 'aggregate')
+  for (const y of [-0.886, 1.776, 2.506]) {
+    box(91.928, y, -69.843, 0.174, 0.117, 3.525, silver, 'plain')
+    box(99.449, y, -71.56, 15.225, 0.117, 0.153, silver, 'plain')
+  }
+  for (let i = 0; i <= 10; i++)
+    box(91.946 + i * 1.506, 0.844, -71.553, 0.073, 3.412, 0.159, frame, 'plain')
+  for (let i = 0; i < 3; i++)
+    box(91.945, 0.844, -68.195 - i * 1.133, 0.161, 3.412, 0.073, frame, 'plain')
+}
+
 function bridge() {
+  lowerWing()
   const left = 73.173,
     right = 124.07,
     x = (left + right) / 2,
@@ -388,39 +417,14 @@ function equipment() {
   roofVent(200.174, 6.287, -125.92, 2.1, 1.964)
 }
 function approach() {
-  const start = 160,
-    end = 192.832,
-    x = (start + end) / 2,
-    span = end - start,
-    west = 2.13
-  const rise = lobby - west,
-    z = -65.573,
-    d = 5.182
-  slab(142.024, west, z, 36.02, d, concrete, 'tile', 0.54)
-  box(
-    x,
-    (lobby + west) / 2 - 0.257,
-    z,
-    Math.hypot(span, rise),
-    0.514,
-    d,
-    concrete,
-    'tile',
-    0,
-    0,
-    Math.atan2(rise, span),
-  )
-  floor(x, z, span, d, (west + lobby) / 2, rise / span)
-  slab(220.793, lobby, z, 36.703, d, concrete, 'tile', 0.592)
+  slab(220.793, lobby, -65.573, 36.703, 5.182, concrete, 'tile', 0.592)
   // SFU's North Parking Lot route meets the 9000 hall at the north facade.
   // Join the sidewalk to the entrance without a step up to the lobby.
   slab(139.7, lowest, -136.93, 6.36, 2.18, concrete, 'tile')
   ramp(139.7, -139.18, 6.36, 2.32, -1.062, lowest, false, concrete)
   slab(242.23, lowest, -138.001, 8.881, 4.283, concrete, 'tile', 0.295)
-  for (const x of [135.26, 151.531, 167.769, 183.761, 210.143, 224.427]) {
-    const y = west + Math.min(1, Math.max(0, (x - start) / span)) * rise
-    lamp(x, y, -63.365, 3.896)
-  }
+  lamp(135.26, 2.13, -63.365, 3.896)
+  for (const x of [190.336, 210.143, 224.427]) lamp(x, lobby, -63.365, 3.896)
 }
 export function arts(water) {
   seedFor('Arts and Social Sciences')

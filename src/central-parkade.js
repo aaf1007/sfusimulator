@@ -102,12 +102,19 @@ export function centralParkade(entry) {
   }
   sign('Central Parkade', -206.47, level + 1.85, south - 0.048, 3.24, 0.535, PI, '#a51c31')
   sign('↑↓   TC elevator   →', -206.47, level + 1.379, south - 0.048, 3.24, 0.393, PI, '#343536')
-  const x = west + 0.11
-  for (const side of [-1, 1])
-    box(x, level + 2.935, 15.61 + side * 1.096, 0.046, 0.31, 0.041, frame, 'plain')
-  wall(x, level + 2.571, 15.61, 0.161, 0.517, 2.98, frame, 'plain')
-  sign('Central Parkade', x - 0.089, level + 2.575, 15.61, 2.91, 0.464, -PI / 2, '#a51c31')
-  sign('↑↓   TC elevator   ↑', x + 0.089, level + 2.575, 15.61, 2.91, 0.464, PI / 2, '#343536')
+  // Hang directions just below the soffit, clear of the corner column.
+  // At the Bookstore the sign at the far end of the aisle is 20 m away.
+  const centre = level + 2.716
+  for (const [x, text] of [
+    [west + 0.84, 'Central Parkade'],
+    [-197.8, 'MBC 2000   ↑'],
+  ]) {
+    for (const side of [-1, 1])
+      box(x, level + 3.007, 15.61 + side * 1.096, 0.046, 0.165, 0.041, frame, 'plain')
+    wall(x, centre, 15.61, 0.161, 0.517, 2.98, frame, 'plain')
+    sign(text, x - 0.089, centre, 15.61, 2.91, 0.464, -PI / 2, '#a51c31')
+    sign('↑↓   TC elevator   ↑', x + 0.089, centre, 15.61, 2.91, 0.464, PI / 2, '#343536')
+  }
   sign('MBC   →', east - 0.018, level + 1.929, 15.34, 2.49, 0.579, -PI / 2, '#343536')
   const door = entry('MBC-02', 'Maggie Benston Centre   /   2000', -192.74, level, 17.96, PI, 2)
   door.guideName = 'MBC 2000'

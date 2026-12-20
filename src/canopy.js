@@ -4,6 +4,26 @@ import * as T from 'three'
 import { night, haze, sunDir, climate } from './kit.js'
 import { airShader, airUniforms } from './air.js'
 
+// Use the same crown for the scene, campus map and baked shadows.
+export function treeSize(x, z, height) {
+  // A green roof over the AQ–Saywell link was picked up as a tree.
+  if (x === 103 && z === -70) return [0, 0]
+  if (x >= -12 && x < 0.5 && z >= 217 && z < 229) {
+    const h = height * (z < 224 ? 0.28 : 0.47)
+    return [h, h * 0.612]
+  }
+  // Thin overhanging crowns beside entrances and access paths.
+  const pruned =
+    (x === -604 && z === -54) ||
+    (x === -525 && z === 34) ||
+    ((x === 88 || x === 99) && z === -63) ||
+    (x === 145 && z === -112) ||
+    (x === 146 && z === -107) ||
+    (x === 150 && z === 87) ||
+    (x >= 176 && x < 271 && z >= 212 && z < 224)
+  return [height, pruned ? height * 0.51 : height]
+}
+
 export function skylineTrees(group, atlas, trees) {
   const origin = new T.Vector3(),
     cutoff = { value: 192 }

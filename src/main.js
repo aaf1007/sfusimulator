@@ -22,6 +22,7 @@ import { southeast } from './southeast.js'
 import { shrum } from './shrum.js'
 import { applied } from './applied.js'
 import { arts } from './arts.js'
+import { saywellWalk } from './saywell-walk.js'
 import { northCampus } from './north.js'
 import { street } from './street.js'
 import { bakeLamps } from './lamps.js'
@@ -166,6 +167,7 @@ export async function boot(progress) {
   shrum()
   southeast()
   technology()
+  saywellWalk()
   for (const mirror of gardenMirrors) reflection(mirror, renderer, () => settings.quality)
   reflection(ballroomWindow, renderer, () => settings.quality)
   roofTerrace(indoors['TC-RF'])

@@ -347,13 +347,14 @@ function blusson() {
   }
   for (let t of [255, 259.05, 268.17, 273]) wall(t, 7.13, -69.13, 0.63, 7.9, 0.63, pale)
   entry('BLU-200', 'Blusson Hall', 263.5, 3.12, -77.22, 0, 3)
-  entry('SWH-200', 'Saywell Hall', 141.3, 2.13, -67.43, 0, 2)
+  entry('SWH-200', 'Saywell Hall', 141.3, 2.13, -67.64, 0, 2)
   wall(263, 3.84, -66.39, 8.2, 1.62, 0.63, 0xd1d5d2)
   sign('Blusson Hall', 263, 3.99, -66.036, 7.33, 0.99, 0, null, '#1c3642', '500')
   for (let j = 0; j < 4; j++) {
-    let u = 156 + j * 8
+    const u = 156 + j * 8
     deciduous(u, terrain(u, -60), -60, 8, pick([0xae311b, 0xcf461e, 0xe85e2c]))
-    bench(u, terrain(u, -62), -62, PI, 3.9)
+    // Face the lawn, clear of the mulch and the cut for the clinic stairs.
+    bench(u, terrain(u, -58.84), -58.84, 0, 3.9)
   }
 }
 export function east() {
@@ -385,15 +386,18 @@ function lightCourt() {
   box(72.047, 2.123, -50.28, 0.563, 0.092, 34.47, pale)
   // The planted strip along the east gallery ends before the turn
   // toward Saywell. Its rim and hedge share one continuous footprint.
-  const planter = -49.84
-  box(71.753, 2.294, planter, 1.062, 0.44, 32.72, grey)
-  box(71.753, 2.511, planter, 1.115, 0.088, 32.75, pale)
-  block(71.753, 2.592, planter, 1.115, 1.045, 32.75)
-  hedge(71.753, planter, 0.966, 32.56, 0.589, 2.526, 0x566433)
+  const planter = -49.64
+  box(71.753, 2.294, planter, 1.062, 0.44, 32.32, grey)
+  box(71.753, 2.511, planter, 1.115, 0.088, 32.35, pale)
+  block(71.753, 2.592, planter, 1.115, 1.045, 32.35)
+  hedge(71.753, planter, 0.966, 32.16, 0.589, 2.526, 0x566433)
   // Retaining edges around the sunken court.
   for (let [x, z, w, d, hgt] of [
-    [82.125, -66.621, 20.78, 0.396, 1.51],
-    [92.107, -49.71, 0.44, 34.72, h],
+    // Leave the return into the west vestibule and the path through
+    // the east retaining wall to Strand Hall's service drive open.
+    [85.358, -66.621, 13.764, 0.396, 1.74],
+    [92.107, -61.005, 0.44, 11.75, 1.74],
+    [92.107, -41.91, 0.44, 19.12, h],
     [82.034, -33.518, 20.66, 0.376, h],
   ]) {
     wall(x, (hgt + y) / 2, z, w, hgt - y, d, 0xb1aca1)
@@ -404,7 +408,7 @@ function lightCourt() {
     if (z < -34) box(91.835, -0.951, z + 1.56, 0.19, 3.41, 2.997, 0x34505b, 'glass')
   }
   // Landing, stairs and the upper connecting walk.
-  const bottom = -54.112,
+  const bottom = -51.673,
     top = -42.285,
     mid = (bottom + top) * 0.5,
     len = top - bottom
@@ -470,7 +474,7 @@ function lightCourt() {
   slab(82.02, h, -16.582, 20.09, 4.683, 0x7b8a46, 'lawn', 0.393)
   slab(86.16, h + 0.019, -16.585, 3.359, 4.738, 0xbeb4a3, 'tile', 0.229)
   for (let z of [-60.99, -45.53, -35.11]) {
-    let x = z === -60.99 ? 82.81 : 88.956
+    let x = z === -60.99 ? 83.122 : 88.956
     wall(x, y + 0.325, z, z === -60.99 ? 9.489 : 4.461, 0.61, 2.224, grey)
     flowers(x, y + 0.623, z, z === -60.99 ? 9.348 : 4.316, 2.104, 81)
   }
