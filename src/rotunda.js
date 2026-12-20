@@ -30,6 +30,7 @@ import { devices } from './classrooms.js'
 import { workbench, readingArea, plant } from './commons.js'
 import { addLight } from './illumination.js'
 import { gateway } from './gateway.js'
+import { transportWalk } from './transport-walk.js'
 
 const X = -278.25,
   Z = -0.311,
@@ -333,10 +334,14 @@ function transverseStairs(s) {
   for (let t of [-1, 1]) {
     const x = X + t * 5.193
     handrail(x, low, a, x, approach, portal)
-    wall(x + t * 0.516, -10.367, (a + end) / 2, 0.67, 6.22, 9.371, concrete)
+    const back = x + t * 0.516
+    if (s > 0) {
+      wall(back, -10.367, 11.55, 0.67, 6.22, 5.2, concrete)
+      wall(back, -11.56, 16.24, 0.67, 3.87, 4.24, concrete)
+    } else wall(back, -10.367, (a + end) / 2, 0.67, 6.22, 9.371, concrete)
     for (let j = 0; j < 5; j++) {
       const v = a + (j + 0.44) * 1.879 * s
-      box(x + t * 0.146, -9.102, v, 0.143, 0.147, 1.193, 0xfff0c6, 'lit')
+      box(x + t * 0.146, v > 13.5 ? -9.68 : -9.102, v, 0.143, 0.147, 1.193, 0xfff0c6, 'lit')
     }
     // Splayed abutments frame the north and south openings.
     wall(X + t * 6.56, -9.755, Z + s * 9.403, 1.554, 4.171, 0.561, 0xbeb8b0, 'aggregate')
@@ -417,12 +422,25 @@ function wing(s) {
     [-272.55, -264.958],
     [-253.197, -244.016],
   ]) {
-    wall((a + b) / 2, -10.334, Z + s * 14.121, b - a, 6.992, 8.21, 0xa09887)
+    if (s < 0) {
+      wall((a + b) / 2, -10.334, Z + s * 14.121, b - a, 6.992, 8.21, 0xa09887)
+    } else if (a === -272.55) {
+      // On the island the shaft stands in the last pier. Keep its east
+      // face open to the sidewalk behind the row of yellow columns.
+      wall(-269.34, -10.334, 11.254, 6.42, 6.992, 3.098, concrete)
+      wall(-270.49, -10.334, 13.496, 4.12, 6.992, 1.391, concrete)
+      wall(-270.49, -11.69, 16.08, 4.12, 4.28, 3.7, 0xa09887)
+    } else {
+      wall((a + b) / 2, -10.334, 11.952, b - a, 6.992, 4.494, 0xa09887)
+      wall((a + b) / 2, -11.69, 15.975, b - a, 4.28, 3.6, 0xa09887)
+    }
   }
   const pane = Z + 13.361 * s
-  wall(-278.742, -4.106, pane, 31.998, 3.816, 0.235, glass, 'glass')
+  const east = s < 0 ? -262.743 : -267.038
+  wall((-294.741 + east) / 2, -4.106, pane, east + 294.741, 3.816, 0.235, glass, 'glass')
   for (let j = -10; j <= 10; j++) {
     const x = -278.742 + j * 1.548
+    if (x > east) break
     box(x, -4.105, pane + s * 0.17, 0.087, 3.603, 0.191, frame, 'plain')
     box(x, -3.118, pane + s * 0.17, 1.51, 0.088, 0.181, frame, 'plain')
   }
@@ -583,6 +601,7 @@ export function transportCourt() {
   entry('TC-03', 'Rotunda', -278.338, top, 13.284, 0, 1)
   entry('TC-03', 'Rotunda', -278.477, top, -13.863, PI, 1)
   gateway()
+  transportWalk()
   for (let s of [-1, 1]) {
     const z = Z + s * 12.416
     wall(-318.981, -5.624, z, 4.114, 0.79, 2.641, concrete)

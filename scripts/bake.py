@@ -97,6 +97,8 @@ shelf(68,-68,92,-32,-3.31,4)
 shelf(-586,-8,-572,8,-13.46,3)
 # Lower court within the teaching wings of West Mall.
 shelf(-408,-12,-380,20,-10.21,4)
+# Keep the terrain triangle by the east window below the lower arcade.
+shelf(-376,12,-376,12,-9.6,4)
 # Remove the captured surface of the SUB terraces and its bridges.
 shelf(-132,22,-78,82,-8.33,7)
 shelf(-142,90,-86,117,-13.98,7)

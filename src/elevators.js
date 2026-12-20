@@ -121,20 +121,22 @@ export function elevatorDoors(plan, coordinates, high) {
     const width = 2.05 + lift.spacing
     const back = offsets.some((u) => hall(u, 0)) ? -0.8 : front - 0.42
     part(0, high / 2, (front + back) / 2, width, high, front - back + 0.16, 0xb3afa5, 'cast', 0, true)
-    for (const u of offsets) {
-      part(u, 1.14, front + 0.087, 1.82, 2.28, 0.089, 0x393f45, 'inside', 0, true)
-      for (const side of [-1, 1]) {
-        part(u + side * 0.348, 1.061, front + 0.139, 0.682, 2.12, 0.026, 0xa3a8aa)
-        part(u + side * 0.749, 1.136, front + 0.144, 0.097, 2.28, 0.093, 0x737a7d)
-      }
-      part(u, 0.015, front + 0.174, 1.39, 0.028, 0.094, 0x676d71)
-      part(u + 0.856, 1.122, front + 0.148, 0.086, 0.312, 0.047, 0x151d23)
-      for (const j of [-1, 1])
-        part(u + 0.856, 1.122 + j * 0.071, front + 0.177, 0.046, 0.037, 0.016, 0xffdf95, 'lit')
-      label(plan.level.replace(' Level', ''), u, 2.205, front + 0.136, 0.47, 0.139, '#151d23', '#ffd17b')
-      part(u, 2.511, front + 0.122, 1.54, 0.36, 0.101, 0x222f34)
-      part(u, 2.337, front + 0.13, 1.54, 0.035, 0.106, 0xc7223c)
-      label('↑↓   Elevator', u, 2.517, front + 0.177, 1.52, 0.31, '#233137', '#fcf6e9')
-    }
+    for (const u of offsets) elevatorFront({ part, label, u, front, number: plan.level.replace(' Level', '') })
   }
+}
+
+export function elevatorFront({ part, label, number, u = 0, front = 0 }) {
+  part(u, 1.14, front + 0.087, 1.82, 2.28, 0.089, 0x393f45, 'inside', 0, true)
+  for (const side of [-1, 1]) {
+    part(u + side * 0.348, 1.061, front + 0.139, 0.682, 2.12, 0.026, 0xa3a8aa)
+    part(u + side * 0.749, 1.136, front + 0.144, 0.097, 2.28, 0.093, 0x737a7d)
+  }
+  part(u, 0.015, front + 0.174, 1.39, 0.028, 0.094, 0x676d71)
+  part(u + 0.856, 1.122, front + 0.148, 0.086, 0.312, 0.047, 0x151d23)
+  for (const j of [-1, 1])
+    part(u + 0.856, 1.122 + j * 0.071, front + 0.177, 0.046, 0.037, 0.016, 0xffdf95, 'lit')
+  label(number, u, 2.205, front + 0.136, 0.47, 0.139, '#151d23', '#ffd17b')
+  part(u, 2.511, front + 0.122, 1.54, 0.36, 0.101, 0x222f34)
+  part(u, 2.337, front + 0.13, 1.54, 0.035, 0.106, 0xc7223c)
+  label('↑↓   Elevator', u, 2.517, front + 0.177, 1.52, 0.31, '#233137', '#fcf6e9')
 }

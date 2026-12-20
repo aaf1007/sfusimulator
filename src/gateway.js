@@ -22,27 +22,29 @@ function underpass(x) {
       box(x + side * 2.676, -9.459, z, 1.633, 0.051, 0.211, 0xffedc8, 'lit')
   }
   for (let d of [-1, 1]) {
-    box(x, -8.39, d * 14.193, 11.51, 0.28, 8.264, 0x726e61)
+    // The south soffit sits below the middle level of the elevator.
+    const drop = d > 0 ? 1.17 : 0
+    box(x, -8.39 - drop, d * 14.193, 11.51, 0.28, 8.264, 0x726e61)
     for (let j = 0; j < 3; j++) {
       // Both north crosswalks are recessed into the portals.
       const z = d * (10.686 + j * (d < 0 ? 1.774 : 2.912))
-      box(x, -8.577, z, 11.49, 0.113, 0.194, 0x5c5853)
+      box(x, -8.577 - drop, z, 11.49, 0.113, 0.194, 0x5c5853)
       for (let q of [-1, 1]) {
-        box(x + q * 2.653, -8.646, z, 1.833, 0.091, 0.226, 0xffd478, 'lit')
-        wall(x + q * 5.17, -10.921, z, 0.677, 5.49, 0.89, concrete)
+        box(x + q * 2.653, -8.646 - drop, z, 1.833, 0.091, 0.226, 0xffd478, 'lit')
+        wall(x + q * 5.17, -10.921 - drop / 2, z, 0.677, 5.49 - drop, 0.89, concrete)
         wall(x + q * 4.761, -12.427, z, 0.135, 1.697, 0.898, 0xe8ae27, 'plain')
       }
     }
-    box(x, -8.012, d * 17.59, 11.84, 1.053, 0.52, concrete)
-    box(x, -8.143, d * 17.89, 3.644, 0.558, 0.189, 0xe8b621, 'plain')
+    box(x, -8.012 - drop, d * 17.59, 11.84, 1.053, 0.52, concrete)
+    box(x, -8.143 - drop, d * 17.89, 3.644, 0.558, 0.189, 0xe8b621, 'plain')
     const a = d === 1 ? 0 : PI
-    sign('↓      ↓      ↓', x, -8.089, d * 17.998, 3.53, 0.52, a, '#f8c534', '#242316')
+    sign('↓      ↓      ↓', x, -8.089 - drop, d * 17.998, 3.53, 0.52, a, '#f8c534', '#242316')
     for (let side of [-1, 1]) {
-      box(x + side * 3.199, -8.142, 17.863 * d, 2.63, 0.55, 0.072, 0xe4af22, 'plain')
+      box(x + side * 3.199, -8.142 - drop, 17.863 * d, 2.63, 0.55, 0.072, 0xe4af22, 'plain')
       for (let j = -2; j <= 2; j++)
         box(
           x + side * 3.199 + j * 0.487,
-          -8.146,
+          -8.146 - drop,
           17.919 * d,
           0.237,
           0.62,

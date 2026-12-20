@@ -1,6 +1,7 @@
 import { clamp } from './space.js'
 import { icon } from './icons.js'
 import { mapInput } from './map-input.js'
+import { transportLift, transportStopAt } from './transport-lift.js'
 import { rescale } from './cartography.js'
 import { levelNumber, floorQuery } from './atlas.js'
 const typeIcon = { building: 'building', point: 'pin', floor: 'layers', room: 'cap', area: 'book' }
@@ -97,8 +98,10 @@ export function directory(panel, { game, atlas, chart, outdoorDistance, go, mark
     const title = passage ? a.code + ' · ' + a.title : a.title
     let metric = passage ? 'Via ' + passage.name : a.subtitle
     if (p.ready && !p.level && !a.level) {
-      const { metres, walk } = outdoorDistance(a)
-      metric = kilometers(metres) + (walk ? ' walk' : ' away')
+      const { metres, walk, elevator } = outdoorDistance(a)
+      metric = elevator
+        ? 'Via elevator · Level ' + elevator
+        : kilometers(metres) + (walk ? ' walk' : ' away')
     }
     if (a.exterior && p.ready && !p.level) {
       metric = (a.address ? a.subtitle : 'Exterior') + ' · ' + metric
@@ -385,6 +388,12 @@ export function directory(panel, { game, atlas, chart, outdoorDistance, go, mark
       if (a?.kind === 'passage') {
         const door = a.peer
         showBuilding(atlas.byCode[door.code], door.level, door)
+      } else if (transportLift.stops.includes(a)) {
+        // The stops occupy the same pixel. Offer every level before travel.
+        const current = transportLift.stops.includes(selected) ? selected : transportStopAt(p)
+        input.value = 'TC Elevator'
+        updateSearch()
+        if (current) choose(current, false)
       } else if (a?.kind === 'building') showBuilding(a)
       else {
         const target = game.mapPin(a)
