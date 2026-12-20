@@ -12,6 +12,7 @@ import {
   stepHeight,
   outdoorRadius,
   supportHeight,
+  ledgeStep,
   groundSnap,
   overheadHeight,
   headHeight,
@@ -756,6 +757,10 @@ export function explorer({ camera, atlas, data, walking, setFloor, outfit, setti
           step += 0.5
           audio?.step(p.plan ? 'inside' : isGrass() ? 'grass' : 'stone', running)
         }
+      }
+      if (p.grounded && !p.plan) {
+        const balance = ledgeStep(p, radius, sub)
+        if (balance) move(balance.x, balance.z, radius)
       }
       jump = Math.max(0, jump - sub)
     }

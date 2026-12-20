@@ -117,6 +117,7 @@ function overlaps(q, x, z, radius) {
 }
 export const outdoorRadius = 0.264
 const footClearance = 0.06
+const heelReach = 0.04
 export const groundSnap = 0.31
 const maxStepDown = 1.61
 const bodyHeight = 1.68
@@ -196,7 +197,10 @@ export function canStep(p, x, z, floor, radius) {
     // landed on a planter above that drop. Let the player retrace it
     // while each step still has support within the motor's snap range.
     if (p.y - footing(p.x, p.z, p.y) <= maxStepDown) return false
-    if (supportHeight(x, z, p.y, radius) <= p.y - groundSnap) return false
+    // A glancing landing can catch the edge of the body. Allow steps
+    // back onto the ledge, but never move farther out over the drop.
+    const reach = ledgeContact(p, radius)?.reach ?? heelReach
+    if (supportHeight(x, z, p.y, reach) <= p.y - groundSnap) return false
   }
   return !solid(x, Math.max(floor, p.y), z, radius)
 }
@@ -224,6 +228,35 @@ export function supportHeight(x, z, feet, radius) {
       if (overlaps(q, x, z, radius)) height = q.max
     }
   return height
+}
+// The body is wider than a shoe. Measure the shortest step from its
+// centre to the top actually supporting the player, in the wall's axes.
+function ledgeContact({ x, z, y }, radius) {
+  const walls = cells.get(key(x, z))?.walls
+  if (!walls) return
+  let best
+  for (const q of walls) {
+    if (q.max !== y || !overlaps(q, x, z, radius)) continue
+    const u = (x - q.x) * q.c - (z - q.z) * q.s
+    const v = (x - q.x) * q.s + (z - q.z) * q.c
+    const a = clamp(u, -q.w, q.w) - u
+    const b = clamp(v, -q.d, q.d) - v
+    const gap = Math.max(Math.abs(a), Math.abs(b))
+    if (gap < heelReach) return
+    if (best && gap >= best.reach) continue
+    // overlaps() excludes exact tangents. Allow walking parallel to the edge.
+    best = { dx: a * q.c + b * q.s, dz: b * q.c - a * q.s, reach: Math.min(radius, gap + 1e-7) }
+  }
+  return best
+}
+// Settle a glancing landing at walking speed. The motor checks the step
+// against the surrounding walls, just as it does for a manual step.
+export function ledgeStep(p, radius, dt) {
+  if (p.y - footing(p.x, p.z, p.y) <= maxStepDown) return
+  const edge = ledgeContact(p, radius)
+  if (!edge) return
+  const scale = Math.min(1, (dt * 2) / Math.hypot(edge.dx, edge.dz))
+  return { x: p.x + scale * edge.dx, z: p.z + scale * edge.dz }
 }
 // A jump needs the next underside overhead. A camera can also approach
 // through a slab's edge, with its lens already above the underside.
