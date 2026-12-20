@@ -9,6 +9,7 @@ import { benches } from './garden.js'
 import { PI, TAU, V, scene } from './kit.js'
 import {
   floorAt,
+  exteriorFloor,
   footing,
   stepHeight,
   outdoorRadius,
@@ -212,32 +213,49 @@ export function explorer({ camera, atlas, data, walking, setFloor, outfit, setti
   function clear(x, z, feet) {
     return !solid(x, footing(x, z, feet), z, 0.312) && outside(x, z)
   }
+  // At a parapet the closest free spot in plan view can be a storey
+  // below. Prefer the same deck within a couple of steps.
+  const landingRadius = 2
+  const sameDeck = (a, b) => Math.abs(a - b) <= 1.25
+
   // Doors, seats and meetings have a known floor and may use a lower
   // passage under a grid cell. Keep that floor when finding a free spot.
   function nearby(x, z, feet) {
     x = clamp(x, west, east)
     z = clamp(z, north, south)
     if (clear(x, z, feet)) return [x, z]
+    const deck = footing(x, z, feet)
+    let fallback
     for (let j = 1; j < 180; j++) {
       const step = j < 14 ? 0.31 : 0.51,
         r = j * step
+      if (fallback && r > landingRadius) return fallback
       const count = Math.min(172, Math.ceil(TAU * j))
       for (let i = 0; i < count; i++) {
         let u = x + Math.sin((i * TAU) / count) * r,
           v = z + Math.cos((i * TAU) / count) * r
-        if (clear(u, v, feet)) return [u, v]
+        if (!clear(u, v, feet)) continue
+        if (r > landingRadius || sameDeck(footing(u, v, feet), deck)) return [u, v]
+        fallback ??= [u, v]
       }
     }
     return [spawn.x, spawn.z]
   }
   // The walking map includes only ground connected to campus. A spot
   // with no wall can still be in a pond or an enclosed service courtyard.
-  function pathPoint(x, z, accept) {
-    for (const radius of [0.5, 2, 8, 32, 128]) {
-      const cell = nearest(walking, x, z, radius, 0, (i) => accept(...position(walking, i)))
-      if (!cell) continue
+  function pathPoint(x, z, accept, heightAt) {
+    const deck = heightAt(x, z)
+    function search(radius, test) {
+      const cell = nearest(walking, x, z, radius, 0, (i) => test(...position(walking, i)))
+      if (!cell) return
       const [u, v] = position(walking, cell)
       if (Math.hypot(x - u, z - v) <= radius) return [u, v]
+    }
+    const local = search(landingRadius, (u, v) => sameDeck(heightAt(u, v), deck) && accept(u, v))
+    if (local) return local
+    for (const radius of [landingRadius, 8, 32, 128]) {
+      const point = search(radius, accept)
+      if (point) return point
     }
     return [spawn.x, spawn.z]
   }
@@ -245,7 +263,7 @@ export function explorer({ camera, atlas, data, walking, setFloor, outfit, setti
     if (!walking) return nearby(x, z)
     const y = footing(x, z)
     if (clear(x, z) && balconyAt({ x, y, z })) return [x, z]
-    const [u, v] = pathPoint(x, z, clear)
+    const [u, v] = pathPoint(x, z, clear, footing)
     // Keep the exact position over an open path. Check the short step to
     // its grid cell so a thin wall or a steep drop cannot separate them.
     if (Math.hypot(x - u, z - v) <= 0.36 && clear(x, z)) {
@@ -266,7 +284,7 @@ export function explorer({ camera, atlas, data, walking, setFloor, outfit, setti
     if (!walking || !item?.id?.startsWith('placed/')) return item
     // The map can be opened indoors. Its outdoor grid is independent
     // of the active room's furniture and floor height.
-    const [x, z] = pathPoint(item.x, item.z, outside)
+    const [x, z] = pathPoint(item.x, item.z, outside, exteriorFloor)
     const offset = Math.round(Math.hypot(item.x - x, item.z - z))
     // A dropped pin marks one walkable grid cell. The wider place radius
     // can announce arrival on the stairs before reaching the chosen deck.
@@ -475,7 +493,7 @@ export function explorer({ camera, atlas, data, walking, setFloor, outfit, setti
         const u = x + 2.09 * Math.sin(turn + (i * PI) / 8),
           v = z + 2.09 * Math.cos(turn + (i * PI) / 8)
         if (!clear(u, v, deck)) continue
-        if (deck !== undefined && Math.abs(footing(u, v, deck) - deck) > 1.25) continue
+        if (deck !== undefined && !sameDeck(footing(u, v, deck), deck)) continue
         const face = yawTo(u, v, x, z)
         const offset = p.groundView === 'third' && mode !== 1 ? (camera.aspect < 1 ? 0.493 : 0.417) : 0
         go({ x: u, y: deck, z: v, yaw: face + offset })

@@ -706,6 +706,33 @@ try {
       )
         issues.push({ cause: 'inaccessible dropped pin', x, z, pin, at: [p.x, p.y, p.z] })
     }
+    // The nearest grid point to the east gallery planter is in the court
+    // five metres below. Map pins set indoors must agree with outdoor pins.
+    for (const [x, expected] of [
+      [72, 2.08],
+      [72.75, -2.851],
+    ]) {
+      const z = -50
+      const raw = { id: 'placed/' + x + '/' + z, x, z, yaw: 0 }
+      const check = (source) => {
+        tick(0)
+        if (blocked() || Math.abs(p.y - expected) > 0.02 || Math.hypot(p.x - x, p.z - z) > 2)
+          issues.push({ cause: 'wrong level by planter', source, x, at: [p.x, p.y, p.z] })
+      }
+      game.go({ x, y: expected, z, yaw: 0 })
+      check('arrival')
+      game.flight()
+      p.x = x
+      p.z = z
+      game.flight()
+      check('flight')
+      game.go(window.qa.atlas.index.get('floor/AQ-03'))
+      const pin = game.mapPin(raw)
+      game.go(raw)
+      check('pin')
+      if (pin.x !== p.x || pin.z !== p.z)
+        issues.push({ cause: 'pin changed on leaving the building', pin, at: [p.x, p.z] })
+    }
     // Restart guidance just clear of a pillar on each lower deck. A rounded
     // first waypoint can send a player into the post on the way out.
     for (const [x, z, y, toX, toZ] of [

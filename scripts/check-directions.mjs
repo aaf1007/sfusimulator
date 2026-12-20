@@ -21,7 +21,12 @@ try {
     Object.defineProperty(performance, 'now', { value: () => now })
     const guide = guidance(game, atlas, walking)
     const scenes = (key) => atlas.index.get('point/' + key)
-    const doors = entrances.map(({ x, z, level }, i) => ({ x, z, title: level + ' entrance ' + i }))
+    const doors = entrances.map(({ x, y, z, level }, i) => ({
+      x,
+      y,
+      z,
+      title: level + ' entrance ' + i,
+    }))
     const failures = []
     let walks = 0,
       metres = 0
