@@ -12,6 +12,7 @@ try {
   const result = await page.evaluate(async () => {
     const I = await import('/src/inside.js')
     const { component, nearest, position } = await import('/src/navigation.js')
+    const { social } = await import('/src/flights.js')
     const { indoors, space } = window.qa
     const rooms = [],
       bad = [],
@@ -84,19 +85,28 @@ try {
       stats.total += I.studentSeats.length
       const shared = I.studentSeats.filter((s) => !s.room)
       stats.public += shared.length
+      const aisles = new Set(I.landings.wings.map((wing) => wing.part))
+      // The Social Steps café is reached from the stairs between floors.
+      if (id === social.top) aisles.add(component(grid, -98.66, 82.48))
       for (const [i, s] of shared.entries()) {
         const { x, y, z } = s
-        const [u, v] = position(grid, nearest(grid, x, z, 1.054))
+        const approach = nearest(grid, x, z, s.desk ? 1.053 : 1.68, 0, (cell) => {
+          if (!aisles.has(grid.parts[cell])) return false
+          const [u, v] = position(grid, cell)
+          const p = { x: u, z: v, y: space.floorAt(u, v), yaw: Math.atan2(u - x, v - z) }
+          return I.nearestSeat(p, { withinReach: true }) === s
+        })
         let reason
         if (space.roomAt(x, z) || !space.insidePlanBounds(x, z)) reason = 'outside'
         else if (space.solid(x, y - 0.09, z, 0.096, 0.19)) reason = 'head'
         else if (shared.slice(0, i).some((q) => (q.x - x) ** 2 + (q.z - z) ** 2 < 0.33 ** 2))
           reason = 'overlap'
-        else if (Math.hypot(u - x, v - z) > 1.053) reason = 'no approach'
+        else if (!approach) reason = 'no approach from which this seat is selectable'
         else if (!Number.isFinite(y + x + z + s.angle)) reason = 'invalid'
         if (reason) bad.push([id + ' public', i, reason, x, y, z])
       }
     }
+    if (stats.public !== 3703) bad.push(['public seats', stats.public, 'expected', 3703])
     const capacities = {
       'ASB-09/9700': 100,
       'AQ-02/2109': 27,

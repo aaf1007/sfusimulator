@@ -998,8 +998,7 @@
   width: 16px;
   height: 16px;
 }
-.linkrow button:hover,
-.pause-options button:hover {
+.linkrow button:hover {
   background: #dfe5e0;
 }
 .binding-table {
@@ -1510,8 +1509,18 @@
   height: 20px;
   color: #c81935;
 }
+.floor-actions button {
+  min-height: 44px;
+}
+@media (max-width: 415px) {
+  .floor-actions .all-floors {
+    flex-basis: 100%;
+    max-width: none;
+  }
+}
 .landing-list {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 5px;
   margin: 16px 0 21px;
 }
@@ -1541,6 +1550,9 @@
 }
 .landing > span {
   display: grid;
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
   gap: 2px;
   flex: 1;
 }

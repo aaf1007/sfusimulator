@@ -10,6 +10,7 @@ const checks = [
   'check-tutorial',
   'check-rooms',
   'check-levels',
+  'check-elevators',
   'check-seats',
   'check-outdoor-seats',
   'check-campus',

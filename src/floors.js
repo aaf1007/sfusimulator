@@ -15,7 +15,7 @@ function describe(list, areas) {
   return unique.slice(0, 2).join(' · ') || 'Public concourse'
 }
 
-export function floors(panel, { game, atlas, change, pin }) {
+export function floors(panel, { game, atlas, change, pin, lift, allFloors, close }) {
   const { p } = game,
     code = p.level.split('-')[0],
     building = atlas.byCode[code]
@@ -26,10 +26,11 @@ export function floors(panel, { game, atlas, change, pin }) {
   for (const floor of [...building.levels].reverse()) {
     const level = floor.level,
       here = level === p.level
-    const wings = here ? landings.wings : [null]
+    if (lift && !lift.levels.includes(level)) continue
+    const wings = here && !lift ? landings.wings : [null]
     for (const q of wings) {
-      const active = q === current
-      const target = pin?.level === level && (!here || wingFor(pin) === q)
+      const active = lift ? here : q === current
+      const target = pin?.level === level && (!q || wingFor(pin) === q)
       const title = floor.title + (here && wings.length > 1 ? ' · ' + q.title : '')
       const details = q
         ? describe(
@@ -58,7 +59,9 @@ export function floors(panel, { game, atlas, change, pin }) {
     }
   }
   panel.innerHTML =
-    '<header><h2 id="panel-title">Choose a floor</h2><button data-act="close" class="dismiss" aria-label="Close">' +
+    '<header><h2 id="panel-title">' +
+    (lift ? 'Elevator' : 'Choose a floor') +
+    '</h2><button data-act="close" class="dismiss" aria-label="Close">' +
     icon('x') +
     '</button></header>' +
     '<section class="scrollbody scroller"><div class="building-name">' +
@@ -67,12 +70,20 @@ export function floors(panel, { game, atlas, change, pin }) {
     '</div><div class="landing-list">' +
     rows +
     '</div>' +
-    '<div class="pause-options"><button data-act="map">' +
+    '<div class="linkrow floor-actions">' +
+    (lift ? '<button class="all-floors">' + icon('layers') + 'All floors</button>' : '') +
+    '<button data-act="map">' +
     icon('map') +
     'Floor plan</button><button data-act="outside">' +
     icon('exit') +
     'Go outside</button></div></section>'
-  for (const b of panel.querySelectorAll('[data-level]'))
-    b.onclick = () => change(items[Number(b.dataset.level)])
+  if (lift) panel.querySelector('.all-floors').onclick = allFloors
+  for (const b of panel.querySelectorAll('[data-level]')) {
+    const item = items[Number(b.dataset.level)]
+    b.onclick = () => {
+      if (lift && item.level === p.level) return close()
+      change(lift ? { ...item, lift } : item)
+    }
+  }
   panel.querySelector('.pinned,[aria-current]')?.scrollIntoView({ block: 'nearest' })
 }

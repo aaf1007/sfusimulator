@@ -23,6 +23,7 @@ import { corridors } from './hallways.js'
 import { theatreLook, wallTreatment, platform, seating } from './auditoria.js'
 import { lightPlan, clearLights } from './illumination.js'
 import { landingData, markAccess, hallPosition } from './landings.js'
+import { elevatorDoors } from './elevators.js'
 export let landings = null
 import { indoorBlocks } from './space.js'
 import { indoorGrid, component, nearest, position } from './navigation.js'
@@ -54,6 +55,7 @@ import {
   setInside,
   suspendInside,
   solid,
+  crossesWall,
   roomAt,
   roomHeight,
   inPolygon,
@@ -598,10 +600,13 @@ function study(zone) {
   for (const [type, u, v0, r] of zone.lounges) {
     // Leave the inside corner of the Biology corridor clear.
     const recess = zone.key === 'SCB-01' && u < 0
-    const x = recess ? -14.51 : u,
+    // The Physics lounge opens on the short side of the room.
+    const physics = zone.key === 'SCP-03' && type === 'Public Lounge'
+    const x = recess ? -14.51 : physics ? 76.42 : u,
       z = recess ? 181.451 : v0
+    const yaw = physics ? PI / 2 : 0
     if (zone.section && x > -105 && z > 46) continue
-    const { part, label } = coordinates(x, z, 0)
+    const { part, label, point } = coordinates(x, z, yaw)
     if (zone.rooms.some((q) => Math.hypot(q.door[0] - x, q.door[1] - z) < 2.5)) continue
     if (zone.key === 'MBC-02' && type === 'Cafeteria') continue
     if (type.includes('Vending')) {
@@ -620,7 +625,8 @@ function study(zone) {
     }
     if (r < 1.5) continue
     // The west Saywell lounge sits between a display wall and an open stair.
-    const v = zone.key === 'SWH-100' && x < 94 ? r * 0.319 : r * 0.65
+    const compact = ['SCB-01', 'SCP-03', 'SECB-100', 'TASC1-7000'].includes(zone.key) && r < 2
+    const v = compact ? 1.28 : zone.key === 'SWH-100' && x < 94 ? r * 0.319 : r * 0.65
     if (library && r > 2.3) stack(x, z - v)
     if (type.includes('Study') || type === 'Dining' || library) {
       for (let dz of r > 3.1 ? [0, v * 0.78] : [0.22]) {
@@ -633,21 +639,19 @@ function study(zone) {
         }
       }
     } else {
+      // Keep the front of both couches reachable in recessed science lounges.
+      const span = compact ? 1.954 : 2.2
+      const depth = compact ? 0.44 : 0.67
       for (let d of [-1, 1]) {
-        for (let k = -1; k <= 1; k++)
-          studentSeats.push({
-            x: x + 0.668 * k,
-            y: 1.173,
-            z: z + d * v,
-            angle: d === 1 ? 0 : PI,
-            desk: true,
-            public: true,
-          })
-        part(0, 0.28, d * v, 2.2, 0.46, 0.63, 0x914135, 'fabric', 0, true)
-        part(0, 0.68, d * (v + 0.29), 2.2, 0.58, 0.19, 0xb85135, 'fabric')
+        for (let k = -1; k <= 1; k++) {
+          const [px, pz] = point((compact ? 0.606 : 0.668) * k, d * v)
+          studentSeats.push({ x: px, y: 1.173, z: pz, angle: yaw + (d === 1 ? 0 : PI), desk: true, public: true })
+        }
+        part(0, 0.28, d * v, span, 0.46, 0.63, 0x914135, 'fabric', 0, true)
+        part(0, 0.68, d * (v + 0.29), span, 0.58, 0.19, 0xb85135, 'fabric')
       }
-      part(0, 0.38, 0, 1.55, 0.091, 0.67, oak, 'oak', 0, true)
-      part(0, 0.19, 0, 1.25, 0.39, 0.48, 0x5e5144)
+      part(0, 0.38, 0, 1.55, 0.091, depth, oak, 'oak', 0, true)
+      part(0, 0.19, 0, 1.25, 0.39, depth * 0.72, 0x5e5144)
     }
   }
 }
@@ -682,6 +686,7 @@ export function loadFloor(plan, preview = false) {
   layer('indoors')
   seedFor(plan.atrium ? plan.name : plan.name + plan.level)
   const hall = corridors(plan, coordinates)
+  elevatorDoors(plan, coordinates, hall.high)
   if (plan.code === 'HAL') halpernLobby(coordinates)
   wayfinding(plan, coordinates, hall.high)
   if (preview) {
@@ -732,18 +737,25 @@ export function loadFloor(plan, preview = false) {
   lightPlan(walkGrid, indoorBlocks, plan, hall.high)
   layer('out')
 }
-export function nearestSeat(x, z) {
-  const r = roomAt(x, z)
+export function nearestSeat({ x, y, z, yaw }, { withinReach = false } = {}) {
+  const room = roomAt(x, z)
+  // In a booth two chairs may be equally close. Prefer the one the
+  // player faces, but always measure reach from the player's feet.
+  const aimX = room ? x : x - 0.45 * Math.sin(yaw)
+  const aimZ = room ? z : z - 0.45 * Math.cos(yaw)
   let best = Infinity,
     seat
-  for (let a of studentSeats)
-    if (a.room === r) {
-      const d = (a.x - x) ** 2 + (a.z - z) ** 2
-      if (d < best) {
-        seat = a
-        best = d
-      }
-    }
+  for (const a of studentSeats) {
+    if (a.room !== room) continue
+    if (withinReach && (a.x - x) ** 2 + (a.z - z) ** 2 >= (a.desk ? 1.053 : 1.68) ** 2) continue
+    const d = (a.x - aimX) ** 2 + (a.z - aimZ) ** 2
+    if (d >= best) continue
+    // Check sightlines above chair backs and exclude seats on another storey.
+    if (!room && (Math.abs(a.y - y - 1.18) > 0.52 || crossesWall({ x, y: a.y + 0.08, z }, a.x, a.z, 0.04)))
+      continue
+    best = d
+    seat = a
+  }
   return seat
 }
 export function validSpot(x, z, r = 0.29) {

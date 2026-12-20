@@ -180,7 +180,7 @@ export function educationHub(area, coordinates, chairs) {
   function chair(x, z, a) {
     const f = coordinates(x, z, a)
     if (learning) hubChair(f, a, seats[serial++ % 5], chairs)
-    else wheelChair(f, 0, 0, serial++ % 5 === 4 ? 0xa9a79a : ink, null, chairs, a)
+    else wheelChair(f, 0, 0, serial++ % 5 === 4 ? 0xa9a79a : ink, undefined, chairs, a)
   }
   function table(x, z, a, n) {
     const f = coordinates(x, z, a),
