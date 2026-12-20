@@ -11,11 +11,12 @@ const safe = (s) =>
     .replaceAll('>', '&gt;')
     .replaceAll('"', '&quot;')
 const kilometers = (n) => (n > 999 ? (n / 1000).toFixed(1) + ' km' : Math.round(n) + ' m')
-export function directory(panel, { game, atlas, chart, go, mark, pin, initial, visits }) {
+export function directory(panel, { game, atlas, chart, outdoorDistance, go, mark, pin, initial, visits }) {
   const p = game.p
   let tab = p.level ? 'rooms' : 'point',
     filter = p.level?.split('-')[0] || null,
     selected = null,
+    passage = null,
     beforeSearch = null,
     results = []
   const s = { x: -116, z: 14, scale: 1.1, level: null, player: p, selected: null }
@@ -75,19 +76,21 @@ export function directory(panel, { game, atlas, chart, go, mark, pin, initial, v
       card.replaceChildren()
       return
     }
-    let a = selected,
-      place = a.kind === 'point',
-      metric =
-        p.ready && p.level === (a.level || null) && !a.level
-          ? kilometers(Math.hypot(p.x - a.x, p.z - a.z)) + ' away'
-          : a.subtitle
+    const a = selected
+    const place = a.kind === 'point'
+    const title = passage ? a.code + ' · ' + a.title : a.title
+    let metric = passage ? 'Via ' + passage.name : a.subtitle
+    if (p.ready && !p.level && !a.level) {
+      const { metres, walk } = outdoorDistance(a)
+      metric = kilometers(metres) + (walk ? ' walk' : ' away')
+    }
     if (a.exterior && p.ready && !p.level) {
       metric = (a.address ? a.subtitle : 'Exterior') + ' · ' + metric
     }
     if (a.offset > 1 && a.id.startsWith('placed/')) metric = 'Nearest path · ' + a.offset + ' m from tap'
     const seats = a.room?.seating?.seats.length / 3
     if (seats) metric = seats + (seats === 1 ? ' seat' : ' seats') + ' in game'
-    card.innerHTML = `<div><b>${safe(a.title)}</b><span>${safe(metric)}</span></div>
+    card.innerHTML = `<div><b>${safe(title)}</b><span>${safe(metric)}</span></div>
       ${p.ready ? `<button id="mark" aria-label="${pin?.id === a.id ? 'Remove destination' : 'Pin destination'}" title="${pin?.id === a.id ? 'Remove destination' : 'Pin destination'}" class="${pin?.id === a.id ? 'marked' : ''}">${icon('flag')}</button>` : ''}
       <button id="map-go" class="accent">${place ? 'Go here' : a.room ? 'Enter room' : 'Enter'} ${icon('arrow')}</button>
       <button id="unselect" aria-label="Clear selection">${icon('x')}</button>`
@@ -106,7 +109,8 @@ export function directory(panel, { game, atlas, chart, go, mark, pin, initial, v
       floors.value = s.level
     }
   }
-  function choose(item, focus = true) {
+  function choose(item, focus = true, via) {
+    passage = via
     selected = s.selected = item
     if (item && focus) {
       s.level = item.level || null
@@ -158,11 +162,11 @@ export function directory(panel, { game, atlas, chart, go, mark, pin, initial, v
     input.value = ''
     rows()
   }
-  function showBuilding(zone, lvl) {
+  function showBuilding(zone, lvl, via) {
     filter = zone.code
     tab = 'rooms'
     input.value = ''
-    choose(atlas.index.get('floor/' + (lvl || zone.level)))
+    choose(atlas.index.get('floor/' + (lvl || zone.level)), true, via)
     rows()
   }
   function rows() {
@@ -308,7 +312,7 @@ export function directory(panel, { game, atlas, chart, go, mark, pin, initial, v
       if (a?.kind === 'passage') {
         const { level, code, point, s: dx, c: dz } = a.peer,
           scale = s.scale
-        showBuilding(atlas.byCode[code], level)
+        showBuilding(atlas.byCode[code], level, a.peer)
         if (scale > 5) {
           s.scale = scale
           s.x = point.x + (dx * s.w * 0.213) / scale
