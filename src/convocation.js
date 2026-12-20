@@ -231,7 +231,7 @@ export function colonnades() {
         if (!inDoor && i < 31)
           box(x + pitch / 2, -2.514, -16.423, pitch + 0.148, 0.534, 1.262, light, 'aggregate')
       } else if (main && Math.abs(x + 145) > 3.1 && Math.abs(x + 202) > 3.1) {
-        wall(x, -2.874, face + d * 3.275, 0.496, 4.538, 0.831, concrete)
+        wall(x, -2.874, face + d * 4.434, 0.496, 4.538, 0.831, concrete)
       }
       if (main && Math.abs(i) < 18 && north) {
         wall(x, -2.432, face, 0.412, 5.317, 0.721, light, 'aggregate')

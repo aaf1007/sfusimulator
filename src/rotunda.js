@@ -387,7 +387,8 @@ function wing(s) {
   box(-285.112, -1.979, out, 82.417, 0.459, 1.977, cap)
   box(-285.112, -5.468, out + s * 0.23, 82.34, 1.075, 1.128, concrete)
   box(-285.112, -6.594, out, 82.34, 1.114, 1.212, concrete)
-  box(-285.112, -2.123, Z + 15.791 * s, 82.39, 0.411, 5.767, concrete)
+  // Leave the open landing and two stair flights beside the fountain clear.
+  box(-289.064, -2.123, Z + 15.791 * s, 74.486, 0.411, 5.767, concrete)
   for (let i = 0; i <= 44; i++) {
     const x = -325.832 + i * 1.855
     box(x, -3.821, out + s * 0.318, 0.356, 3.595, 1.41, concrete)
@@ -398,7 +399,7 @@ function wing(s) {
       box(x + 0.918, -3.497, out - 0.147 * s, 1.556, 0.045, 0.066, rail, 'plain')
     }
   }
-  for (let x = -323.812; x < -244; x += 6.153) {
+  for (let x = -323.812; x < -254; x += 6.153) {
     wall(x, -4.137, Z + s * 17.519, 0.493, 3.834, 0.724, concrete)
     box(x + 1.675, -2.362, Z + s * 15.245, 2.94, 0.069, 0.211, 0xffebc7, 'lit')
     box(x, -2.44, Z + s * 15.427, 0.248, 0.279, 4.689, 0x9a8c78)
@@ -422,10 +423,8 @@ function wing(s) {
     wall(x, -4.067, Z + s * 13.456, 0.698, 3.916, 0.507, concrete)
     box(x, -2.468, Z + s * 13.447, 1.814, 0.467, 0.532, cap)
   }
-  for (let x of [-311.696, -248.43]) {
-    wall(x, -4.023, Z + s * 13.333, 0.593, 3.99, 0.54, concrete)
-    box(x, -2.481, Z + s * 13.336, 1.462, 0.522, 0.526, concrete)
-  }
+  wall(-311.696, -4.023, Z + s * 13.333, 0.593, 3.99, 0.54, concrete)
+  box(-311.696, -2.481, Z + s * 13.336, 1.462, 0.522, 0.526, concrete)
   for (let x of [-305.136, -253.434]) {
     wall(x, -4.006, Z + s * 12.576, 0.524, 4.026, 0.724, concrete)
     box(x, -2.351, Z + s * 12.268, 1.035, 0.573, 1.465, concrete)
@@ -488,12 +487,26 @@ function centralDeck() {
     }
     box(x + 0.211 * s, -5.57, Z, 0.613, 0.869, 26.865, concrete)
     box(x + 0.183 * s, -2.23, Z, 1.314, 0.519, 27.255, concrete)
+    // On the east side the flower bed ends at the stair landing. Keep
+    // the soffit clear of the flight rising towards the viewing balcony.
+    const bedEnd = s > 0 ? -256.71 : edge
+    const bed = (x + bedEnd) / 2,
+      length = Math.abs(x - bedEnd)
+    const inset = s > 0 ? 1.15 : 0
     for (let t of [-1, 1]) {
-      box(e, -2.306, Z + t * 11.671, Math.abs(x - edge) + 8.954, 0.621, 4.767, concrete)
+      box(
+        e - inset,
+        -2.306,
+        Z + t * 11.671,
+        Math.abs(x - edge) + 8.954 - inset * 2,
+        0.621,
+        4.767,
+        concrete,
+      )
       slab(e, top, Z + t * 9.832, Math.abs(x - edge), 0.699, concrete)
-      wall(e, -4.656, Z + t * 8.701, Math.abs(x - edge) + 0.15, 2.718, 2.331, concrete)
-      box(e, -3.236, Z + t * 8.702, Math.abs(x - edge) + 0.315, 0.215, 2.557, lightStone)
-      flowers(e, -3.08, Z + t * 8.61, Math.abs(x - edge) - 0.211, 1.967, 29)
+      wall(bed, -4.656, Z + t * 8.701, length + 0.15, 2.718, 2.331, concrete)
+      box(bed, -3.236, Z + t * 8.702, length + 0.315, 0.215, 2.557, lightStone)
+      flowers(bed, -3.08, Z + t * 8.61, length - 0.211, 1.967, 29)
       box(edge, -6.913, Z + t * 8.679, 0.668, 1.289, 2.55, concrete)
     }
     wall(e, -6.404, Z, Math.abs(edge - x) + 0.081, 0.286, 18.64, 0xb9b6af)
@@ -555,7 +568,7 @@ export function transportCourt() {
       wall(p - j * 1.213, -8.503, Z + s * 8.079, 0.353, 4.426, 2.887, 0xb3a792)
       wall(p, top - 1.872, Z + 8.241 * s, 2.56, 3.724, 2.933, 0xb5a995)
       box(p, top - 0.018, Z + 8.241 * s, 2.726, 0.173, 3.029, cap)
-      flowers(p, top + 0.106, Z + 8.357 * s, 2.421, 2.327, 34)
+      if (j < 0) flowers(p, top + 0.106, Z + 8.357 * s, 2.421, 2.327, 34)
     }
   }
   centralDeck()

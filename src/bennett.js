@@ -244,9 +244,10 @@ function entrance(entrances) {
     }
   }
   block(cx, ground + 1.951, z - 4.267, 104.179, 3.959, 0.51)
-  at(0, 4.446, -3.63, 106.139, 0.967, 5.721, concrete, 'aggregate')
-  at(0, 3.899, -2.376, 104.042, 0.166, 4.689, 0x938c80, 'soffit')
-  for (let j = -17; j <= 17; j++) {
+  // The canopy stops short of the upper walks at both corners.
+  at(0, 4.446, -3.63, 88.02, 0.967, 5.721, concrete, 'aggregate')
+  at(0, 3.899, -2.376, 86.04, 0.166, 4.689, 0x938c80, 'soffit')
+  for (let j = -15; j <= 15; j++) {
     const u = j * unit * 2
     for (let k = -1; k <= 1; k += 2) {
       const v = u + k * 0.5 * unit

@@ -14,6 +14,7 @@ import {
 import { walkGrid, wingAt, wingFor } from './inside.js'
 import { nearest, position as gridPoint, route, sample } from './navigation.js'
 
+const rejoinDistance = 2.53
 const distance = ([x, z], [u, v]) => Math.hypot(x - u, z - v)
 function trail() {
   const marks = new T.Group()
@@ -52,7 +53,7 @@ function trail() {
   marks.add(dots, centers, flag)
   marks.visible = false
   const t = new T.Object3D()
-  function draw(points, indoor, remaining, level, door) {
+  function draw(points, indoor, remaining, level, door, destinationY) {
     if (points.length < 2) {
       marks.visible = false
       return
@@ -93,7 +94,7 @@ function trail() {
       factor = clamp(remaining * 0.037, indoor ? 0.36 : 0.56, 2.2)
     flag.visible = remaining < 95
     // Anchor an entrance pin to the door, below the lettering on the transom.
-    const height = door ? door.y + 1.08 : floorAt(x, z) + (indoor ? 1.31 : 1.95)
+    const height = door ? door.y + 1.08 : (destinationY ?? floorAt(x, z)) + (indoor ? 1.31 : 1.95)
     flag.position.set(x, height, z)
     flag.scale.set(factor, factor * 1.15, 1)
   }
@@ -120,8 +121,15 @@ function crossed(p, [x, z], radius) {
 function advance(p, path) {
   const pos = [p.x, p.z]
   let min = Infinity,
-    first = 1
+    first = 1,
+    via = 0
   for (let k = 1; k < Math.min(p.plan ? 2 : 9, path.length); k++) {
+    // Rejoin a nearby turn, but never skip the entire return staircase
+    // where the viewing balcony is directly over the lower arcade.
+    if (k > 1) {
+      via += distance(k === 2 ? pos : path[k - 2], path[k - 1])
+      if (via > rejoinDistance) break
+    }
     const [u, v] = path[k - 1],
       [a, b] = path[k],
       x = a - u,
@@ -340,7 +348,8 @@ export function guidance(game, atlas, outside) {
       }
     }
     const direct = Math.hypot(p.x - target.x, p.z - target.z)
-    const reach = !p.plan && p.mode !== 'fly' ? Math.abs(p.y - floorAt(target.x, target.z)) < 1.84 : true
+    const reach =
+      p.plan || p.mode === 'fly' || Math.abs(p.y - (target.y ?? floorAt(target.x, target.z))) < 1.84
     const radius = pin.arrivalRadius ?? (p.plan ? 1.85 : 3.05)
     if (reach && !pin.room && (pin.level ?? null) === p.level && direct < radius)
       return { arrived: true }
@@ -356,7 +365,7 @@ export function guidance(game, atlas, outside) {
       if (
         g &&
         performance.now() > recheck &&
-        (error > (p.plan ? 0.76 : 2.53) || (p.grounded && blockedAhead(p, path[1])))
+        (error > (p.plan ? 0.76 : rejoinDistance) || (p.grounded && blockedAhead(p, path[1])))
       ) {
         path = p.plan ? connectedPath(g, p, target, stairs) : fromPlayer(g, p, target)
         recheck = performance.now() + (path.length > 1 ? 560 : 2500)
@@ -369,7 +378,7 @@ export function guidance(game, atlas, outside) {
         for (let i = 1; i < pts.length; i++) metres += distance(pts[i - 1], pts[i])
         next = pts[1]
         p.path = pts
-        markers.draw(pts, !!p.plan, metres, p.y, activeDoor)
+        markers.draw(pts, !!p.plan, metres, p.y, activeDoor, p.plan ? undefined : target.y)
       } else {
         p.path = null
         markers.hide()

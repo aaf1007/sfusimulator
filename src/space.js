@@ -71,8 +71,8 @@ export function railBarrier([x, y, z], [endX, endY, endZ], diameter) {
     block(x + dx * t, top - height / 2, z + dz * t, diameter, height, length + diameter, angle)
   }
 }
-export function floor(x, z, w, d, y, dx = 0, dz = 0, thickness = 0) {
-  put(x, z, w, d, { x, z, w: w / 2, d: d / 2, y, dx, dz, thickness })
+export function floor(x, z, w, d, y, dx = 0, dz = 0, thickness = 0, { secondary = false } = {}) {
+  put(x, z, w, d, { x, z, w: w / 2, d: d / 2, y, dx, dz, thickness, secondary })
 }
 export function walkSurface(x, z, w, d, height) {
   put(x, z, w, d, { x, z, w: w / 2, d: d / 2, height })
@@ -92,6 +92,9 @@ export function floorAt(x, z, limit = Infinity, walking = false) {
     for (const q of arr) {
       const a = x - q.x,
         b = z - q.z
+      // At Convocation Mall the grid follows the doors under the viewing
+      // balcony. Players, cameras and explicit links use the actual decks.
+      if (q.secondary && !walking && limit === Infinity) continue
       if (Math.abs(a) > q.w + 0.001 || Math.abs(b) > q.d + 0.001) continue
       const t = q.height ? q.height(x, z) : q.y + a * q.dx + b * q.dz
       if (t <= limit && t > best) best = t

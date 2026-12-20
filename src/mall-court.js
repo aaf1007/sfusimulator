@@ -119,7 +119,10 @@ function booth(x) {
 // have a dense core with individual leaves and a few taller shoots.
 export function planter(x, z, w, d, base, top, shrubs = true) {
   const h = top - base
-  wall(x, base + h / 2, z, w, h, d, concrete, 'aggregate')
+  // At the stair landings the rim projects over the path at eye level.
+  const rim = h > 1.68 ? 0.046 : 0
+  box(x, base + h / 2, z, w, h, d, concrete, 'aggregate')
+  block(x, base + h / 2, z, w + rim, h, d + rim)
   box(x, base + 0.121, z, w + 0.029, 0.19, d + 0.028, trim)
   box(x, top - 0.067, z, w + 0.046, 0.149, d + 0.046, 0xccc8c1, 'aggregate')
   box(x, top + 0.014, z, w - 0.232, 0.029, d - 0.231, 0x42382a, 'plain')
