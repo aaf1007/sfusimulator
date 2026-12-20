@@ -25,6 +25,10 @@ try {
         game.mapPin({ id: 'placed/-263/1.5', title: 'Above parkade', x: -263, z: 1.5, y: -8.577, yaw: 0 }),
       ],
       ['Fountain overlook', { title: 'Fountain overlook', x: -225, z: -15, y: -2.688 }],
+      ['Visitor walk', { id: 'north', title: 'North walk', x: -478.48, z: -19.29, y: -9.35 }],
+      ['Visitor drive', { id: 'road', title: 'Visitor drive', x: -478.48, z: -19.29, y: -13.485 }],
+      ['Covered walk', { id: 'bridge', title: 'Covered walk', x: -486.9, z: -26.6, y: -9.35 }],
+      ['Service lane', { id: 'lane', title: 'Service lane', x: -486.9, z: -26.6, y: -13.6 }],
     ])
     const guide = guidance(game, atlas, window.qa.walking),
       results = []
@@ -225,6 +229,12 @@ try {
     for (const hz of [15, 24, 60]) {
       test('Above parkade', 'point/central-parkade', { hz, fast: true })
       test('point/central-parkade', 'Above parkade', { hz, fast: true })
+      test('Visitor walk', 'Visitor drive', { hz, fast: true })
+      test('Visitor drive', 'Visitor walk', { hz, fast: true })
+      test('Covered walk', 'Service lane', { hz, fast: true })
+      test('Service lane', 'Covered walk', { hz, fast: true })
+      test('point/parkade', 'point/commons', { hz, fast: true })
+      test('point/commons', 'point/shell', { hz, fast: true })
       for (const from of ['Lower arcade', 'Fountain overlook', 'point/fountain', 'point/pond']) {
         test(from, 'point/balcony', { hz, fast: true })
         test('point/balcony', from, { hz, fast: true })

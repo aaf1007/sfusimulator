@@ -1,5 +1,5 @@
-import { box, slab, wall, stair, sign, PI, beam, metal, glass, tint, spot } from './kit.js'
-import { block, railBarrier, floor, terrain } from './space.js'
+import { box, slab, wall, stair, sign, PI, beam, metal, glass } from './kit.js'
+import { block, railBarrier, terrain } from './space.js'
 import { bench, bin, deciduous, flowers, hedge } from './garden.js'
 import { entry } from './mall.js'
 
@@ -108,7 +108,10 @@ function skylight(x, z, w, d, sill, peak) {
 }
 function guard(x, z, w, d) {
   const long = w > d
-  wall(x, main + 0.315, z, w, 0.78, d, concrete)
+  // Keep the cap and its narrower handrail one obstacle. Separate
+  // colliders let the player's feet catch on a sliver of the cap.
+  block(x, main + 0.512, z, w, 1.174, d)
+  box(x, main + 0.315, z, w, 0.78, d, concrete)
   box(x, main + 0.718, z, w + 0.05, 0.079, d + 0.05, coping)
   box(x, main + 1.055, z, long ? w : 0.091, 0.088, long ? 0.091 : d, metal, 'plain')
   const len = Math.max(w, d),
@@ -312,13 +315,17 @@ function north() {
 export function westCentre() {
   const west = -405.8,
     east = -381
-  for (const [left, right] of [
-    [-468.23, west],
-    [east, -326.15],
+  // Two exterior stairs at the west portal descend to the parkade walks.
+  for (const [left, right, depth = 35.8] of [
+    [-468.23, -465.46],
+    [-465.46, -462.06, 19.2],
+    [-462.06, -458.51],
+    [-458.51, west, 36.86],
+    [east, -326.15, 36.86],
   ]) {
     const x = (left + right) / 2
-    slab(x, main, 0, right - left, 36.86, concrete, 'tile', 0.54)
-    box(x, main - 4.913, 0, right - left, 9.42, 36.7, shade)
+    slab(x, main, 0, right - left, depth, concrete, 'tile', 0.54)
+    box(x, main - 4.913, 0, right - left, 9.42, depth - 0.16, shade)
   }
   slab(-393.4, main, -14.164, 24.81, 8.392, concrete, 'tile')
   slab(-393.4, lower, -10.655, 24.81, 2.165, concrete, 'tile')
@@ -353,6 +360,12 @@ export function westCentre() {
     )
   }
   north()
+  // Protect the exposed edge behind the arcade columns. The courtyard
+  // interrupts the wings, but its north walk continues at the same level.
+  guard(-392.33, -18.495, 132.36, 0.34)
+  guard(-458.42, -18.16, 0.19, 0.77)
+  guard(-458.42, 18.05, 0.19, 0.55)
+  guard(-457.77, 18.27, 1.52, 0.19)
   arcade(-459.8, -326.19, -15.76, 5.69, -1)
   for (let x of [-451.25, -438.3, -352.79, -339.21]) {
     const west = x < -400

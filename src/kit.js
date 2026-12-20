@@ -769,8 +769,8 @@ const shadeMat = new T.MeshBasicMaterial({
 })
 mats.shade = shadeMat
 const flat = new T.PlaneGeometry()
-export function spot(x, y, z, w, d, yaw = 0) {
-  shape(flat, x, y + 0.014, z, w, d, 1, 0xffffff, 'shade', yaw, -PI / 2)
+export function spot(x, y, z, w, d, yaw = 0, pitch = 0) {
+  shape(flat, x, y + 0.014, z, w, d, 1, 0xffffff, 'shade', yaw, pitch - PI / 2)
 }
 export function stair(
   x,
@@ -783,8 +783,11 @@ export function stair(
   n = Math.ceil(Math.abs(y2 - y1) / 0.16),
   color = stone,
   finish = 'stone',
+  yaw = 0,
 ) {
   const along = axis === 'x',
+    dx = along ? Math.cos(yaw) : Math.sin(yaw),
+    dz = along ? -Math.sin(yaw) : Math.cos(yaw),
     step = length / n,
     rise = (y2 - y1) / n,
     w = along ? step : width,
@@ -793,17 +796,23 @@ export function stair(
   for (let i = 0; i < n; i++) {
     const u = (i + 0.5) * step - length / 2,
       top = y1 + rise * i + Math.max(rise, 0),
-      cx = x + (along ? u : 0),
+      cx = x + u * dx,
       cy = top - h / 2,
-      cz = z + (along ? 0 : u)
-    shape(cube, cx, cy, cz, w, h, d, color, finish)
+      cz = z + u * dz
+    shape(cube, cx, cy, cz, w, h, d, color, finish, yaw)
     // Each tread is too narrow for the automatic canopy check. Stop a
     // jump and the trailing camera at its underside when walking below.
-    stairCeiling(cx, cy, cz, w, h, d)
-    box(cx, top - 0.042, cz, w + (along ? 0.005 : 0), 0.039, d + (along ? 0 : 0.005), 0x71685e, 'plain')
+    stairCeiling(cx, cy, cz, w, h, d, yaw)
+    box(cx, top - 0.042, cz, w + (along ? 0.005 : 0), 0.039, d + (along ? 0 : 0.005), 0x71685e, 'plain', yaw)
   }
-  walkSurface(x, z, along ? length : width, along ? width : length, (a, b) => {
-    const distance = (along ? a - x : b - z) + length / 2
+  // Use the actual rotated tread footprint, including at diagonal
+  // landings where the bounding rectangle extends onto the lawn.
+  const spanX = Math.abs(dx) * length + Math.abs(dz) * width
+  const spanZ = Math.abs(dz) * length + Math.abs(dx) * width
+  walkSurface(x, z, spanX, spanZ, (a, b) => {
+    const distance = (a - x) * dx + (b - z) * dz + length / 2
+    if (yaw && (Math.abs((a - x) * dz - (b - z) * dx) > width / 2 + 0.001 || distance < -0.001 || distance > length + 0.001))
+      return -Infinity
     const i = Math.min(n - 1, Math.max(0, Math.floor(distance / step)))
     return y1 + i * rise + Math.max(rise, 0)
   })

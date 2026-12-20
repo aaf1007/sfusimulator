@@ -394,6 +394,10 @@ try {
       check('Chemistry exit', number, game.place()[0], 'Shrum Science Centre')
     }
     check('map', 'shared floor', atlas.index.get('floor/AQ-03').title, '3000 · SSC 9000')
+    const visitor = atlas.search('Visitor Parkade')[0]
+    check('search', 'Visitor Parkade', visitor?.id, 'point/parkade')
+    check('map', 'Visitor Parkade', hit(-519, 7.8, 3)?.id, visitor?.id)
+    check('place', 'Visitor bridge', atlas.place(-477.76, -19.29, -9.35)[1], 'North walk')
     const garage = atlas.search('Central Parkade')[0]
     check('search', 'Central Parkade', garage?.id, 'point/central-parkade')
     check('map', 'Central Parkade', hit(-263, 1.5, 3)?.id, garage?.id)

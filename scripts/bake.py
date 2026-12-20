@@ -139,6 +139,17 @@ shelf(112,176,112,180,-10.84,4)
 shelf(156,200,160,204,-11.366,4)
 shelf(200,212,208,216,-12.052,4)
 shelf(216,184,221,187,-9.246,4)
+# The two pedestrian walks meet the grade at the Dining Commons end.
+# Blend back into the residence hillside before the visitor driveway.
+shelf(-580,-28,-552,28,-8.55-.88*np.clip((X+576)/24,0,1),16)
+# Tie the lowest flight into the ground beside the west gym. Keep the
+# middle landing open to the south path by Shell House.
+shelf(-516,32,-512,40,-15.33,8)
+shelf(-524,36,-520,36,-12.53,8)
+shelf(-516,32,-512,40,-15.33,4)
+# The service lane is seven steps below the residence approach.
+shelf(-488,-36,-484,-32,-13.62,4)
+shelf(-504,-36,-492,-32,-12.54,4)
 h=np.round(h*100).astype('<i2');h.tofile('public/height.bin')
 import sys
 if '--height' in sys.argv:sys.exit()

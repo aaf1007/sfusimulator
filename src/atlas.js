@@ -690,6 +690,15 @@ export function atlas(indoors, interiors, outlines = [], sports = []) {
       return ['Academic Quadrangle', 'West terrace']
     if (y > -0.4 && x > -75.59 && x < -72.76 && z > -80.33 && z <= -73.46)
       return ['Robert C. Brown Hall', 'Upper walkway']
+    if (y > -10.3 && Math.abs(x + 486.9) < 1.34 && z < -20.68 && z > -51.28)
+      return ['Courtyard Residence', 'Covered walk']
+    if ((Math.abs(x + 525.45) < 1.45 && z > 20.68 && z < 31.5) ||
+        (x > -526.9 && x < -512.26 && Math.abs(z - 31 - (x + 525.28) * 0.414) < 1.68))
+      return ['West Gym steps', 'West Mall Visitor Parkade']
+    if (y < -11 && Math.abs(x + 477.76) < 5.72 && z > -26 && z < -14)
+      return ['West Mall Visitor Parkade', 'Entrance']
+    if (x > -578.8 && x < -457.7 && Math.abs(z) >= 17.9 && Math.abs(z) <= 20.7 && y > -11)
+      return ['West Mall Visitor Parkade', z < 0 ? 'North walk' : 'South walk']
     // Name the landmark at its forecourt, then fall back to the wider district.
     let nearby = null,
       radius = 8.52
@@ -736,6 +745,8 @@ export function atlas(indoors, interiors, outlines = [], sports = []) {
       return x > -130.102
         ? ['Freedom Square', 'Academic Quadrangle steps']
         : ['Convocation Mall', 'Central campus']
+    if (x > -576.3 && x < -468.23 && Math.abs(z) < 17.9)
+      return ['West Mall Visitor Parkade', 'Parking deck']
     if (x > -469 && x < -324 && Math.abs(z) < 28)
       return [
         'West Mall Centre',
