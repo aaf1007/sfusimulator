@@ -17,6 +17,8 @@ try {
     window.qa.manual = true
     const { p } = game
     p.groundView = 'first'
+    let now = 1000
+    Object.defineProperty(performance, 'now', { value: () => now })
     const guide = guidance(game, atlas, walking)
     const scenes = (key) => atlas.index.get('point/' + key)
     const doors = entrances.map(({ x, z, level }, i) => ({ x, z, title: level + ' entrance ' + i }))
@@ -41,6 +43,7 @@ try {
           next: p.path?.[1],
         })
       for (let frame = 0; frame < 24000; frame++) {
+        now += 1000 / hz
         if (frame % updates === 0) {
           if (guide.run(target).arrived) return
           if (!p.path?.[1]) return fail('no trail')
@@ -62,7 +65,7 @@ try {
       fail('timeout')
     }
     const pond = scenes('pond')
-    for (const target of [...atlas.scenes.slice(1), ...doors]) walk(pond, target, false)
+    for (const target of [...atlas.places.slice(1), ...doors]) walk(pond, target, false)
     for (const target of [
       scenes('north'),
       scenes('sub'),
@@ -81,6 +84,16 @@ try {
     for (const d of doors) {
       if (d.title.startsWith('SECB-100')) walk(pond, d, true, 24)
       if (d.title.startsWith('WMC-02')) walk(scenes('mall'), d, true, 24)
+    }
+    // A sprint can carry the player past a turn between HUD updates.
+    for (const [start, end] of [
+      ['alcan', 'pond'],
+      ['alumni', 'security'],
+      ['mctaggart', 'kelowna'],
+      ['kitimat', 'qualicum'],
+      ['peak', 'symposia'],
+    ]) {
+      for (const hz of [24, 30, 60]) walk(scenes(start), scenes(end), true, hz)
     }
     return { walks, metres: Math.round(metres), failures }
   })

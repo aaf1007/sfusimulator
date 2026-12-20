@@ -1,5 +1,5 @@
 import { box, slab, wall, stair, sign, PI, beam, metal, glass, tint, spot } from './kit.js'
-import { block, floor, terrain } from './space.js'
+import { block, railBarrier, floor, terrain } from './space.js'
 import { bench, bin, deciduous, flowers, hedge } from './garden.js'
 import { entry } from './mall.js'
 
@@ -229,7 +229,10 @@ function north() {
   slab(at, lower, -50.34, 5.624, 3.068, concrete)
   for (let side of [-1, 1]) {
     const x = at + side * 2.475
-    beam([x, y + 0.95, z - run / 2], [x, lower + 0.95, z + run / 2], 0.044, metal)
+    const start = [x, y + 0.95, z - run / 2],
+      end = [x, lower + 0.95, z + run / 2]
+    beam(start, end, 0.044, metal)
+    railBarrier(start, end, 0.088)
     for (let i = 0; i <= 9; i++)
       box(
         x,

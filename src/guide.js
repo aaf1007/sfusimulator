@@ -1,7 +1,7 @@
 import { social, onSocial, towardLevel, currentFlight, stairPoint, onTurn } from './flights.js'
 import * as T from 'three'
 import { scene, canvasMap, PI } from './kit.js'
-import { floorAt, footing, clamp, inPolygon } from './space.js'
+import { floorAt, footing, canStep, clamp, inPolygon, solid, insidePlanBounds } from './space.js'
 import { walkGrid, wingAt, wingFor } from './inside.js'
 import { route } from './navigation.js'
 
@@ -92,6 +92,19 @@ function trail() {
     },
   }
 }
+// A sprint can cross a turn between HUD updates. Test the short segment
+// just walked, so the arrow doesn't lead the player back to the same dot.
+function crossed(p, [x, z], radius) {
+  if (!p.path) return false
+  const [a, b] = p.path[0]
+  const dx = p.x - a,
+    dz = p.z - b
+  const length2 = dx * dx + dz * dz
+  if (length2 < radius * radius || length2 > 1) return false
+  const t = ((x - a) * dx + (z - b) * dz) / length2
+  return t > 0 && t < 1 && Math.hypot(a + t * dx - x, b + t * dz - z) < radius
+}
+
 function advance(p, path) {
   const pos = [p.x, p.z]
   let min = Infinity,
@@ -109,17 +122,53 @@ function advance(p, path) {
       first = k
     }
   }
-  // Keep tight indoor corners. Outside, allow for the distance covered
-  // between HUD updates so a sprint doesn't skip a turn and double back.
-  const range = p.plan ? 0.098 : clamp(p.speed * 0.04, 0.14, 0.26)
-  while (first < path.length - 1 && distance(pos, path[first]) < range) first++
+  // Allow for the distance covered between HUD updates but stay close
+  // to the turning point in tight indoor aisles.
+  const range = p.plan ? clamp(p.speed * 0.04, 0.1, 0.16) : clamp(p.speed * 0.04, 0.14, 0.26)
+  while (
+    first < path.length - 1 &&
+    (distance(pos, path[first]) < range || (first === 1 && crossed(p, path[first], range)))
+  ) {
+    if (blockedAhead(p, path[first + 1])) break
+    first++
+  }
   if (first > 1) path.splice(0, first - 1)
   return min
 }
+// A small sideways drift can leave a table or door jamb between the
+// player and the next dot even when they are still very close to the line.
+function blockedAhead(p, [x, z]) {
+  const d = Math.hypot(x - p.x, z - p.z)
+  if (d < 0.001) return false
+  // The very tip of an angled wall can be clear again a few cm farther on.
+  for (let step = 0.01; step < 0.15; step += 0.04) {
+    const t = Math.min(1, step / d)
+    const u = p.x + (x - p.x) * t,
+      v = p.z + (z - p.z) * t
+    if (p.plan) {
+      if (solid(u, p.y, v, 0.244) || !insidePlanBounds(u, v)) return true
+    } else {
+      const y = footing(u, v, p.y)
+      if (!canStep(p, u, v, y, 0.264)) return true
+    }
+    if (t === 1) break
+  }
+  return false
+}
+// The ribbon normally starts at the player and skips the centre of the
+// first grid cell. Keep that cell when it takes us clear of a corner.
+function fromPlayer(g, p, target) {
+  const line = route(g, p, target)
+  if (line.length > 1 && blockedAhead(p, line[1])) line.unshift([p.x, p.z])
+  return line
+}
 function connectedPath(g, p, target, stairs) {
   const current = currentFlight(p)
-  const from = current ? stairPoint(current, p.level, p) : p
-  const line = current && current === stairs ? [[p.x, p.z]] : route(g, from, target)
+  const line = !current
+    ? fromPlayer(g, p, target)
+    : current === stairs
+      ? [[p.x, p.z]]
+      : route(g, stairPoint(current, p.level, p), target)
   if (current && current !== stairs && line.length) {
     if (current.turn && onTurn(current, p)) {
       const back = stairPoint(current, p.level, p, true)
@@ -258,8 +307,12 @@ export function guidance(game, atlas, outside) {
     } else {
       const g = p.plan ? walkGrid : outside
       const error = path.length > 1 ? advance(p, path) : Infinity
-      if (g && performance.now() > recheck && error > (p.plan ? 0.76 : 2.53)) {
-        path = p.plan ? connectedPath(g, p, target, stairs) : route(g, p, target)
+      if (
+        g &&
+        performance.now() > recheck &&
+        (error > (p.plan ? 0.76 : 2.53) || (p.grounded && blockedAhead(p, path[1])))
+      ) {
+        path = p.plan ? connectedPath(g, p, target, stairs) : fromPlayer(g, p, target)
         recheck = performance.now() + (path.length > 1 ? 560 : 2500)
       }
       if (stairs && !path.length) return changeFloor()

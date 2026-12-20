@@ -48,9 +48,9 @@ export function gateway() {
   const x = -278.32
   // A deep header with recessed glazing below the university name.
   wall(x, -12.443, 24.48, 17.98, 3.089, 6.07, glass, 'glass')
-  box(x, -10.054, 24.91, 20.15, 2.197, 6.36, stone)
+  wall(x, -10.054, 24.91, 20.15, 2.197, 6.36, stone)
   box(x, -8.897, 24.9, 20.32, 0.165, 6.459, stoneCap)
-  box(x, -11.22, 25.11, 20.16, 0.191, 6.312, 0x635e56)
+  wall(x, -11.22, 25.11, 20.16, 0.191, 6.312, 0x635e56)
   for (let i = -6; i <= 6; i++) {
     const u = x + i * 1.47
     box(u, -12.216, 27.548, 0.069, 1.945, 0.104, black, 'plain')

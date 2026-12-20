@@ -38,7 +38,17 @@ function windows(x, z, a, w, base, rise, modern, level) {
   part(0, header + 0.006, 0.028, w + 0.14, 0.151, 0.435, ink)
   if (modern) {
     part(0, header - 0.528, 0.046, w, 0.062, 0.191, metal)
-    part(0, top - 0.185, 0.529, w + 0.535, 0.145, 1.238, silver)
+    wall(
+      x + Math.sin(a) * 0.529,
+      top - 0.185,
+      z + Math.cos(a) * 0.529,
+      w + 0.535,
+      0.145,
+      1.238,
+      silver,
+      'plain',
+      a,
+    )
     part(0, top - 0.235, 1.165, w + 0.419, 0.197, 0.119, steel)
     part(0, sill - 0.188, 0.344, w + 0.194, 0.059, 0.102, silver)
     part(0, base + 0.321, 0.332, w + 0.238, 0.041, 0.14, steel)
@@ -170,8 +180,8 @@ export function passage(x, back, front, base, h, w) {
   const z = (back + front) * 0.5,
     d = front - back
   const top = base + h
-  box(x, base + h * 0.5, z, w - 0.21, h - 0.054, d, pane, 'glass')
-  box(x, base - 0.204, z, w + 0.234, 0.414, d + 0.163, sand, 'aggregate')
+  wall(x, base + h * 0.5, z, w - 0.21, h - 0.054, d, pane, 'glass')
+  wall(x, base - 0.204, z, w + 0.234, 0.414, d + 0.163, sand, 'aggregate')
   box(x, top - 0.012, z, w + 0.309, 0.321, d + 0.316, white, 'aggregate')
   for (let s of [-1, 1]) {
     const u = x + s * (w * 0.5 - 0.074)

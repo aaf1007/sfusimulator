@@ -1,10 +1,7 @@
 import {
   PI,
-  box,
   wall,
-  beam,
   cyl,
-  sign,
   spot,
   lightStone,
   stone,
@@ -19,34 +16,10 @@ import { floorAt, terrain, block } from './space.js'
 import { deciduous, bench, bin, flowers, hedge, lamp } from './garden.js'
 import { racks } from './street.js'
 import { fixture } from './lamps.js'
+import { face, ink, ribbon, windowBlue } from './facade.js'
 
-const ink = 0x222d34,
-  grey = 0xb5afa6,
-  windowBlue = 0x38566b,
+const grey = 0xb5afa6,
   aluminum = 0xa9b3b6
-// Local coordinates along a facade. Positive depth faces the forecourt.
-function face(x, y, z, angle) {
-  const c = Math.cos(angle),
-    s = Math.sin(angle)
-  const at = (u, h, v) => [x + c * u + s * v, y + h, z - s * u + c * v]
-  const part = (u, h, v, w, t, d, color, m = 'stone') => box(...at(u, h, v), w, t, d, color, m, angle)
-  const name = (caption, u, h, v, w, t, bg = null, col = '#ecf0ed', font = 'bold') =>
-    sign(caption, ...at(u, h, v), w, t, angle, bg, col, font)
-  const column = (u, h, v, w, t, d, color) => wall(...at(u, h, v), w, t, d, color, 'stone', angle)
-  const tube = (a, b, r, col) => beam(at(...a), at(...b), r, col)
-  const light = (u, h, v, w = 1) => part(u, h, v, w, 0.058, 0.23, 0xffe3a8, 'lit')
-  return { at, part, name, column, tube, light }
-}
-function ribbon(f, a, b, base, high, pitch, trim = ink) {
-  const n = Math.round((b - a) / pitch),
-    step = (b - a) / n
-  f.part((a + b) / 2, base + high / 2, 0.12, b - a, high, 0.14, windowBlue, 'glass')
-  for (let i = 0; i <= n; i++) {
-    f.part(a + i * step, base + high * 0.5, 0.23, 0.072, high, 0.157, trim, 'plain')
-  }
-  for (let j of [0, 0.68, 1])
-    f.part((a + b) / 2, base + high * j, 0.22, b - a, 0.076, 0.15, trim, 'plain')
-}
 function courtyard() {
   // The long south slab and the lower north wing step into the grade.
   const south = face(-513.19, -13.27, -35.01, 0.008)
@@ -59,7 +32,7 @@ function courtyard() {
     const bay = w / Math.max(3, Math.round(w / 3.02)),
       last = 4.44 + floors * 3.01
     ribbon(f, -w / 2, w / 2, -0.7, 5.18, 1.35)
-    f.part(0, 4.48, 0.23, w, 0.41, 1.25, 0xa29584)
+    f.solid(0, 4.48, 0.23, w, 0.41, 1.25, 0xa29584)
     f.part(0, last + 0.22, 0.09, w, 0.48, 0.87, 0xd8cebb)
     for (let i = 0; i < Math.round(w / bay); i++) {
       const u = (i + 0.5) * bay - w / 2
@@ -68,7 +41,7 @@ function courtyard() {
       f.part(u - bay / 2, 4.48 + floors * 1.505, 0.436, 0.061, 3.01 * floors, 0.22, 0x5c5550, 'plain')
       // The two canopy posts frame the entrance. Leave the doorway and sign clear.
       const entrance = f === south && Math.abs(u - 14.8) < 4.7
-      if (i % 3 === 0 && !entrance) f.column(u, 1.55, 0.42, 0.46, 5.82, 0.65, 0xc4b4a7)
+      if (i % 3 === 0 && !entrance) f.solid(u, 1.55, 0.42, 0.46, 5.82, 0.65, 0xc4b4a7)
       for (let j = 0; j < floors; j++) {
         const v = 4.48 + 3.01 * (j + 0.5)
         const tilt = j % 3 === 1 && i % 3 === 1
@@ -93,13 +66,13 @@ function courtyard() {
   tower(lower, 39.32, 9)
   tower(north, 48.04, 5)
   tower(tail, 11.85, 4)
-  south.part(14.8, 3.89, 1.09, 12.79, 0.48, 4.17, 0xbfb1a0)
-  south.part(14.8, 3.64, 1.09, 12.69, 0.117, 3.97, 0xb28a57, 'cedar')
+  south.solid(14.8, 3.89, 1.09, 12.79, 0.48, 4.17, 0xbfb1a0)
+  south.solid(14.8, 3.64, 1.09, 12.69, 0.117, 3.97, 0xb28a57, 'cedar')
   south.part(14.8, 3.08, 0.468, 9.4, 0.83, 0.24, ink, 'plain')
   south.name('COURTYARD RESIDENCE', 14.8, 3.09, 0.64, 8.21, 0.68)
   south.part(14.8, 1.29, 0.503, 4.29, 2.76, 0.24, windowBlue, 'glass')
   for (let side of [-1, 1]) {
-    south.column(14.8 + side * 5.61, 1.39, 2.69, 0.59, 4.59, 0.63, 0xd6ccc3)
+    south.solid(14.8 + side * 5.61, 1.39, 2.69, 0.59, 4.59, 0.63, 0xd6ccc3)
     south.part(14.8 + side * 0.102, 1.22, 0.69, 0.055, 0.66, 0.09, lightStone)
     south.light(14.8 + side * 2, 3.52, 2.47, 2.17)
   }
@@ -267,7 +240,7 @@ function alumni() {
   const angle = 0.329,
     y = terrain(-60.46, -210.66)
   const f = face(-60.94, y, -212.06, angle)
-  f.part(0, 3.36, 3.79, 7.18, 0.095, 8.71, 0xb9e5d3, 'skylight')
+  f.solid(0, 3.36, 3.79, 7.18, 0.095, 8.71, 0xb9e5d3, 'skylight')
   for (let side of [-1, 1]) {
     f.part(side * 2.91, 3.2, 3.84, 0.22, 0.271, 8.84, 0x958069, 'cedar')
     for (let z of [1.22, 4.55, 7.57]) {

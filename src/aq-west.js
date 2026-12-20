@@ -27,9 +27,12 @@ function run(a, b, y1, y2, n, radius, returns = 0) {
   for (let j = 0; j < n; j++) {
     const x = a + (j + 0.5) * step,
       h = y1 + (j + 1) * rise
-    slab(x, h, axis, step + 0.0015, width, 0xc9c2b8, 'stepStone', 0.372)
-    box(x - step / 2, h - 0.043, axis, 0.016, 0.029, width, 0x8c857d, 'plain')
-    box(x - step / 2 + 0.026, h + 0.002, axis, 0.049, 0.007, width, edge, 'aggregate')
+    // Extend each tread up to its matching return. Filling this triangle
+    // with the bottom landing creates a cliff along the diagonal.
+    const span = returns ? width + 2 * (n - j - 1) * step : width
+    slab(x, h, axis, step + 0.0015, span, 0xc9c2b8, 'stepStone', 0.372)
+    box(x - step / 2, h - 0.043, axis, 0.016, 0.029, span, 0x8c857d, 'plain')
+    box(x - step / 2 + 0.026, h + 0.002, axis, 0.049, 0.007, span, edge, 'aggregate')
     for (let v = spacing; v < width - 0.04; v += spacing) {
       box(x, h + 0.003, axis - radius + v, step, 0.009, 0.018, trim, 'plain')
       box(x - step * 0.5 - 0.005, h - rise * 0.56, axis - radius + v, 0.013, rise, 0.018, trim, 'plain')
@@ -42,7 +45,6 @@ function run(a, b, y1, y2, n, radius, returns = 0) {
       const w = end - (x - step * 0.5)
       slab(end - w * 0.5, h, z, w, 0.001 + step, 0xc9c2b8, 'stepStone', 0.383)
       box(end - w * 0.5, h - 0.042, z + s * step * 0.5, w, 0.036, 0.016, 0x827e75, 'plain')
-      if (j > 0) cover(a, x - step * 0.5, z - step * 0.5, z + step * 0.5, y1)
     }
   }
 }

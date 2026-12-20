@@ -22,6 +22,28 @@ try {
     function check(kind, name, actual, expected) {
       if (actual !== expected) failures.push({ kind, name, actual, expected })
     }
+    // Check the built scene too. Tall UniverCity towers used to disappear
+    // when a terrace was more than 23 metres above the base of the building.
+    const roofs = await (await fetch('/roofs.json')).json()
+    const corners = new Set()
+    const vertex = (x, y, z) => [x, y, z].map((n) => Math.round(n * 100)).join(',')
+    window.qa.scene.traverse(({ geometry }) => {
+      if (!geometry?.attributes.moduleInfo) return
+      const { position } = geometry.attributes
+      for (let i = 0; i < position.count; i++)
+        corners.add(vertex(position.getX(i), position.getY(i), position.getZ(i)))
+    })
+    let terraces = 0
+    for (const [id, , type] of data.b) {
+      if (type !== 'apartments') continue
+      for (const [y, ring, start] of roofs[id]?.[1] ?? []) {
+        // Only the stepped towers carry a separate starting elevation.
+        if (start === undefined) continue
+        const complete = ring.every(([x, z]) => corners.has(vertex(x, y, z)))
+        check('tower', [id, y], complete && y > start, true)
+        terraces++
+      }
+    }
     for (const { title, room, id } of atlas.rooms) {
       for (const query of [title, room.b + ' ' + room.id])
         check('room', query, atlas.search(query)[0]?.id, id)
@@ -51,6 +73,16 @@ try {
       ['SSCB 9200', 'room/AQ-03/SCB/B9200'],
       ['AQ room 3182', 'room/AQ-03/ETA/3182'],
       ['Room 3182', 'room/AQ-03/ETA/3182'],
+      ['DIS2', 'point/discovery-2'],
+      ['WTB', 'point/water-building'],
+      ['AAB', 'point/alcan'],
+      ['MCH', 'point/mctaggart'],
+      ['BRH', 'point/barbara-rae'],
+      ['PJH', 'point/jewett'],
+      ['SBH', 'point/shadbolt'],
+      ['HAM', 'point/hamilton'],
+      ['Chilcoten', 'point/chilcotin'],
+      ['Cornerstone Building', 'point/corner'],
       ['undefined', undefined],
     ]
     for (const [query, id] of aliases) check('alias', query, atlas.search(query)[0]?.id, id)
@@ -93,6 +125,21 @@ try {
     check('map', 'courtyard', first.title, 'Dropped pin')
     check('map', 'replace pin', first.id !== second.id, true)
     const { p } = game
+    // Climbing straight up changes the view without changing x, z or yaw.
+    const mini = document.getElementById('radar')
+    for (const [mode, y] of [
+      ['third', 0],
+      ['fly', 18],
+      ['fly', 110],
+      ['fly', 18],
+      ['third', 0],
+    ]) {
+      const pose = { ...p, mode, y }
+      chart.radar(pose, null)
+      const cached = mini.toDataURL()
+      chart.radar(pose, null, true)
+      check('minimap zoom', [mode, y], cached === mini.toDataURL(), true)
+    }
     const expectedAreas = Object.values(atlas.indoors).reduce(
       (count, plan) => count + plan.areas.length,
       0,
@@ -109,7 +156,33 @@ try {
       check('area floor', id, p.level, level)
       check('area arrival', id, Math.hypot(p.x - item.x, p.z - item.z) < 1.6, true)
     }
-    for (const scene of atlas.scenes) {
+    for (const scene of atlas.places) {
+      if (scene.exterior) {
+        check('exterior search', scene.title, atlas.search(scene.title)[0]?.id, scene.id)
+        check('exterior marker', scene.title, hit(scene.x, scene.z, 3)?.id, scene.id)
+        if (scene.address)
+          check('address search', scene.address, atlas.search(scene.address)[0]?.id, scene.id)
+        const footprint = data.b.find(([id, name]) =>
+          scene.outline ? id === scene.outline : name === scene.title,
+        )
+        const ring = footprint[4][0]
+        const picked = ring.some(([x, z], i) => {
+          const [u, v] = ring[(i + 1) % ring.length]
+          const a = (x + u) / 2,
+            b = (z + v) / 2
+          return [
+            [1, 0],
+            [-1, 0],
+            [0, 1],
+            [0, -1],
+          ].some(
+            ([dx, dz]) =>
+              space.inPolygon(a + dx, b + dz, footprint[4]) && hit(a + dx, b + dz, 4)?.id === scene.id,
+          )
+        })
+        check('exterior footprint', scene.title, picked, true)
+        picks += 2
+      }
       game.go(scene)
       check('landing', scene.title, Math.hypot(p.x - scene.x, p.z - scene.z) < 0.2, true)
       check('place', scene.title, game.place()[0], scene.title)
@@ -154,7 +227,9 @@ try {
     return {
       rooms: atlas.rooms.length,
       areas: atlas.features.length,
-      places: atlas.scenes.length,
+      places: atlas.places.length,
+      exteriors: atlas.exteriors.length,
+      terraces,
       aliases: aliases.length,
       picks,
       stops: stops.length,
@@ -164,6 +239,9 @@ try {
   console.log(result)
   assert.deepEqual(result.failures, [])
   assert.equal(result.stops, 5)
+  // Cornerstone has a manually modelled podium. The other stepped
+  // apartments have 41 upper levels with their own starting elevation.
+  assert.ok(result.terraces >= 41)
   await page.keyboard.press('m')
   const search = page.locator('#finder')
   await search.waitFor()

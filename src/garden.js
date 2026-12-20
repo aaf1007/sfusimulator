@@ -406,8 +406,9 @@ export function forest(data, atlas, stands) {
     const key = Math.floor(x / 78) + Math.floor(z / 78) * 1024
     if (!tiles.has(key))
       tiles.set(key, { x: Math.floor(x / 78) * 78 + 39, z: Math.floor(z / 78) * 78 + 39, points: [] })
-    // Thin overhanging crowns beside the courts and the TASC access path.
+    // Thin overhanging crowns beside entrances and access paths.
     const pruned =
+      (x === -604 && z === -54) ||
       (x === 145 && z === -112) ||
       (x === 146 && z === -107) ||
       (x === 150 && z === 87) ||

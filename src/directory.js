@@ -88,6 +88,7 @@ export function directory(panel, { game, atlas, chart, go, mark, pin, initial, v
         p.ready && p.level === (a.level || null) && !a.level
           ? kilometers(Math.hypot(p.x - a.x, p.z - a.z)) + ' away'
           : a.subtitle
+    if (a.exterior && p.ready && !p.level) metric = 'Exterior · ' + metric
     const seats = a.room?.seating?.seats.length / 3
     if (seats) metric = seats + (seats === 1 ? ' seat' : ' seats') + ' in game'
     card.innerHTML = `<div><b>${safe(a.title)}</b><span>${safe(metric)}</span></div>
@@ -174,7 +175,7 @@ export function directory(panel, { game, atlas, chart, go, mark, pin, initial, v
     const set = q
       ? undefined
       : tab === 'point'
-        ? atlas.scenes
+        ? atlas.places
         : tab === 'buildings'
           ? atlas.buildings
           : filter

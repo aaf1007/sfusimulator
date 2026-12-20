@@ -1,6 +1,7 @@
 import { workshopCourses } from './math-workshops.js'
 import { PI } from './kit.js'
 import { entrances } from './mall.js'
+import { exteriors } from './landmarks.js'
 import { roomName } from './inside.js'
 import { inPolygon } from './space.js'
 
@@ -221,20 +222,27 @@ const placeAliases = {
   ],
   'west-transit': ['West bus loop', 'Lower bus loop', 'West transit loop', 'TC bus loop'],
   residence: ['Residence', 'Residences'],
-  corner: ['University High Street', 'University High St'],
+  corner: ['University High Street', 'University High St', 'Cornerstone Building'],
   scope: ['Science Courtyard', 'Science plaza'],
 }
 // Some campus outlines cover more than one destination. The west side of
 // the arts complex is Saywell, and the auditorium shares the MBC shell.
-function campusBuildings(outlines, buildings, byCode) {
-  const byName = new Map([['rotunda', byCode.TC]])
+function campusBuildings(outlines, buildings, byCode, places) {
+  const byName = new Map()
+  const byOutline = new Map()
+  for (const point of places) {
+    if (point.outline) byOutline.set(point.outline, point)
+    byName.set(normalized(point.title), point)
+    for (const alias of point.otherNames) byName.set(alias, point)
+  }
+  byName.set('rotunda', byCode.TC)
   for (const zone of buildings)
     for (const name of [zone.title, ...(buildingAliases[zone.code] || [])])
       byName.set(normalized(name), zone)
   const shapes = []
-  for (const [, name, kind, , rings] of outlines) {
-    if (!name || kind === 'roof' || kind === 'bridge') continue
-    const zone = byName.get(normalized(name.split(' / ')[0].replace('&', 'and')))
+  for (const [outline, name, kind, , rings] of outlines) {
+    if (kind === 'roof' || kind === 'bridge') continue
+    const zone = byOutline.get(outline) ?? byName.get(normalized(name.split(' / ')[0].replace('&', 'and')))
     if (zone) shapes.push({ zone, rings })
   }
   return (x, z) => {
@@ -407,7 +415,8 @@ export function atlas(indoors, outlines = []) {
       code + ' · ' + zone.levels.length + ' ' + (zone.levels.length > 1 ? 'floors' : 'floor')
     buildings.push(zone)
   }
-  const items = [...scenes, ...buildings, ...rooms, ...features, ...levels]
+  const places = [...scenes, ...exteriors]
+  const items = [...places, ...buildings, ...rooms, ...features, ...levels]
   const index = new Map(items.map((a) => [a.id, a]))
   for (const item of items) {
     const { title, code, aliases, room } = item
@@ -421,6 +430,7 @@ export function atlas(indoors, outlines = []) {
       ...(aliases || '').split(' '),
       room && room.b + room.id,
       item.subtitle,
+      item.address,
       code && code + item.subtitle,
       byCode[code]?.title,
       ...item.otherNames,
@@ -476,12 +486,12 @@ export function atlas(indoors, outlines = []) {
       (aim?.room || aim?.area ? Math.hypot(q.x - aim.x, q.z - aim.z) * 1.24 : 0)
     return list.slice().sort((a, b) => score(a) - score(b))[0]
   }
-  const buildingAt = campusBuildings(outlines, buildings, byCode)
+  const buildingAt = campusBuildings(outlines, buildings, byCode, places)
   const place = (x, z, y) => {
     // Name the landmark at its forecourt, then fall back to the wider district.
     let nearby = null,
       radius = 8.52
-    for (const point of scenes) {
+    for (const point of places) {
       const d = Math.hypot(x - point.x, z - point.z)
       if (d < radius) {
         nearby = point
@@ -526,7 +536,7 @@ export function atlas(indoors, outlines = []) {
     if (x > -490 && x < -296 && z > 70 && z < 181) return ['Terry Fox Field', 'SFU Stadium']
     if (x >= -323 && x < -244 && Math.abs(z) < 44) return ['Transportation Centre', 'Rotunda']
     const building = buildingAt(x, z)
-    if (building) return [building.title, 'Burnaby campus']
+    if (building) return [building.title, building.kind === 'point' ? building.subtitle : 'Burnaby campus']
     if (z > 66 && z < 166 && x > -91 && x < 169) return ['Shrum Science Centre', 'South campus']
     if (x > 76 && x < 249 && z > -14 && z < 9) return ['East walk', 'East campus']
     if (x >= 252 && x <= 306 && z < 0 && z > -54) return ['SFU Exchange', 'East campus']
@@ -554,6 +564,8 @@ export function atlas(indoors, outlines = []) {
   return {
     indoors,
     scenes,
+    places,
+    exteriors,
     buildings,
     byCode,
     rooms,

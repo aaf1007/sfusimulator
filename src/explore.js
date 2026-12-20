@@ -7,7 +7,9 @@ import { PI, TAU, V, scene } from './kit.js'
 import {
   floorAt,
   footing,
+  canStep,
   supportHeight,
+  overheadHeight,
   terrain,
   solid,
   cameraDistance,
@@ -153,6 +155,7 @@ export function explorer({ camera, atlas, data, setFloor, outfit, settings, audi
     jump = 0,
     flightStart,
     camY = 0,
+    pitchLimit = -Math.PI / 2,
     step = 0.5,
     focusSeat
   // The north-side footprints include open-air terraces, long overhangs
@@ -224,6 +227,7 @@ export function explorer({ camera, atlas, data, setFloor, outfit, settings, audi
     p.room = p.plan ? roomAt(p.x, p.z, p.plan) : null
     p.hint = null
     p.distance = p.zoom
+    pitchLimit = -Math.PI / 2
     camY = p.y
     step = 0.5
   }
@@ -284,7 +288,7 @@ export function explorer({ camera, atlas, data, setFloor, outfit, settings, audi
         x,
         z,
         (item.yaw ?? 0) + offset,
-        pitch[item.key] ?? -0.168,
+        pitch[item.key] ?? item.pitch ?? -0.168,
         p.groundView,
         footing(x, z, item.y),
       )
@@ -598,10 +602,8 @@ export function explorer({ camera, atlas, data, setFloor, outfit, settings, audi
     // When traversing the midpoint of a returning stair, the far half
     // has its height expressed relative to the destination floor.
     const transfer = p.plan && crossFlight(p.level, x, z, p.x, p.z)
-    const floor = transfer?.landing ?? footing(x, z, p.y),
-      step = floor - p.y
-    if (step > 0.274 || (step < -1.61 && p.grounded)) return false
-    if (solid(x, Math.max(floor, p.y), z, radius)) return false
+    const floor = transfer?.landing ?? footing(x, z, p.y)
+    if (!canStep(p, x, z, floor, radius)) return false
     p.x = x
     p.z = z
     return true
@@ -647,7 +649,13 @@ export function explorer({ camera, atlas, data, setFloor, outfit, settings, audi
       } else {
         p.grounded = false
         p.vy -= 13.63 * sub
+        // Stop the head at the ceiling without moving the feet below the floor.
+        const limit = p.vy > 0 ? Math.max(p.y, overheadHeight(p.x, p.y, p.z, radius) - 1.8) : Infinity
         p.y += p.vy * sub
+        if (p.y > limit) {
+          p.y = limit
+          p.vy = 0
+        }
         if (p.y <= floor && p.vy <= 0) {
           if (p.vy < -3.22) audio?.step('land')
           p.y = floor
@@ -673,7 +681,8 @@ export function explorer({ camera, atlas, data, setFloor, outfit, settings, audi
     )
   }
   function cameraUpdate(dt) {
-    let fov = settings.fov
+    let fov = settings.fov,
+      pitch = p.pitch
     if (p.seat || p.mode === 'first') {
       camY = ease(camY, p.y, 29, dt)
       camera.position.set(
@@ -690,18 +699,22 @@ export function explorer({ camera, atlas, data, setFloor, outfit, settings, audi
     else {
       camY = ease(camY, p.y, 20, dt)
       focus.set(p.x, camY + 1.27, p.z)
-      viewDir.set(
-        Math.sin(p.yaw) * Math.cos(p.pitch),
-        -Math.sin(p.pitch),
-        Math.cos(p.yaw) * Math.cos(p.pitch),
-      )
+      // Under a low roof, lower the camera before pulling it into the
+      // backpack. Ease back to the player's chosen angle in open space.
+      if (!p.plan) {
+        const headroom = overheadHeight(p.x, p.y, p.z, 0.264) - focus.y
+        const limit = -Math.asin(clamp((headroom - 0.27) / p.zoom))
+        pitchLimit = Math.max(limit, ease(pitchLimit, limit, 7, dt))
+        pitch = Math.max(pitch, pitchLimit)
+      }
+      viewDir.set(Math.sin(p.yaw) * Math.cos(pitch), -Math.sin(pitch), Math.cos(p.yaw) * Math.cos(pitch))
       const d = cameraDistance(focus, viewDir, p.zoom)
       p.distance = Math.min(d, ease(p.distance, d, 10, dt))
       camera.position.copy(focus).addScaledVector(viewDir, p.distance)
       if (p.plan) camera.position.y = Math.min(camera.position.y, Math.max(0, camY) + 2.85)
     }
     model.root.visible = p.mode === 'third' && p.distance > 0.68
-    camera.rotation.set(p.pitch, p.yaw, 0, 'YXZ')
+    camera.rotation.set(pitch, p.yaw, 0, 'YXZ')
     if (camera.aspect < 1) fov += Math.min(12, 13 * (1 - camera.aspect))
     if (Math.abs(camera.fov - fov) > 0.018) {
       camera.fov = fov

@@ -45,7 +45,8 @@ function elevation(angle, n, offset, mall = false) {
   const width = n * unit
   // Services at grade and the continuous lip below the first reading floor.
   put(0, -13.433, -0.14, width + 0.61, 7.412, 0.602, 0x898578)
-  put(0, -9.62, 0.444, width + 1.47, 0.71, 1.157, stone)
+  const [lipX, lipZ] = pt(0, 0.444)
+  wall(lipX, -9.62, lipZ, width + 1.47, 0.71, 1.157, stone, 'aggregate', angle)
   put(0, -9.249, 0.452, width + 1.48, 0.067, 1.21, edge)
   if (!mall) {
     for (let j = 0; j < Math.floor(n / 8); j++) {

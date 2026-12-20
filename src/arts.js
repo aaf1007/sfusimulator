@@ -140,19 +140,19 @@ function bridge() {
     w = right - left,
     z = -70.438
   wall(x, 5.198, z, w, 4.21, 4.76, darkGlass, 'glass')
-  box(x, 2.923, z, w + 0.139, 0.566, 5.182, offWhite, 'aggregate')
-  box(x, 2.617, z, w, 0.089, 4.993, 0x8c7c67, 'soffit')
+  wall(x, 2.923, z, w + 0.139, 0.566, 5.182, offWhite, 'aggregate')
+  wall(x, 2.617, z, w, 0.089, 4.993, 0x8c7c67, 'soffit')
   for (let s of [-1, 1]) skin(x, z + 2.435 * s, s > 0 ? 0 : PI, w, 1, 2, true, s > 0)
   greenRoof(x, z, w, 5.33, 7.512)
   for (let k = 0; k < 7; k++) {
     const u = 75.142 + k * 7.62
     wall(u, -0.241, z, 0.76, 5.805, 3.264, concrete, 'aggregate')
-    box(u, 2.44, z, 1.269, 0.441, 5.27, concrete, 'aggregate')
+    wall(u, 2.44, z, 1.269, 0.441, 5.27, concrete, 'aggregate')
     box(u + 2.365, 2.561, z, 0.228, 0.107, 2.297, 0xffefbd, 'lit')
   }
   box(197.411, 7.67, -70.373, 10.014, 0.383, 5.327, concrete, 'aggregate')
   // Narrow enclosed crossover on the University Drive side.
-  box(197.658, 4.158, -125.941, 9.461, 3.609, 3.448, darkGlass, 'glass')
+  wall(197.658, 4.158, -125.941, 9.461, 3.609, 3.448, darkGlass, 'glass')
   box(197.658, 2.199, -125.941, 9.595, 0.29, 3.589, concrete, 'stone')
   box(197.658, 6.212, -125.941, 9.642, 0.431, 3.784, offWhite, 'aggregate')
   for (let i = -3; i <= 3; i++)

@@ -24,27 +24,51 @@ export function terrain(x, z) {
 let cells = new Map()
 export const indoorBlocks = []
 const key = (x, z) => Math.floor(x / 10) + Math.floor(z / 10) * 1024
-function put(x, z, w, d, shape) {
+function put(x, z, w, d, shape, kind = 'floors') {
   for (let u = Math.floor((x - w / 2 - 1) / 10); u <= Math.floor((x + w / 2 + 1) / 10); u++)
     for (let v = Math.floor((z - d / 2 - 1) / 10); v <= Math.floor((z + d / 2 + 1) / 10); v++) {
       const k = u + v * 1024
-      if (!cells.has(k)) cells.set(k, { walls: [], floors: [] })
-      cells.get(k)[shape.floor ? 'floors' : 'walls'].push(shape)
+      if (!cells.has(k)) cells.set(k, { walls: [], floors: [], ceilings: [] })
+      cells.get(k)[kind].push(shape)
     }
 }
-export function block(x, y, z, w, h, d, rot = 0) {
+function registerBox(x, y, z, w, h, d, rot, kind) {
   const c = Math.cos(rot),
     s = Math.sin(rot)
   const shape = { x, z, c, s, w: w / 2, d: d / 2, min: y - h / 2, max: y + h / 2 }
-  if (insidePlan) indoorBlocks.push(shape)
-  put(x, z, Math.abs(w * c) + Math.abs(d * s), Math.abs(d * c) + Math.abs(w * s), shape)
+  put(x, z, Math.abs(w * c) + Math.abs(d * s), Math.abs(d * c) + Math.abs(w * s), shape, kind)
   return shape
 }
+export function block(x, y, z, w, h, d, rot = 0) {
+  const shape = registerBox(x, y, z, w, h, d, rot, 'walls')
+  if (insidePlan) indoorBlocks.push(shape)
+  return shape
+}
+// Exterior soffits limit headroom without adding an upper walking surface.
+export function overhang(x, y, z, w, h, d, rot) {
+  if (!insidePlan) registerBox(x, y, z, w, h, d, rot, 'ceilings')
+}
+// Follow a handrail in short rises so the low end does not create an
+// invisible wall at the height of the landing above it.
+export function railBarrier([x, y, z], [endX, endY, endZ], diameter) {
+  const dx = endX - x,
+    dy = endY - y,
+    dz = endZ - z
+  const count = Math.max(1, Math.ceil(Math.abs(dy) / 0.15))
+  const length = Math.hypot(dx, dz) / count
+  const angle = Math.atan2(dx, dz)
+  const height = 1.33 + Math.abs(dy) / count
+  for (let i = 0; i < count; i++) {
+    const t = (i + 0.5) / count
+    const top = y + dy * t + 0.5 * (diameter + Math.abs(dy) / count)
+    block(x + dx * t, top - height / 2, z + dz * t, diameter, height, length + diameter, angle)
+  }
+}
 export function floor(x, z, w, d, y, dx = 0, dz = 0, thickness = 0) {
-  put(x, z, w, d, { x, z, w: w / 2, d: d / 2, y, dx, dz, thickness, floor: true })
+  put(x, z, w, d, { x, z, w: w / 2, d: d / 2, y, dx, dz, thickness })
 }
 export function walkSurface(x, z, w, d, height) {
-  put(x, z, w, d, { x, z, w: w / 2, d: d / 2, height, floor: true })
+  put(x, z, w, d, { x, z, w: w / 2, d: d / 2, height })
 }
 // A walking height is constrained by the level the actor occupies. A
 // second deck overhead must not teleport a walker to the upper surface.
@@ -86,6 +110,12 @@ export function solid(x, y, z, r = 0.28, h = 1.68) {
   }
   return false
 }
+// The guide and walking motor must agree on which ledges the player can cross.
+export function canStep(p, x, z, floor, radius) {
+  const step = floor - p.y
+  if (step > 0.274 || (step < -1.61 && p.grounded)) return false
+  return !solid(x, Math.max(floor, p.y), z, radius)
+}
 // A jump can clear the side of a bench or planter. Its top must then
 // support the same footprint until the player walks off the edge.
 export function supportHeight(x, z, feet, radius) {
@@ -100,14 +130,29 @@ export function supportHeight(x, z, feet, radius) {
 }
 // A raised walk has both a walking surface and a soffit. A camera
 // following a player below it must stop at the underside of the slab.
-function ceilingAt(x, z, from) {
+function ceilingAt(x, z, from, radius = 0) {
   let ceiling = Infinity
-  const floors = cells.get(key(x, z))?.floors
-  if (floors)
-    for (const q of floors) {
-      if (!q.thickness || Math.abs(x - q.x) > q.w || Math.abs(z - q.z) > q.d) continue
-      const bottom = q.y + (x - q.x) * q.dx + (z - q.z) * q.dz - q.thickness
-      if (bottom > from && bottom < ceiling) ceiling = bottom
+  const cell = cells.get(key(x, z))
+  if (!cell) return ceiling
+  for (const q of cell.floors) {
+    if (!q.thickness || Math.abs(x - q.x) > q.w + radius || Math.abs(z - q.z) > q.d + radius) continue
+    const bottom = q.y + (x - q.x) * q.dx + (z - q.z) * q.dz - q.thickness
+    if (bottom > from && bottom < ceiling) ceiling = bottom
+  }
+  for (const q of cell.ceilings) {
+    if (q.min > from && q.min < ceiling && overlaps(q, x, z, radius)) ceiling = q.min
+  }
+  return ceiling
+}
+// A player jumping under a deck and the trailing camera both need to
+// respect the bottom of the structure, including non-walkable canopies.
+export function overheadHeight(x, feet, z, radius) {
+  const head = feet + 1.6
+  let ceiling = ceilingAt(x, z, head, radius)
+  const walls = cells.get(key(x, z))?.walls
+  if (walls)
+    for (const q of walls) {
+      if (q.min > head && q.min < ceiling && overlaps(q, x, z, radius)) ceiling = q.min
     }
   return ceiling
 }
