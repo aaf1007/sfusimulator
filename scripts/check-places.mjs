@@ -69,6 +69,8 @@ try {
       ['residence', 'point/residence'],
       ['residences', 'point/residence'],
       ['The SUB', 'building/SUB'],
+      ['Covered bridge to AQ', 'area/SUB-4000/bridge'],
+      ['SUB AQ covered bridge', 'area/SUB-4000/bridge'],
       ['Bennett Library', 'building/LIB'],
       ['West Mall Complex', 'building/WMC'],
       ['WMX', 'building/WMC'],

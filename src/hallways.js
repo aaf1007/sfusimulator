@@ -473,6 +473,8 @@ export function corridors(p, coordinates) {
         0,
         true,
       )
+      // The SUB bridge has its own glazed bays and signs.
+      if (p.key === 'SUB-4000' && x > -94) continue
       if (p.key === 'WMC-02' && x > -327.1 && z > -14) continue
       if (p.code === 'SWH' && Math.abs(z + 69.676) < 1.746 && Math.abs(x - 85.12) < 6.026) continue
       if (

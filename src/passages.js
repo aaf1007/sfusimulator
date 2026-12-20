@@ -89,3 +89,6 @@ pair(['SCB-03', -39.43, 154.465, 1.5708], ['SCC-03', -39.43, 154.505, -1.5708], 
 
 // Dining level between Maggie Benston Centre and the Student Union.
 pair(['MBC-02', -138.85, 80.64, -1.5708], ['SUB-2000', -137.324, 80.64, 1.5715], 1.061)
+
+// The covered walk belongs to SUB 4000 up to the west doors of AQ 3000.
+pair(['SUB-4000', -70.64, 63.24, -1.5708], ['AQ-03', -70.64, 63.24, 1.5708], 1.061)
