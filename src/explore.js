@@ -2,7 +2,7 @@ import { boardIn } from './boards.js'
 import { nearest, position } from './navigation.js'
 import { balconyAt } from './underpasses.js'
 import { strideLength } from './gait.js'
-import { nearPassage } from './passages.js'
+import { nearPassage, shrumConcourse } from './passages.js'
 import { crossFlight, currentFlight } from './flights.js'
 import { benches } from './garden.js'
 import { PI, TAU, V, scene } from './kit.js'
@@ -33,7 +33,7 @@ import {
   wingAt,
   lobby,
 } from './inside.js'
-import { levelName, shrumConcourse } from './atlas.js'
+import { levelName } from './atlas.js'
 import { entrances } from './mall.js'
 import { stops } from './transit.js'
 import { student } from './student.js'

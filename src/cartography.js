@@ -294,7 +294,7 @@ function passageLabels(s) {
   for (const door of passagesAt(s.level)) {
     const [x, y] = screenPoint(door.x, door.z, s)
     if (x < -40 || y < -28 || x > s.w + 40 || y > s.h + 28) continue
-    const code = door.peer.code
+    const code = door.peer.label
     const detailed = !s.mini && s.scale > 1.33
     const w = detailed ? code.length * 7.1 + 28 : s.mini ? 10 : 15,
       h = detailed ? 20 : w

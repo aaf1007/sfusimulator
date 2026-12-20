@@ -318,7 +318,7 @@ export function guidance(game, atlas, outside) {
         if (!selectedLeg) return changeFloor()
         if (selectedLeg.peer) {
           if (p.hint?.target === selectedLeg)
-            return prompt('Continue to ' + selectedLeg.peer.code, 'interact')
+            return prompt('Continue to ' + selectedLeg.peer.label, 'interact')
           target = selectedLeg.point
           heading = 'To ' + selectedLeg.peer.name
         } else {
