@@ -196,6 +196,7 @@ export function explorer({ camera, atlas, data, walking, setFloor, outfit, setti
       if (x < q.left || x > q.right || z < q.top || z > q.bottom) continue
       if (
         q.id === '104324' ||
+        q.id === '102359676' || // Visitor parkade deck and exterior stairs
         (q.id === '1587904791' && x > -97.413 && z > 61.51 && z < 66.69) ||
         (Math.abs(z) < 17.5 && x > -575 && x < -84)
       )

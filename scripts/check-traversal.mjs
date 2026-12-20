@@ -274,7 +274,10 @@ try {
       [0, -83.9, -68.39, 8.02],
       [-236.5, -34.05, -18.49, 2.94],
       [-236.5, 18.49, 34.05, 2.94],
-      [-477, -34, -16.91, 2.69],
+      [-463.76, -17.9, -9.6, 1.49],
+      [-463.76, 9.6, 17.9, 1.49],
+      [-513.1, 10.2, 17.9, 1.49],
+      [-565.7, -17.9, -11.2, 1.49],
       [-393.45, -64.58, -51.86, 2.475],
     ]) {
       for (const side of [-1, 1]) {
@@ -287,6 +290,27 @@ try {
             issues.push({ cause: 'misaligned handrail', centre, z, side, gap })
           rails++
         }
+      }
+    }
+    // A jump from the middle walk used to land inside the entrance
+    // below it. Also approach the gym stair side-on from the Shell path.
+    for (const [x, y, z, yaw] of [
+      [-477.76, -9.35, -19.29, Math.PI],
+      [-457.83, -6.03, 16.71, Math.PI],
+      [-405.25, -6.03, -17.12, 0],
+      [-519.98, -12.43, 35.25, -Math.PI / 2],
+    ]) {
+      for (const hz of [15, 24, 60]) {
+        game.go({ x, y, z, yaw })
+        game.jump()
+        for (let i = 0; i < hz * 2; i++) {
+          tick(i < hz ? 1 : 0, true, 1 / hz)
+          if (!blocked() && p.y >= y - 0.05) continue
+          issues.push({ cause: 'parkade edge', x, z, hz, at: [p.x, p.y, p.z] })
+          break
+        }
+        if (!p.grounded || Math.abs(p.y - y) > 0.05) issues.push({ cause: 'parkade landing', x, z, hz })
+        rails++
       }
     }
     // After a jump the garden wall at Halpern and the low roof at Brown
@@ -711,7 +735,7 @@ try {
       [-221.045, 15.422, -5.08, -3.091],
       [-221.045, 15.422, -2.688, -0.335],
       [-459.3, 13.333, -6.03, -2.978],
-      [-576.45, -2.827, -5.865, -2.59],
+      [-498.45, -19.29, -9.35, -6.59, Math.PI / 2],
       [-178.342, -14.875, -5.08, -2.494, 0],
       [-10.388, 65.076, 2.08, 5.33, 1.412],
       [97.18, -19.569, 2.179, 5.322, Math.PI],
@@ -802,7 +826,7 @@ try {
   })
   const { crossings, meetings, rails, jumps, benches, walks, issues } = result
   console.log({ crossings, meetings, rails, jumps, benches, walks, failures: issues.length })
-  assert.equal(rails, 96)
+  assert.equal(rails, 150)
   assert.ok(walks >= 62)
   assert.equal(benches, 6)
   assert.ok(crossings >= 124)

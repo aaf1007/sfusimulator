@@ -1,20 +1,7 @@
 import { cores } from './arcades.js'
-import {
-  PI,
-  box,
-  wall,
-  slab,
-  stair,
-  beam,
-  cyl,
-  sign,
-  stone,
-  metal,
-  glass,
-  lightStone,
-  layer,
-} from './kit.js'
-import { block, railBarrier, terrain, slopedBlock } from './space.js'
+import { PI, box, wall, slab, cyl, sign, stone, glass, lightStone, layer } from './kit.js'
+import { terrain } from './space.js'
+import { staircase } from './exterior-stairs.js'
 import { entry, entrances } from './mall.js'
 import { deciduous, bench, bin, flowers, lamp } from './garden.js'
 
@@ -30,39 +17,6 @@ function address(key, name, x, z, a = PI, count = 2, y = terrain(x, z)) {
     wall(x + u * c + s, y + 1.7, z - u * s + c, 0.295, 3.49, 0.37, stone, 'stone', a)
   }
   entry(key, name, x, y, z, a, count)
-}
-function staircase(x, start, end, y1, y2, width) {
-  const run = Math.abs(end - start)
-  if (end < start) return staircase(x, end, start, y2, y1, width)
-  const n = Math.ceil(Math.abs(y1 - y2) / 0.155)
-  stair(x, (end + start) / 2, y1, y2, run, width, 'z', n)
-  for (let q of [-1, 1]) {
-    let px = x + q * (width / 2 - 0.21)
-    const a = [px, y1 + 0.84, start],
-      b = [px, y2 + 0.84, end]
-    beam(a, b, 0.046, metal)
-    railBarrier(a, b, 0.092)
-    for (let j = 0; j <= 6; j++) {
-      let z = start + (run * j) / 6,
-        h = y1 + ((y2 - y1) * j) / 6
-      beam([px, h, z], [px, h + 0.84, z], 0.035, metal)
-    }
-    const theta = -Math.atan((y2 - y1) / run)
-    const edge = px + q * 0.29
-    slopedBlock([edge, y1 - 0.18, start], [edge, y2 - 0.18, end], 0.23, 0.78 / Math.cos(theta))
-    box(
-      edge,
-      (y1 + y2) / 2 - 0.18,
-      (end + start) / 2,
-      0.23,
-      0.78,
-      Math.hypot(run, y1 - y2),
-      stone,
-      'stone',
-      0,
-      theta,
-    )
-  }
 }
 function concourse() {
   // The garden and four outside galleries sit on the lower storeys of the AQ.
@@ -105,7 +59,6 @@ function concourse() {
   }
   staircase(-236.5, 18.49, 34.05, -6, terrain(-236.5, 34.05), 6.3)
   staircase(-236.5, -18.49, -34.05, -6, terrain(-236.5, -34.05), 6.3)
-  staircase(-477, -16.91, -34, -5.865, terrain(-477, -34), 5.8)
   // West end of the parkade connects directly to Dining Commons.
   slab(-575.97, -5.865, 0, 3.71, 10.8, stone)
   entry('DC-3000', 'Dining Commons', -577.71, -5.865, 0, PI / 2, 2)

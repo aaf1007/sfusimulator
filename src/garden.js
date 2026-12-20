@@ -411,6 +411,7 @@ export function forest(data, atlas, stands) {
     // Thin overhanging crowns beside entrances and access paths.
     const pruned =
       (x === -604 && z === -54) ||
+      (x === -525 && z === 34) ||
       (x === 145 && z === -112) ||
       (x === 146 && z === -107) ||
       (x === 150 && z === 87) ||

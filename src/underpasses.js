@@ -10,16 +10,22 @@ export function balconyAt({ x, y, z }) {
   return mallWalks.find((walk) => x >= walk.west && x <= walk.east && Math.abs(z - walk.z) < 2.2)
 }
 
-// The grid traverses the upper landing here. Approach the recessed
-// AQ 2000 doors from the Halpern path, even for two pins at the same XZ.
+// Leave a stacked walkway or entrance at the end that connects to
+// the grid. Its other level can share the same map coordinates.
 const halpernTurn = { x: -77.5, y: -6, z: -69.5 }
+const residenceTurn = { x: -486.9, y: -9.35, z: -19.29 }
+const visitorTurn = { x: -477.76, z: -22.5 }
 export function entranceTurn({ x, y, z }) {
+  if (y > -10 && x > -488.22 && x < -485.58 && z < -20 && z > -51.28) return residenceTurn
+  if (y < -11 && x > -483.45 && x < -472.07 && z > -21 && z < -14.6) return visitorTurn
   if (y < -2.3 && x > -77 && x < -70.6 && z > -71.5 && z < -67.3) return halpernTurn
 }
 
 // Short transverse connections below raised decks. The top level retains
 // the ordinary walking grid. Keep a separate link for each usable opening.
 export const underpasses = [
+  // The dining entrance crosses the path connecting the two side walks.
+  { start: -6.5, end: 6.5, xs: [-577.5, -577, -576.5], ceiling: -7.4 },
   { start: -8, end: -20, xs: [-281.5, -279.5, -277.5, -275.5], ceiling: -9 },
   { start: 8, end: 19.5, xs: [-281.5, -279.5, -277.5, -275.5], ceiling: -9 },
   { start: -12, end: -19.5, xs: [-104, -100, -96.5], ceiling: -4.1 },

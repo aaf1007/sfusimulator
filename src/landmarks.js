@@ -55,7 +55,7 @@ export const exteriors = [
     ['shell', 'Shell House', -521, 66, 1.94, 0.15, 'SHR Shell House Residence'],
   ]),
   ...views('West campus', '', [
-    ['parkade', 'West Mall Visitor Parkade', -516.5, 35, 0.156, 0.04, 'VP West Parkade visitor parking'],
+    ['parkade', 'West Mall Visitor Parkade', -477.25, -31.44, Math.PI, 0.102, 'VP West Parkade visitor parking', 102359676],
   ]),
   ...views('Townhouses', 'residences housing residence townhouse', [
     ['chilcotin', 'Chilcotin Residence', -909, 107, -0.423, 0.125, 'Chilcoten'],

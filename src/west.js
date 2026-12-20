@@ -1,77 +1,12 @@
 import { transportCourt } from './rotunda.js'
+import { visitorParkade } from './visitor-parkade.js'
 import { westCentre } from './west-mall.js'
 import { grandstand } from './grandstand.js'
-import {
-  box,
-  slab,
-  wall,
-  stair,
-  sign,
-  PI,
-  TAU,
-  cyl,
-  beam,
-  stone,
-  lightStone,
-  metal,
-  glass,
-  tint,
-  pick,
-  spot,
-  layer,
-  polygon,
-} from './kit.js'
-import { block, floor, terrain } from './space.js'
-import { flowers, bench, bin, lamp, deciduous } from './garden.js'
-import { entry, flag } from './mall.js'
+import { box, slab, wall, sign, PI, cyl, beam, stone, lightStone, metal, layer, polygon } from './kit.js'
+import { block, floor } from './space.js'
+import { entry } from './mall.js'
 const grey = 0xb7ad9a,
-  pale = 0xd2c9b8,
-  dark = 0x504741,
   red = 0xc20c31
-function westMall() {
-  westCentre()
-  // West Parkade and the covered route to residence.
-  wall(-522, -10.37, 0, 107, 8.61, 36, 0x464847, 'plain')
-  for (let i = 0; i < 3; i++) {
-    wall(-522, -6.1 - i * 3.47, 0, 108.36, 0.39, 36.9, stone)
-    for (let s of [-1, 1]) wall(-522, -6 - i * 3.47, s * 18.11, 108.31, 1.51, 0.48, grey)
-  }
-  for (let i = 0; i < 17; i++)
-    for (let s of [-1, 1]) wall(-470.71 - i * 6.42, -10.35, s * 18, 0.61, 8.56, 0.89, grey)
-  // The tiled approach overlaps the edge beam, allowing the first step
-  // up from West Mall before the player's feet meet the concrete lip.
-  slab(-521.1, -5.865, 0, 107.4, 33.85, 0xa8a499, 'tile')
-  box(-522, -2.38, 0, 110, 0.42, 6.22, grey)
-  for (let s of [-1, 1])
-    for (let i = 0; i < 15; i++) wall(-471.66 - i * 7.33, -4.1, s * 2.86, 0.36, 3.5, 0.36, stone)
-  for (let s of [-1, 1])
-    for (let i = 0; i < 27; i++) {
-      const x = -470 - 3.88 * i
-      box(x, -5.84, 10 * s, 0.135, 0.015, 6, 0xebe4cb, 'plain')
-      if (i % 4 === 1) continue
-      const c = pick([0x583d42, 0xc2cdca, 0x27425e, 0x313a43, 0xb33722, 0xa2a59f])
-      box(x + 1.9, -5.21, s * 10.71, 2, 0.88, 4.44, c, 'plain')
-      box(x + 1.9, -4.6, s * 10.77, 1.8, 0.59, 2.51, 0x344856, 'glass')
-      box(x + 1.9, -4.27, s * 10.77, 1.77, 0.08, 2.38, c, 'plain')
-      block(x + 1.9, -5.12, s * 10.71, 2, 1.5, 4.5)
-      for (let u of [-1, 1])
-        for (let v of [-1, 1])
-          cyl(
-            x + 1.9 + u,
-            -5.53,
-            s * 10.71 + v * 1.42,
-            0.37,
-            0.37,
-            0.18,
-            0x2e3035,
-            'plain',
-            10,
-            0,
-            0,
-            PI / 2,
-          )
-    }
-}
 function sport() {
   const y = -19.38
   // Concrete frame of the Lorne Davies Complex. The south wall steps
@@ -192,6 +127,7 @@ function sport() {
 export function west() {
   layer('out')
   transportCourt()
-  westMall()
+  westCentre()
+  visitorParkade()
   sport()
 }

@@ -50,9 +50,9 @@ export function overhang(x, y, z, w, h, d, rot) {
 }
 // The underside follows the same treads as the visible stair. Approaching
 // it from below needs head clearance even while moving horizontally.
-export function stairCeiling(x, y, z, w, h, d) {
+export function stairCeiling(x, y, z, w, h, d, yaw = 0) {
   if (insidePlan) return
-  const tread = registerBox(x, y, z, w, h, d, 0, 'ceilings')
+  const tread = registerBox(x, y, z, w, h, d, yaw, 'ceilings')
   tread.stair = true
 }
 // Follow an inclined member in short rises. One bounding box for the
