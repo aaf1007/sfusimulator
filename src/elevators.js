@@ -37,7 +37,7 @@ bank('BLU', 241.66, -74.51, east, '100 200 300')
 bank('DC', -629.06, 13.22, south, '1000 200')
 bank('EDB', 45.36, -121.56, west, '01 02 03')
 bank('LDC', -455.59, 51.02, west, '0 00 01')
-bank('LDC', -367.52, 23.3, south, '00 01 02 04')
+bank('LDC', -367.52, 23.3, south, '00 01 02 03 04')
 // On 4000 the door opens onto the opposite side of a narrow east-west passage.
 bank('MBC', -188.33, 36.9, [north, { yaw: south, x: -189.41, z: 35.14 }], '03 04')
 bank('MBC', -184.92, 53.2, -Math.PI / 4, '00B 01 02 03')

@@ -7,7 +7,7 @@ from collections import defaultdict
 from shapely.affinity import affine_transform
 import networkx as nx
 data=json.load(open('ref/sfu.json'))+json.load(open('ref/student.json'))
-public_levels=set('AQ-02 AQ-03 AQ-04 AQ-05 AQ-06 ASB-08 ASB-09 ASB-10 BLU-100 BLU-200 BLU-300 DAC-100 DC-1000 DC-200 DC-3000 DFA-01 DFA-02 DFA-03 DIS1-2000 DIS1-3000 EDB-01 EDB-02 EDB-03 FPGH-100 FPGH-1000 GAM-1000 HAL-01 LDC-0 LDC-00 LDC-01 LDC-02 LDC-04 LIB-01 LIB-02 LIB-03 LIB-04 LIB-05 LIB-06 LIB-07 MBC-00A MBC-00B MBC-01 MBC-02 MBC-03 MBC-04 RCB-06 RCB-07 RCB-08 RCB-09 SCB-01 SCB-02 SCB-03 SCC-01 SCC-02 SCC-03 SCK-02 SCK-03 SCP-03 SECB-100 SH-01 SH-02 SH-03 SSB-02 SSB-03 SUB-1000 SUB-2000 SUB-3000 SUB-4000 SUB-5000 SWH-100 SWH-200 TASC1-7000 TASC2-7000 TASC1-8000 TASC1-9000 TASC2-6000 TASC2-8000 TASC2-9000 SSB-01 SSB-04 SCK-01 SCK-05 SCP-01 SCP-02 TC-03 WMC-01 WMC-02 WMC-03 WMC-04 WMC-05'.split())
+public_levels=set('AQ-02 AQ-03 AQ-04 AQ-05 AQ-06 ASB-08 ASB-09 ASB-10 BLU-100 BLU-200 BLU-300 DAC-100 DC-1000 DC-200 DC-3000 DFA-01 DFA-02 DFA-03 DIS1-2000 DIS1-3000 EDB-01 EDB-02 EDB-03 FPGH-100 FPGH-1000 GAM-1000 HAL-01 LDC-0 LDC-00 LDC-01 LDC-02 LDC-03 LDC-04 LIB-01 LIB-02 LIB-03 LIB-04 LIB-05 LIB-06 LIB-07 MBC-00A MBC-00B MBC-01 MBC-02 MBC-03 MBC-04 RCB-06 RCB-07 RCB-08 RCB-09 SCB-01 SCB-02 SCB-03 SCC-01 SCC-02 SCC-03 SCK-02 SCK-03 SCP-03 SECB-100 SH-01 SH-02 SH-03 SSB-02 SSB-03 SUB-1000 SUB-2000 SUB-3000 SUB-4000 SUB-5000 SWH-100 SWH-200 TASC1-7000 TASC2-7000 TASC1-8000 TASC1-9000 TASC2-6000 TASC2-8000 TASC2-9000 SSB-01 SSB-04 SCK-01 SCK-05 SCP-01 SCP-02 TC-03 WMC-01 WMC-02 WMC-03 WMC-04 WMC-05'.split())
 venues={
  'WMC-02':{'2800':('Math West','WMX WMC 2800 Math West Mathematics Community Zone tables TA study mathematical expressions',[-322.66,8.261,.116,-.031])},
  'TC-03':{'3000':('Rotunda study lounge','TC3000 3000 Transportation Centre Rotunda lounge study atrium',[-280.431,-8.861,-2.868,.082])},
@@ -27,9 +27,9 @@ venues={
  'EDB-01':{'7550':('Wellness Education Hub','EDB 7550 gymnasium education movement', [37.753,-86.405,1.783,.041])},
  'DC-200':{'2021':('Dining Commons · Main hall','Dining food cafeteria dinner lunch',[-597.25,10.88,1.231,.048]),'201':('Dining hall · South','Dining hall annex seats',[-616.98,28.63,-1.611,-.062])},
  'DC-3000':{'3009':('Dining Commons · Mezzanine','Dining Commons loft balcony',[-599.511,-2.111,2.034,-.163])},
- 'LDC-00':{'0-01':('West Gym','Performance basketball court West Gymnasium varsity',[-476.62,52.91,1.133,.032]),'088':('Fitness mezzanine','Fitness centre cardio',[-430.354,63.098,1.503,-.082]),'091':('West Gym annex','Gymnasium',None)},
+ 'LDC-00':{'0-01':('West Gym','Performance basketball court West Gymnasium varsity',[-476.62,52.91,1.133,.032]),'088':('Fitness Centre','Fitness mezzanine entrance weight room cardio LDC088',[-430.354,63.098,1.503,-.082]),'091':('West Gym annex','Gymnasium',None)},
  'LDC-01':{'104':('East Gym','East Gymnasium basketball volleyball badminton',[-388.96,25.09,2.751,.085]),'130':('Central Gym','Central Gymnasium indoor sports basketball volleyball',[-450.34,26.69,-2.34,.061]),'105':('Aquatic Centre','Swimming pool diving lanes dive tank',[-345.04,24.98,2.974,.023]),'1-07':('West Gym balcony','Spectator seating',[-491.21,31.407,-3.118,-.315]),'191':('Gym annex','Gymnasium',None)},
- 'LDC-0':{'80':('Fitness Centre','Weight room gym exercise cardio treadmills',[-422.14,66.971,1.524,.041]),'8':('Activity studio','Gymnasium',None)},
+ 'LDC-0':{'80':('Fitness Centre · Weights','Weight room gym exercise cardio treadmills',[-422.14,66.971,1.524,.041]),'8':('High Performance Centre','HPC activity studio strength training weights barbells Gymnasium',[-434.72,39.51,.07,-.1])},
  'LDC-02':{'204':('Pool balcony','Aquatic Centre spectator seats',[-364.35,32.64,-1.948,-.214])}
 }
 out={}; levels=defaultdict(list); meta={};aliases={}
@@ -63,6 +63,8 @@ def precise_rings(p):
  return [np.round(r.coords,3).tolist()[:-1] for r in [p.exterior,*p.interiors]]
 room_outlines={}
 tanks=[]
+# Match the level buttons on the two Lorne Davies passenger elevators.
+ldc_levels={'0':'0','00':'00','01':'100','02':'200','03':'300','04':'400'}
 for f in data:
  t=f['attributes'];b=t['bl_abbr'];l=t['fl_id'];i=t['rm_id'];typ=t['rm_type']
  if not f.get('geometry'):continue
@@ -93,7 +95,8 @@ for f in data:
   room_outlines[b,i]=max(parts(raw),key=lambda part:part.area)
  levels[zone].append((b,i,typ,p))
  aliases[(b,i)]=[t.get('sims_building') or b,t.get('sims_room') or i]
- if b==zone.split('-')[0]:meta[zone]=(t['bl_name'],t['fl_name'])
+ if b==zone.split('-')[0]:
+  meta[zone]=(t['bl_name'],ldc_levels[l]+' Level' if b=='LDC' else t['fl_name'])
 # 2113.1 is a 1.95 m² ancillary footprint tucked into the corner of
 # GIScience Lab 2. Include the footprint with the room it serves.
 aq=levels['AQ-02']

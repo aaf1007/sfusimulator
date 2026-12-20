@@ -66,7 +66,7 @@ try {
     window.qa.manual = false
     return { banks: banks.size, stops }
   })
-  assert.deepEqual(coverage, { banks: 36, stops: 130 })
+  assert.deepEqual(coverage, { banks: 36, stops: 131 })
 
   // The north-east Library elevator ends at six. Q and All floors still offer seven.
   await page.evaluate(async () => {

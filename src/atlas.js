@@ -320,6 +320,8 @@ const placeAliases = {
   'novo-i-north': ['Novo 1 North Tower'],
   'novo-i-south': ['Novo 1 South Tower'],
   corner: ['University High Street', 'University High St', 'Cornerstone Building'],
+  'shrum-9000': ['SSC 9000', 'Shrum 9000', 'Shrum Science 9000'],
+  'biology-9000': ['Shrum Biology 9000', 'SCB 9000', 'SSCB 9000'],
   scope: ['Science Courtyard', 'Science plaza'],
 }
 const playingFields = {
@@ -393,6 +395,11 @@ function floorKeys(level, plan) {
   const forms = [number]
   if (/^[1-9]\d?000$/.test(number)) forms.push(String(Number(number) / 1000))
   if (/^[1-9](?:st|nd|rd|th)$/.test(number)) forms.push(number.slice(0, -2))
+  if (plan.code === 'LDC') {
+    if (number === '0') forms.push('base')
+    else if (number === '00') forms.push('ground')
+    else forms.push(number[0], level.slice(-2))
+  }
   if (level === 'RCB-07') forms.push('red')
   if (level === 'RCB-08') forms.push('blue')
   const titles = [plan.code, plan.name, ...(buildingAliases[plan.code] || [])]
@@ -529,7 +536,31 @@ export function atlas(indoors, outlines = [], sports = []) {
       code + ' · ' + zone.levels.length + ' ' + (zone.levels.length > 1 ? 'floors' : 'floor')
     buildings.push(zone)
   }
-  const places = [...scenes, ...exteriors]
+  // The Shrum concourse shares the AQ floor plan. Its signed entrances
+  // are separate destinations so both searches lead to the right doorway.
+  const signedDoors = entrances
+    .filter((door) => door.guideName)
+    .map((door) => {
+      const { x, y, z, yaw, guideName } = door
+      const key = guideName.toLowerCase().replaceAll(' ', '-')
+      return {
+        kind: 'point',
+        key,
+        id: 'point/' + key,
+        title: door.title.replace(/\s*\/\s*/, ' · '),
+        subtitle: 'Entrance · AQ 3000 concourse',
+        aliases: guideName,
+        entrance: true,
+        // Leave room to read the transom in first person, with the door still in reach.
+        x: x + 1.16 * Math.sin(yaw),
+        y,
+        z: z + 1.16 * Math.cos(yaw),
+        yaw,
+        pitch: 0.262,
+        thirdPitch: -0.082,
+      }
+    })
+  const places = [...scenes, ...exteriors, ...signedDoors]
   const items = [...places, ...buildings, ...rooms, ...features, ...levels]
   const index = new Map(items.map((a) => [a.id, a]))
   for (const item of items) {
@@ -614,7 +645,8 @@ export function atlas(indoors, outlines = [], sports = []) {
     let nearby = null,
       radius = 8.52
     for (const point of places) {
-      if (point.y != null && Math.abs(point.y - y) > 1.84) continue
+      // Entrance pins use the building and floor label from the actual portal below.
+      if (point.entrance || (point.y != null && Math.abs(point.y - y) > 1.84)) continue
       const d = Math.hypot(x - point.x, z - point.z)
       if (d < radius) {
         nearby = point

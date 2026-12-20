@@ -109,7 +109,7 @@ function sport() {
   for (let j = 0; j < 19; j++)
     box(-466.45 + j * 2.429, -11.338, 72.512, 0.073, 1.96, 0.106, metal, 'plain')
   for (let j = 0; j < 9; j++) box(-375 + 3.19 * j, 1.49, 45, 2.72, 1.6, 13.31, 0xc6cecc)
-  entry('LDC-04', 'Lorne Davies Complex', -370.56, -6.03, 17.362, PI)
+  entry('LDC-03', 'Lorne Davies Complex', -370.56, -6.03, 17.362, PI)
   // The running track and turf share a measured centre, with semicircular ends.
   function track(r, y, c, m) {
     const pts = []

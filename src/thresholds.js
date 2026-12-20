@@ -111,7 +111,7 @@ function destination({ level, x, z, gallery }) {
       return z < -32 ? [-393.45, -47.71, Math.PI] : [-393.26, -14.52, 0.52]
     case 'WMC-03':
       return x < -398 ? [-438.3, -13.71, Math.PI] : [-339.21, -13.71, Math.PI]
-    case 'LDC-04':
+    case 'LDC-03':
       return [-370.66, 25.48, 2.55]
     case 'SH-01':
       return z < -35 ? [146.96, -49.14, 4.71] : [144.16, -19.08, 0]

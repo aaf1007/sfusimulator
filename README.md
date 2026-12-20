@@ -66,7 +66,7 @@ npm run build
 
 ## How the campus is modeled
 
-One world unit represents one metre. The model combines 177 building outlines, 90 indoor plans, and a rooftop terrace. The floor map and seat picker use the same chair positions, so you can preview the sightline from a seat before sitting down.
+One world unit represents one metre. The model combines 177 building outlines, 91 indoor plans, and a rooftop terrace. The floor map and seat picker use the same chair positions, so you can preview the sightline from a seat before sitting down.
 
 Some doors, stairs, furnishings, and connections are estimates. See the [coverage and source notes](DATA.md) and [room-by-room measurements](Room-footprints.csv) for what was modeled and how it was checked. For an actual visit, use [SFU’s campus maps](https://www.sfu.ca/fs/campus-maps.html).
 

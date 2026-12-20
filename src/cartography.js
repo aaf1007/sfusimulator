@@ -222,8 +222,8 @@ function showCode(code, scale) {
   if (scale < 0.34) return ['LIB', 'AQ', 'WMC', 'ASB', 'SUB', 'RCB', 'DC'].includes(code)
   return scale > 0.45 || code.length < 4
 }
-function showPoint({ key, exterior }, scale) {
-  if (exterior || key === 'west-outbound') return scale >= 1.8
+function showPoint({ key, exterior, entrance }, scale) {
+  if (exterior || entrance || key === 'west-outbound') return scale >= 1.8
   if (['bay-1', 'bay-2', 'bay-3'].includes(key)) return scale >= 2.4
   if (scale >= 0.69 && ['univercity', 'housing', 'discovery-park'].includes(key)) return false
   if (scale < 0.9 && ['grove', 'gardens', 'square', 'bay-4'].includes(key)) return false
