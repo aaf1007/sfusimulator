@@ -68,8 +68,10 @@ function boardHeading(p) {
   const pushOff = 7.25
   let best = p.yaw,
     range = openDistance(p, 2, best)
-  for (let step = 1; step <= 12 && range < pushOff; step++) {
-    const angle = (step * Math.PI) / 12
+  // A bench beside a narrow lane can leave only a few degrees clear.
+  // Search more finely in front of the rider before trying wider turns.
+  for (let deg = 2.5; deg <= 180 && range < pushOff; deg += deg < 30 ? 2.5 : 7.5) {
+    const angle = (deg * Math.PI) / 180
     for (const yaw of [p.yaw + angle, p.yaw - angle]) {
       const distance = openDistance(p, 2, yaw)
       if (distance <= range) continue

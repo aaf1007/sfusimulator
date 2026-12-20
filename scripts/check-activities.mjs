@@ -91,6 +91,19 @@ try {
       ensure(Math.hypot(p.x - start.x, p.z - start.z) > 1.3, 'Cannot pedal away after walking up')
       game.mount(0)
     }
+    // The bench beside the ramp leaves a shallow opening to the east.
+    // Mounting here used to swing the board 150 degrees back to the west.
+    for (const [x, z] of [
+      [-569, -8.4],
+      [-568.8, -8.4],
+      [-568.6, -8.5],
+    ]) {
+      game.go({ x, z, yaw: -Math.PI / 2 })
+      ensure(game.mount(2), 'Could not step on the board by the Dining Commons')
+      step(155, { z: 1 })
+      ensure(p.x > x + 6.5, 'Board missed the exit past the bench at West Parkade')
+      game.mount(0)
+    }
     // A turn toward the buses used to leave a wheel below the paving
     // at the Applied Sciences rack and at two Exchange approaches.
     for (const [x, z, body] of [
