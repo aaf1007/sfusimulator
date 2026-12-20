@@ -207,6 +207,35 @@ async function speedrun(page, touch) {
   )
 }
 
+async function leaveGuess(page, touch) {
+  const activate = (target) => (touch ? target.tap() : target.click())
+  const best = await page.evaluate(() => {
+    const { ui } = qa
+    ui.games.begin('guess')
+    ui.tick(0.01, ui.games.run.start + 1)
+    ui.update()
+    return localStorage.getItem('burnaby.game.guess')
+  })
+  await activate(page.locator('.interact'))
+  await activate(page.getByRole('button', { name: 'Close map' }))
+  assert.equal(await page.evaluate(() => qa.ui.games.run.id), 'guess')
+  await activate(page.locator('.interact'))
+  if (touch) {
+    await activate(page.locator('.guess-stage canvas'))
+    await activate(page.locator('.guess-submit'))
+    assert.match(await page.locator('.guess-submit').innerText(), /Next round/)
+  }
+  await activate(page.locator('.guessing [data-act=endGame]'))
+  const saved = await page.evaluate(() => {
+    const { ui, game } = qa
+    ui.update()
+    if (ui.games.run || game.p.challenge || game.p.courseHold || !ui.active())
+      throw Error('Leaving GeoGuessing did not restore movement')
+    return localStorage.getItem('burnaby.game.guess')
+  })
+  assert.equal(saved, best)
+}
+
 async function guess(page, touch) {
   await page.evaluate(() => {
     const { ui } = qa
@@ -308,6 +337,7 @@ try {
       })
       console.log('Finished', results.length, 'routes, including every Late for Class destination')
     }
+    await leaveGuess(page, touch)
     await guess(page, touch)
     await page.close()
   }

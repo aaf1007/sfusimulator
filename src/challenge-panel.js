@@ -19,8 +19,14 @@ function card({ id }) {
     <small>${icon(symbol)}${best === null ? caption : 'Best · ' + resultText(id, best)}</small></span>
     ${icon('next')}</button>`
 }
-function header(title, back = false) {
-  return `<header>${back ? `<button class="course-back" aria-label="Back to games">${icon('back')}</button>` : ''}<h2 id="panel-title">${title}</h2><button class="dismiss" data-act="close" aria-label="Close">${icon('x')}</button></header>`
+function header(title, { back, canQuit } = {}) {
+  const previous = back
+    ? `<button class="course-back" aria-label="Back to games">${icon('back')}</button>`
+    : ''
+  const quit = canQuit ? '<button class="quit-course" data-act="endGame">End challenge</button>' : ''
+  return `<header>${previous}<h2 id="panel-title">${title}</h2>${quit}
+    <button class="dismiss" data-act="close" aria-label="${canQuit ? 'Close map' : 'Close'}">${icon('x')}</button>
+    </header>`
 }
 function controller(node, chart, game) {
   const canvas = node.querySelector('canvas')
@@ -169,7 +175,7 @@ export function challengePanel(panel, hub) {
         b.onclick = () => hub.emote(+b.dataset.gesture)
     } else if (page === 'detail' || page === 'result') {
       panel.innerHTML =
-        header(info.title, true) +
+        header(info.title, { back: true }) +
         `<div class="course-detail scroller">
         ${cover(info.index)}
         <div class="course-brief">
@@ -197,7 +203,7 @@ export function challengePanel(panel, hub) {
       const final = game.index === game.targets.length - 1
       panel.className = 'campus-games guessing'
       panel.innerHTML =
-        header('Where are you?') +
+        header('Where are you?', { canQuit: true }) +
         `<div class="guess-stage"><canvas tabindex="0" aria-label="Select a location by tapping the map or pressing arrow keys"></canvas>
         <a class="osm" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap</a>
         <div><button class="guess-in" aria-label="Zoom in">${icon('plus')}</button><button class="guess-out" aria-label="Zoom out">${icon('minus')}</button></div></div>
