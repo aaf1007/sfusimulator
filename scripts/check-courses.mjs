@@ -116,6 +116,10 @@ async function prepare(page) {
           [...prints].some((q) => !q.href.startsWith('data:image/jpeg;base64,') || q.href.length < 4200)
         )
           throw Error('Missing downloadable photo')
+        const album = document.querySelector('.course-detail')
+        if (album.scrollHeight > album.clientHeight || album.scrollWidth > album.clientWidth)
+          throw Error('Album controls require scrolling')
+        if (document.querySelector('#message.visible')) throw Error('Photo warning remained after finish')
       }
       return {
         id,

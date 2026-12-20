@@ -174,11 +174,12 @@ export function challengePanel(panel, hub) {
       for (const b of panel.querySelectorAll('[data-gesture]'))
         b.onclick = () => hub.emote(+b.dataset.gesture)
     } else if (page === 'detail' || page === 'result') {
+      const album = result?.photos?.length > 0
       panel.innerHTML =
         header(info.title, { back: true }) +
         `<div class="course-detail scroller">
-        ${cover(info.index)}
-        <div class="course-brief">
+        ${album ? '' : cover(info.index)}
+        <div class="course-brief${album ? ' album' : ''}">
           <small>${icon(info.icon)} ${info.caption}</small>
           ${result ? `<h3>${result.title}</h3><p>${result.summary}</p>` : `<p>${info.intro}${id === 'guess' ? '' : ' The timer keeps running in menus.'}</p>`}
           ${!result && id === 'run' ? '<ol><li>Reflecting Pond</li><li>Oval Reflections</li><li>Blue Pyramid</li><li>Terry Fox Statue</li><li>Convocation Mall</li></ol>' : ''}
@@ -189,7 +190,7 @@ export function challengePanel(panel, hub) {
             <button data-act="close">${result ? 'Explore' : 'Cancel'}</button>
           </div>
         </div></div>`
-      if (result?.photos)
+      if (album)
         for (const [i, photo] of result.photos.entries()) {
           const link = document.createElement('a')
           link.href = photo

@@ -207,12 +207,16 @@
 .course-controls .accent {
   flex: 1;
 }
+.album {
+  width: 100%;
+}
 .prints:not(:empty) {
   display: flex;
   gap: 8px;
   margin-top: 15px;
 }
 .prints a {
+  min-width: 0;
   flex: 1;
   display: block;
   color: var(--ink);
@@ -227,6 +231,7 @@
   margin-bottom: 6px;
 }
 .prints svg {
+  display: inline-block;
   height: 14px;
   width: 14px;
   vertical-align: middle;
@@ -573,6 +578,24 @@
   }
   .course-brief {
     padding: 14px;
+  }
+  .course-brief.album {
+    display: grid;
+    grid-template-columns: 43% 1fr;
+    grid-template-rows: auto auto auto 1fr auto;
+    column-gap: 14px;
+  }
+  .album :is(h3, p, strong) {
+    grid-column: 1;
+    margin-top: 6px;
+  }
+  .album .prints {
+    grid-area: 1 / 2 / 5 / 3;
+    align-self: center;
+    margin: 0;
+  }
+  .album .course-controls {
+    grid-column: 1 / -1;
   }
   .course-brief p {
     font-size: 13px;
