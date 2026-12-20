@@ -196,6 +196,10 @@ export function sharedWalk({ game, atlas, camera, prefs }) {
   addEventListener('pagehide', leave)
   const here = (v) =>
     !v.level ? 'Outdoors' : v.room ? v.level.split('-')[0] + ' ' + v.room : v.level.replace('-', ' · ')
+  function meet(peer) {
+    const poses = Array.from(players.values(), (a) => a.pose)
+    game.meet(peer.pose, self, poses)
+  }
   async function send() {
     const pose = pack(p, prefs.outfit, wave)
     if (!cleanPose(pose)) return
@@ -270,7 +274,7 @@ export function sharedWalk({ game, atlas, camera, prefs }) {
           !peer.pose.level &&
           Math.hypot(peer.pose.x - p.x, peer.pose.z - p.z) < 0.5
         )
-          game.meet(peer.pose, self)
+          meet(peer)
       }
       mode = players.size + 1 + ' / ' + names.length
       status()
@@ -421,7 +425,10 @@ export function sharedWalk({ game, atlas, camera, prefs }) {
         row.innerHTML = '<span></span><b>' + names[slot] + '</b><small></small><button>Meet</button>'
         row.querySelector('small').textContent = here(a.pose)
         row.querySelector('button').onclick = () => {
-          if (players.get(slot) === a) travel(() => game.meet(a.pose, slot))
+          if (players.get(slot) !== a) return
+          travel(() => {
+            if (players.get(slot) === a) meet(a)
+          })
         }
         roster.append(row)
       }

@@ -798,6 +798,8 @@ try {
       { x: -403, y: -9.35, z: -4 },
       { x: -405.5, y: -12.355, z: 61.3 },
       { x: -19.062, y: 0, z: 69.02, level: 'AQ-04', room: '4140' },
+      { x: -194.112, y: -1.7735, z: -42.077, level: 'LIB-02' },
+      { x: -194.112, y: -1.91, z: -42.077, level: 'LIB-03' },
       { x: -95.4, y: -1.925, z: 82.857, level: 'SUB-3000' },
       { x: -95.4, y: 1.925, z: 82.977, level: 'SUB-2000' },
     ]) {
@@ -825,6 +827,37 @@ try {
         meetings++
       }
     }
+    // Fill all seven guest slots in a lift lobby, on the returning
+    // stair and between parked cars. Earlier visitors stay in place.
+    for (const friend of [
+      { x: -207.511, y: -9.35, z: 9.709, level: null, mode: 0, a: 0 },
+      { x: -193.472, y: 0, z: -38.548, level: 'LIB-03', mode: 0, a: 0 },
+      { x: -194.112, y: -1.91, z: -42.077, level: 'LIB-03', mode: 0, a: 0 },
+    ]) {
+      const party = [friend]
+      const radius = friend.level ? 0.244 : space.outdoorRadius
+      for (let slot = 1; slot < 8; slot++) {
+        game.meet(friend, slot, party)
+        const { x, y, z, level } = p
+        const distance = () => Math.hypot(p.x - friend.x, p.z - friend.z)
+        if (
+          distance() > (slot <= 3 ? 3 : 5.7) ||
+          level !== friend.level ||
+          space.solid(x, y, z, radius) ||
+          party.some((q) => Math.hypot(q.x - x, q.z - z) < radius * 2)
+        )
+          issues.push({ cause: 'overlapping group arrival', friend, slot, at: [x, y, z] })
+        party.push({ x, y, z, level })
+        for (let i = 0; i < 80 && distance() > 0.2; i++) {
+          p.yaw = Math.atan2(p.x - friend.x, p.z - friend.z)
+          tick(1, false, 1 / 30)
+        }
+        if (p.level !== friend.level || distance() > 0.3 || Math.abs(p.y - friend.y) > 0.3)
+          issues.push({ cause: 'cannot reach group', friend, slot, at: [p.x, p.y, p.z] })
+        meetings++
+      }
+    }
+
     // Keep the visitor in sight despite the AQ 3150 door, the AQ 3153
     // pillar and the floor transition either side of the SUB lounge.
     const inside = await import('/src/inside.js')
