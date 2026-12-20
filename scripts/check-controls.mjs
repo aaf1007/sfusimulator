@@ -188,8 +188,47 @@ try {
     await sprint(true)
     await dispatch('touchEnd', [])
     await sprint(false)
+
+    // Each thumb can release independently, including a second touch on the same control.
+    const other = { ...stick, x: stick.x + 4, id: 2 }
+    for (const first of [held, other]) {
+      await dispatch('touchStart', [stick])
+      await dispatch('touchMove', [held])
+      await sprint(true)
+      await dispatch('touchStart', [held, other])
+      const next = { ...other, y: held.y }
+      await dispatch('touchMove', [held, next])
+      await dispatch('touchEnd', [first === held ? held : next])
+      await sprint(true)
+      await dispatch('touchEnd', [])
+      await sprint(false)
+    }
+
+    await phone.keyboard.press('KeyF')
+    const up = await center('[data-vertical="1"]', 1)
+    const down = await center('[data-vertical="-1"]', 2)
+    const climb = (sign) =>
+      phone.waitForFunction(
+        (s) => (s ? qa.game.p.vy * s > 2 : Math.abs(qa.game.p.vy) < 0.25),
+        sign,
+        { timeout: 3000 },
+      )
+    for (const second of [down, { ...up, id: 2, x: up.x + 5 }]) {
+      for (const first of [up, second]) {
+        await dispatch('touchStart', [up])
+        await climb(1)
+        await dispatch('touchStart', [up, second])
+        await climb(second === down ? 0 : 1)
+        await dispatch('touchEnd', [first])
+        await climb(first === up && second === down ? -1 : 1)
+        await dispatch('touchEnd', [])
+        await climb(0)
+      }
+    }
+    await phone.keyboard.press('KeyF')
+    await phone.waitForFunction(() => qa.game.p.mode !== 'fly')
   }
-  console.log('Second-finger pause and joystick recovery passed in portrait and landscape')
+  console.log('Second-finger pause, stick handoff and simultaneous flight controls passed in both orientations')
 
   await phone.locator('.locator[data-act=map]').tap()
   for (const [width, height] of [

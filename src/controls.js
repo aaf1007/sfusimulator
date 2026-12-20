@@ -25,15 +25,14 @@ const commands = {
 export function controls(canvas, game, settings, actions) {
   const keys = new Set(),
     shortcuts = new Set(),
-    touches = new Map()
-  let drag = null,
-    joy = null,
-    dx = 0,
+    touches = new Map(),
+    sticks = new Map(),
+    rising = new Set(),
+    descending = new Set()
+  let dx = 0,
     dz = 0,
-    touchY = 0,
     run = false,
-    lastPad = null,
-    lastDist = 0
+    lastPad = null
   const holder = document.getElementById('stick'),
     knob = holder.querySelector('i')
   const pressed = (...items) => items.some((i) => keys.has(i))
@@ -48,14 +47,14 @@ export function controls(canvas, game, settings, actions) {
       shortcuts.clear()
     }
     touches.clear()
-    drag = null
+    rising.clear()
+    descending.clear()
+    document.body.classList.remove('turning')
     // A thumb still on the stick can resume with a new motion.
-    if (keepMovement && joy) joy.paused = true
-    else joy = null
-    dx = dz = touchY = 0
-    run = false
-    document.body.classList.remove('turning', 'sprinting')
-    knob.style.transform = ''
+    if (keepMovement) {
+      for (const thumb of sticks.values()) thumb.paused = true
+    } else sticks.clear()
+    updateStick()
   }
   function lock() {
     if (document.pointerLockElement) {
@@ -130,18 +129,13 @@ export function controls(canvas, game, settings, actions) {
       e.pointerType === 'touch' &&
       e.clientX < innerWidth * 0.39 &&
       e.clientY > innerHeight * 0.48 &&
-      !joy
+      !sticks.size
     ) {
       beginJoy(e)
       return
     }
     canvas.setPointerCapture(e.pointerId)
     touches.set(e.pointerId, { x: e.clientX, y: e.clientY })
-    drag = e.pointerId
-    if (touches.size === 2) {
-      const [a, b] = [...touches.values()]
-      lastDist = Math.hypot(a.x - b.x, a.y - b.y)
-    }
     document.body.classList.add('turning')
   })
   function turn(x, y, touch) {
@@ -151,79 +145,84 @@ export function controls(canvas, game, settings, actions) {
   document.addEventListener('mousemove', (e) => {
     if (actions.active() && document.pointerLockElement === canvas) turn(e.movementX, e.movementY, false)
   })
-  function motion(e) {
-    if (!actions.active()) return
-    if (e.pointerId === joy?.id) {
-      if (joy.paused && Math.hypot(e.clientX - joy.lastX, e.clientY - joy.lastY) < 4) return
-      joy.paused = false
-      joy.lastX = e.clientX
-      joy.lastY = e.clientY
-      const x = e.clientX - joy.x,
-        y = e.clientY - joy.y,
+  function pinchDistance() {
+    const [a, b] = touches.values()
+    return Math.hypot(a.x - b.x, a.y - b.y)
+  }
+  function updateStick() {
+    // The first thumb owns the stick until it lifts. Remember other fingers
+    // on the stick so the next one can take over without a fresh press.
+    const [thumb] = sticks.values()
+    if (!thumb || thumb.paused) {
+      dx = dz = 0
+      run = false
+      knob.style.transform = ''
+    } else {
+      const x = thumb.lastX - thumb.x,
+        y = thumb.lastY - thumb.y,
         n = Math.hypot(x, y),
         scale = Math.max(39, n)
       dx = x / scale
       dz = -y / scale
       run = n > 58
-      document.body.classList.toggle('sprinting', run)
       knob.style.transform = 'translate(' + dx * 32 + 'px,' + -dz * 32 + 'px)'
+    }
+    document.body.classList.toggle('sprinting', run)
+  }
+  function motion(e) {
+    if (!actions.active()) return
+    const thumb = sticks.get(e.pointerId)
+    if (thumb) {
+      if (thumb.paused && Math.hypot(e.clientX - thumb.lastX, e.clientY - thumb.lastY) < 4) return
+      thumb.paused = false
+      thumb.lastX = e.clientX
+      thumb.lastY = e.clientY
+      updateStick()
       return
     }
     const t = touches.get(e.pointerId)
     if (!t) return
     const x = e.clientX - t.x,
-      y = e.clientY - t.y
+      y = e.clientY - t.y,
+      previous = touches.size >= 2 ? pinchDistance() : 0
     t.x = e.clientX
     t.y = e.clientY
-    if (touches.size === 2) {
-      const [a, b] = [...touches.values()],
-        d = Math.hypot(a.x - b.x, a.y - b.y)
-      game.p.zoom = clamp(game.p.zoom + (lastDist - d) * 0.023, 1.4, 7.76)
-      lastDist = d
-    } else if (drag === e.pointerId) turn(x, y, e.pointerType === 'touch')
+    if (touches.size >= 2) {
+      game.p.zoom = clamp(game.p.zoom + (previous - pinchDistance()) * 0.023, 1.4, 7.76)
+    } else turn(x, y, e.pointerType === 'touch')
   }
-  function lift(e) {
-    if (e.pointerId === joy?.id) {
-      joy = null
-      dx = dz = 0
-      knob.style.transform = ''
-      run = false
-      document.body.classList.remove('sprinting')
-    }
-    touches.delete(e.pointerId)
-    if (drag === e.pointerId) {
-      drag = touches.keys().next().value
-      document.body.classList.remove('turning')
-    }
+  function lift({ pointerId }) {
+    rising.delete(pointerId)
+    descending.delete(pointerId)
+    if (sticks.delete(pointerId)) updateStick()
+    if (touches.delete(pointerId) && !touches.size) document.body.classList.remove('turning')
   }
   window.addEventListener('pointermove', motion)
   window.addEventListener('pointerup', lift)
   window.addEventListener('pointercancel', lift)
+  window.addEventListener('lostpointercapture', lift)
   function beginJoy(e) {
     if (!actions.active()) return
     e.preventDefault()
-    let rect = holder.getBoundingClientRect()
-    joy = {
-      id: e.pointerId,
-      x: e.target.closest('#stick') ? rect.left + rect.width * 0.5 : e.clientX,
-      y: e.target.closest('#stick') ? rect.top + rect.height * 0.5 : e.clientY,
-    }
+    const rect = holder.getBoundingClientRect()
+    const onStick = e.target.closest('#stick')
+    sticks.set(e.pointerId, {
+      x: onStick ? rect.left + rect.width * 0.5 : e.clientX,
+      y: onStick ? rect.top + rect.height * 0.5 : e.clientY,
+    })
     holder.setPointerCapture(e.pointerId)
     motion(e)
   }
   holder.addEventListener('pointerdown', beginJoy)
-  for (let b of document.querySelectorAll('[data-vertical]')) {
+  for (const b of document.querySelectorAll('[data-vertical]')) {
+    const held = b.dataset.vertical === '1' ? rising : descending
     b.addEventListener('pointerdown', (e) => {
       if (!actions.active()) return
       e.preventDefault()
       b.setPointerCapture(e.pointerId)
-      if (game.p.mode === 'fly') touchY = Number(b.dataset.vertical)
+      if (game.p.mode === 'fly') held.add(e.pointerId)
       else game.jump()
     })
-    for (let event of ['pointerup', 'lostpointercapture', 'pointercancel'])
-      b.addEventListener(event, () => {
-        touchY = 0
-      })
   }
   canvas.addEventListener(
     'wheel',
@@ -265,7 +264,13 @@ export function controls(canvas, game, settings, actions) {
   function read(dt) {
     let x = dx + Number(pressed('KeyD')) - Number(pressed('KeyA')),
       z = dz + Number(pressed('KeyW')) - Number(pressed('KeyS'))
-    let v = touchY + Number(pressed('Space')) - Number(pressed('ControlLeft', 'ControlRight', 'KeyZ'))
+    if (game.p.mode !== 'fly') {
+      rising.clear()
+      descending.clear()
+    }
+    let v =
+      Number(rising.size > 0 || pressed('Space')) -
+      Number(descending.size > 0 || pressed('ControlLeft', 'ControlRight', 'KeyZ'))
     let fast = pressed('ShiftLeft', 'ShiftRight') || run
     let hx = Number(pressed('ArrowRight')) - Number(pressed('ArrowLeft')),
       hy = Number(pressed('ArrowDown')) - Number(pressed('ArrowUp'))
