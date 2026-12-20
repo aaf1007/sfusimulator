@@ -28,7 +28,7 @@ function field(parent, label, maxLength) {
   input.maxLength = maxLength
   return input
 }
-export function onlinePanel(node, service, { close, travel, play, open }) {
+export function onlinePanel(node, service, { close, meet, play, open }) {
   const { state, game, view, join, leave, send, wave, board, update } = service
   node.className = 'menu campus-panel'
   node.innerHTML = `<header><h2 id="panel-title">Online campus</h2><button class="dismiss" data-act="close" aria-label="Close">${icon('x')}</button></header>
@@ -290,13 +290,12 @@ export function onlinePanel(node, service, { close, travel, play, open }) {
       button(
         card,
         'Meet',
-        () => {
-          if (!actor || view.players.get(player.slot) !== actor) return
-          const { pose } = actor
-          travel(() => {
-            if (view.players.get(player.slot) === actor) game.meet(pose, player.slot)
-          }, pose.level)
-        },
+        () =>
+          meet(player.slot, () => {
+            if (!actor || view.players.get(player.slot) !== actor) return
+            const present = state.roster.some((q) => q.id === player.id && q.serial === actor.serial)
+            if (present) return actor.pose
+          }),
         '',
         'pin',
       ).disabled = !actor

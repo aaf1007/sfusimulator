@@ -1,12 +1,12 @@
 // Only commit a transfer once the whole building is ready. If a player backs
 // out, the completed download may warm the cache, but must never move them.
 export function visitWhenReady(atlas, { pause, resume }) {
-  let waiting = false
-  return function visit(levels, proceed) {
-    if (waiting) return
+  let cancelPending
+  function visit(levels, proceed) {
+    if (cancelPending) return
     const pending = levels.filter((level) => !atlas.interiors.ready(level))
     if (!pending.length) return proceed()
-    waiting = true
+    cancelPending = dismiss
     pause()
     const dialog = document.createElement('dialog')
     dialog.className = 'building-wait'
@@ -20,7 +20,7 @@ export function visitWhenReady(atlas, { pause, resume }) {
       if (!dialog.isConnected) return
       dialog.close()
       dialog.remove()
-      waiting = false
+      cancelPending = null
       resume()
     }
     async function load() {
@@ -45,4 +45,5 @@ export function visitWhenReady(atlas, { pause, resume }) {
     dialog.showModal()
     load()
   }
+  return { visit, cancel: () => cancelPending?.() }
 }

@@ -400,7 +400,7 @@ export function sharedWalk({ game, atlas, camera, prefs }) {
     }
   }
   function panel(node, actions) {
-    const { close, travel } = actions
+    const { close, meet } = actions
     node.className = 'menu shared'
     node.innerHTML =
       '<header><h2 id="panel-title">Shared walk</h2><button data-act="close" class="dismiss" aria-label="Close">' +
@@ -469,13 +469,8 @@ export function sharedWalk({ game, atlas, camera, prefs }) {
         row.style.setProperty('--outfit', outfits.hoodie[a.pose.wear[0]])
         row.innerHTML = '<span></span><b>' + names[slot] + '</b><small></small><button>Meet</button>'
         row.querySelector('small').textContent = here(a.pose)
-        row.querySelector('button').onclick = () => {
-          if (players.get(slot) !== a) return
-          const { pose } = a
-          travel(() => {
-            if (players.get(slot) === a) game.meet(pose, slot)
-          }, pose.level)
-        }
+        row.querySelector('button').onclick = () =>
+          meet(slot, () => (players.get(slot) === a ? a.pose : null))
         roster.append(row)
       }
     }

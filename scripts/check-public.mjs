@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict'
 import { launch } from './browser.mjs'
 import { unpackPose, readFrame } from '../src/pose-stream.mjs'
-import { Player, site } from './online-client.mjs'
+import { Player, pond, site } from './online-client.mjs'
 const browser = await launch()
 const bystander = new Player()
 const errors = []
@@ -71,7 +71,88 @@ async function visitor(touch) {
   return { page, el, click, button, see, wait, choose, game, eventRequests }
 }
 
+// A public player can move, leave, or accept a Tag invitation while a
+// building is loading. Delay the actual room download across each event.
+async function delayedMeet(event) {
+  const user = await visitor(false)
+  const { page, click, button, see, el, wait, choose } = user
+  const peer = new Player()
+  const racer = new Player()
+  let updates
+  const release = Promise.withResolvers()
+  try {
+    await click('.online-start')
+    await button('Join public campus')
+    await see('.cloud-party', '1 / 8')
+    const { common } = await el('#campus-assets').evaluate((e) => JSON.parse(e.textContent))
+    const url = new URL(common['rooms-AQ.gz'], site).href
+    await page.route(url, async (route) => {
+      await release.promise
+      await route.continue()
+    })
+    await click('.locator')
+    await el('#finder').fill('Terry Fox Field')
+    await click('#mark')
+    await el('#pointer').waitFor()
+    await peer.enter({ mode: 'public' })
+    await see('.cloud-party', '2 / 8')
+    const room = { ...pond, level: 'AQ-03', room: '3182', x: 82.98, z: 50.86 }
+    let pose = room
+    updates = setInterval(() => peer.send({ type: 'pose', pose }), 140)
+    await wait(() => net.frames.at(-1)?.peers[0]?.pose.room === '3182')
+    if (event === 'round') {
+      await racer.enter({ mode: 'public' })
+      await wait(() => net.frames.at(-1)?.peers.length === 2)
+      await choose(racer.identity.name)
+      await button('Tag')
+      await see('#message', 'Challenge sent')
+    }
+    await choose(peer.identity.name)
+    await Promise.all([page.waitForRequest(url), button('Meet')])
+    const dialog = el('.building-wait')
+    await dialog.waitFor()
+    if (event === 'move') {
+      pose = { ...room, room: '3149', x: 56.41, z: -0.67 }
+      await wait(() => net.frames.at(-1)?.peers[0]?.pose.room === '3149')
+    } else if (event === 'leave') {
+      peer.leave()
+      await wait(() => !net.roster.length && net.frames.at(-1)?.peers.length === 0)
+    } else if (event === 'change floor') {
+      pose = pond
+      await wait(() => net.frames.at(-1)?.peers[0]?.pose.level === '')
+    } else {
+      racer.send({ type: 'answer', accept: true })
+      await wait(() => net.rounds.length === 1)
+      await dialog.waitFor({ state: 'detached' })
+    }
+    release.resolve()
+    await dialog.waitFor({ state: 'detached' })
+    if (event === 'move') {
+      await see('#spot', 'AQ 3149')
+      assert.ok(await el('#pointer').isHidden())
+    } else {
+      if (event === 'round') {
+        await el('.match-banner').waitFor()
+        assert.equal(await page.evaluate(() => net.results.length), 0)
+      } else {
+        await el('.campus-panel h2').waitFor()
+        await button('Close')
+      }
+      await see('#spot', 'Reflecting Pond')
+      await el('#pointer').waitFor()
+    }
+  } finally {
+    release.resolve()
+    clearInterval(updates)
+    racer.leave()
+    peer.leave()
+    await page.context().close()
+  }
+}
+
 try {
+  for (const event of ['move', 'leave', 'change floor', 'round']) await delayedMeet(event)
+  console.log('Delayed Meet follows room changes, preserves routes, and yields to accepted rounds')
   const a = await visitor(false),
     b = await visitor(true)
   // A browser error should increase a category without sending its text.

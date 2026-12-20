@@ -59,7 +59,7 @@ export function interfaceUI({
     transition = false,
     lastFocus
   const active = () => p.ready && !kind && !transition
-  const visit = visitWhenReady(atlas, {
+  const { visit, cancel: cancelVisit } = visitWhenReady(atlas, {
     pause() {
       transition = true
       if (document.pointerLockElement) document.exitPointerLock()
@@ -117,6 +117,8 @@ export function interfaceUI({
     update()
   }
   function close() {
+    // A round can start while the Meet dialog is downloading a floor.
+    cancelVisit()
     visible?.dispose?.()
     visible = null
     kind = null
@@ -160,13 +162,7 @@ export function interfaceUI({
         close,
         play,
         open,
-        travel: (fn, level) =>
-          visit([level], () => {
-            party?.cancelRound?.()
-            guide.reset()
-            pin = null
-            travel(fn)
-          }),
+        meet,
       })
     } else if (name === 'board') {
       visible = boardEditor(panel, p.room, close, audio, party?.board?.editor())
@@ -256,6 +252,29 @@ export function interfaceUI({
       await nextFrame()
       curtain.classList.remove('in')
     }
+  }
+  function meet(slot, currentPose) {
+    const initial = currentPose()
+    if (!initial || transition || p.competing || p.challenge) return
+    function destination() {
+      if (p.competing || p.challenge) return
+      const pose = currentPose()
+      if (!pose) return toast('That player has left.')
+      if (pose.level !== initial.level)
+        return toast('That player moved to another area. Choose Meet again.')
+      return pose
+    }
+    visit([initial.level], () => {
+      // Keep the panel and route if the player disappeared during loading.
+      if (!destination()) return
+      travel(() => {
+        const pose = destination()
+        if (!pose) return
+        game.meet(pose, slot)
+        guide.reset()
+        pin = null
+      })
+    })
   }
   function go(item) {
     if (hub.blocks('go')) return toast('End the challenge before using fast travel.')
