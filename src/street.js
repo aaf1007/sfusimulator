@@ -17,6 +17,7 @@ import {
   addMesh,
 } from './kit.js'
 import { bench, bin } from './garden.js'
+import { richardBoltonPark } from './bolton.js'
 import { terrain, solid, block, floorAt } from './space.js'
 
 const steel = 0x696e73,
@@ -121,4 +122,5 @@ export function street(items) {
     else if (kind === 'crossing') lines.push([x, z, angle, w])
   }
   crossings(lines)
+  richardBoltonPark()
 }

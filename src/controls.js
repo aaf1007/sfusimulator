@@ -253,12 +253,15 @@ export function controls(canvas, game, settings, actions) {
       pad = navigator.getGamepads?.().find((p) => p && p.connected !== false)
     } catch {}
     if (!pad) {
-      lastPad = null
+      if (lastPad) lastPad.index = null
       return
     }
-    const previous = lastPad?.index === pad.index ? lastPad?.buttons : null
     const buttons = pad.buttons.map((b) => !!b.pressed)
-    lastPad = { index: pad.index, buttons }
+    // The first press can wake the game on its title screen. When a pad
+    // reconnects or takes over, held buttons belong to the previous session.
+    const switched = lastPad && (lastPad.index !== pad.index || lastPad.id !== pad.id)
+    const previous = switched ? buttons : lastPad?.buttons
+    lastPad = { index: pad.index, id: pad.id, buttons }
     // Apply each dead zone to a stick, so diagonal input starts at the same radius.
     const axis = (i) =>
       Math.hypot(pad.axes[i] || 0, pad.axes[i ^ 1] || 0) > 0.145 ? pad.axes[i] || 0 : 0

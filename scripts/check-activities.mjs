@@ -215,6 +215,48 @@ try {
     return results
   })
   assert.deepEqual(totals, ['Hoops · 1 / 1', 'Hoops · 1 / 2', 'Hoops · 2 / 3'])
+  const park = await page.evaluate(async () => {
+    const { game, ui, atlas } = qa
+    const hub = ui.games
+    const court = atlas.search('basketball court')[0]
+    const { yaw } = court
+    hub.endFree()
+    game.go(court)
+    qa.step()
+    const prompt = hub.cue()?.text
+    ui.act('interact')
+    const now = performance.now.bind(performance)
+    let time = now()
+    const scores = []
+    try {
+      performance.now = () => time
+      for (const angle of [yaw, yaw + Math.PI]) {
+        game.p.yaw = angle
+        ui.act('interact')
+        time += 483
+        ui.act('interact')
+        for (let i = 0; i < 140; i++) {
+          time += 1000 / 60
+          hub.tick(1 / 60)
+        }
+        scores.push(document.querySelector('.shot-meter b').textContent)
+      }
+    } finally {
+      performance.now = now
+    }
+    game.go(atlas.index.get('point/bolton'))
+    qa.step()
+    const cleared = !game.p.sport
+    hub.free('ball')
+    qa.step()
+    return { prompt, scores, cleared, gym: game.p.level }
+  })
+  assert.deepEqual(park, {
+    prompt: 'Play basketball',
+    scores: ['Hoops · 1 / 1', 'Hoops · 2 / 2'],
+    cleared: true,
+    gym: 'LDC-01',
+  })
   await page.keyboard.press('i')
   await tap('[data-game=snowball]')
   const snow = await page.evaluate(() => {

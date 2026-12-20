@@ -25,7 +25,7 @@ Choose **Customize** or press **C**. **Outfit** changes your hoodie, pants, snea
 
 - **Bicycles**. Press **E**, tap the interaction button or use **X** on a controller near a rack. Choosing **Borrow a bike** takes you to a nearby rack. Accelerate forward, steer left and right, release to coast and pull back to brake. Interact again to dismount.
 - **Skateboards**. Choose **Skateboard** outdoors. Use the same controls as the bike. Both rides work in first and third person. Dismount for stairs or doors.
-- **Basketball**. Start in a gym or choose **Basketball** for the free throw line. Face the hoop and tap **Shoot**. Tap again when the indicator reaches the green zone. The counter tracks baskets and attempts for that session.
+- **Basketball**. Start on the court in Richard Bolton Park or in a gym. Choose **Basketball** elsewhere to visit the East Gym free throw line. Face the hoop and tap **Shoot**. Tap again when the indicator reaches the green zone. The counter tracks baskets and attempts for that session.
 - **Snowballs**. In snowy weather, pick up snowballs outside. Choose **Snowballs** to start a temporary snow day. Aim with the crosshair and interact to throw. The game menu ends a free-play session.
 - **Gestures**. Wave, cheer, dance, point or clap from the game list. Press **N** for a quick wave. Players in the same session can see your gesture.
 

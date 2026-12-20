@@ -71,10 +71,24 @@ aprons=[
     ((468,-122),(468,-113.4),1.95),((612.3,-180.4),(603.9,-172.7),1.72),
     ((343.1,-139.7),(323.2,-150.8),1.91),((412.2,-137.4),(421.6,-137.3),1.72),
     ((802,163.6),(791,151.4),1.8),((835.3,98),(832.3,96.5),1.71),
+    # Entrances by the playing field, the childcare centre and the greenhouses.
+    ((645.5,-73.7),(643.9,-79.3),2.84),((551.4,-121.4),(561,-121.4),2.27),
+    ((131.1,288.4),(139.3,288.3),1.92),((139.3,288.3),(139.1,301.4),1.92),
     # Fire hall bay aprons connect to the drives at the two ends of the site.
     ((671,371),(685,357.5),8.02),((652.2,388.3),(637,402.9),7.36),
     ((661.8,410.7),(679.8,393.2),2.4),
 ]
+# The entrances on these long runs of townhouses each face a parallel walk.
+for start,end,z,walk in [
+    (445.86,493.42,-85.92,-95.2),(498.04,540.96,-86.34,-95.2),
+    (654.8,723.9,105.3,112.8),(655.6,723.2,131,135.5),
+    (656.3,688.0,152.5,158),(696.4,724.4,152.6,158),
+]:
+    count=round((end-start)/5.5)
+    for i in range(count):
+        x=start+(i+.5)*(end-start)/count+(1.4 if walk<z else -1.4)
+        aprons.append(((x,z),(x,walk),.87))
+aprons.append(((651,135.5),(730,135.5),1.18))
 for a,b,r in aprons:
     strip(fields[0],a,b,r)
 pixels=[Image.fromarray(np.clip(128+q*80,0,255).astype('uint8')) for q in fields]

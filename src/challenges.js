@@ -57,14 +57,15 @@ export function challenges({
     result = null
   }
   function free(id) {
-    if (id === 'ball' && !atlas.interiors.ready('LDC-01')) return visit(['LDC-01'], () => free(id))
+    const needGym = id === 'ball' && (!courtAt(p) || p.seat)
+    if (needGym && !atlas.interiors.ready('LDC-01')) return visit(['LDC-01'], () => free(id))
     if (p.competing) return toast('Finish the current game first.')
     if (!p.ready) play()
     else close()
     games.reset()
     if (p.ride) game.mount(0)
     if (id === 'ball') {
-      if (!courtAt(p) || p.seat) {
+      if (needGym) {
         const gym = atlas.index.get('area/LDC-01/104')
         game.go({ ...gym, area: { ...gym.area, entry: freeThrowSpot('East Gym') } })
       }

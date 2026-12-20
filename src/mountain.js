@@ -1,6 +1,6 @@
 // Exterior details for the residences and low-rise service buildings.
 // Bay widths and storey heights repeat over the surveyed footprint.
-import { PI, TAU, box, cyl, beam, facadeStyle } from './kit.js'
+import { PI, TAU, box, cyl, beam, facadeStyle, geometry, shape } from './kit.js'
 import { block, terrain } from './space.js'
 import { face, ribbon, ink } from './facade.js'
 
@@ -22,7 +22,11 @@ const townhouse = { style: siding, color: 0x415779, story: 3.4, bay: 3.57, trim:
 const childcare = { style: siding, color: 0x8d583a, story: 3.65, bay: 3.2, trim: 0x59524d }
 
 // Entry indices follow the outer OSM ring, starting at its first segment.
+const greenhouse = { style: 2, color: 0xc5cec9, story: 2.42, bay: 1.48, trim: 0xbcc3be }
 const profiles = {
+  87233629: greenhouse,
+  87233632: greenhouse,
+  87233679: greenhouse,
   102388632: north,
   102388635: north,
   102388639: north,
@@ -146,11 +150,54 @@ function fireStation(f, index, width) {
   }
 }
 
+// Each range has one roof per glazing bay, with its ridge running north–south.
+// A second set covers the short projection on the research greenhouse.
+const gable = geometry([-0.5, 0, 0, 0.5, 0, 0, 0, 1, 0], [0, 1, 2])
+function glassRoof(f, yaw, width, depth) {
+  const bays = Math.round(width / 5.6)
+  const span = width / bays
+  const rise = span * 0.244
+  const slope = Math.atan2(rise, span / 2)
+  const panel = Math.hypot(span / 2, rise)
+  const glass = 0x82a3a6, frame = greenhouse.trim
+  const ribs = Math.round(depth / 1.64)
+  for (let i = 0; i < bays; i++) {
+    const u = span * (i + 0.5 - bays / 2)
+    for (const side of [-1, 1]) {
+      const offset = u + side * span / 4
+      box(...f.at(offset, rise / 2, -depth / 2), panel, 0.054, depth, glass, 'glass', yaw, 0, -side * slope)
+      for (let j = 0; j <= ribs; j++) {
+        box(...f.at(offset, rise / 2, -depth * j / ribs), panel + 0.061, 0.131, 0.086, frame, 'plain', yaw, 0, -side * slope)
+      }
+      const end = side < 0 ? -depth : 0
+      shape(gable, ...f.at(u, 0, end), span, rise, 1, glass, 'glass', side < 0 ? yaw + PI : yaw)
+      f.part(u, rise / 2, end, 0.073, rise, 0.085, frame, 'plain')
+    }
+    f.part(u, rise, -depth / 2, 0.19, 0.147, depth + 0.13, frame, 'plain')
+  }
+}
+function greenhouseWall(f, id, index, yaw, width, height) {
+  if (index === 1) glassRoof(f, yaw, width, { 87233629: 8.58, 87233632: 17.31, 87233679: 5.8 }[id])
+  if (id === '87233632' && index === 5) glassRoof(f, yaw, width, 8.38)
+  const n = Math.round(width / 1.51)
+  for (let i = 0; i <= n; i++)
+    f.part(width * (i / n - 0.5), -height / 2, 0.062, 0.079, height, 0.18, greenhouse.trim, 'plain')
+  for (let y = -1.21; y > -height; y -= 1.21)
+    f.part(0, y, 0.037, width, 0.059, 0.13, greenhouse.trim, 'plain')
+  if (id !== '87233632' || index !== 2) return
+  const [x, , z] = f.at(0, 0, 0.27)
+  const base = terrain(x, z) - f.at(0, 0, 0)[1]
+  ribbon(f, -1.55, 1.55, base - 0.48, 3.08, 1.53, ink)
+  f.part(0, base + 2.89, 0.24, 3.26, 0.59, 0.18, 0x354541)
+  f.name('GREENHOUSES', 0, base + 2.88, 0.35, 2.74, 0.352)
+}
+
 export function dressElevation(front, { id, name, x, z, yaw, width, index, roof, base }) {
   const top = face(x, roof, z, yaw)
   const trim = front.trim ?? concrete
   const wood = front.style === siding
   top.part(0, -0.08, 0, width + 0.15, wood ? 0.22 : 0.32, wood ? 0.8 : 0.44, trim)
+  if (front === greenhouse) return greenhouseWall(top, id, index, yaw, width, roof - base + 1.61)
   if (front.style === metal) return fireStation(top, index, width)
   if (front === north || front === townhouse || front.style === punched) {
     for (let y = -front.story; y > base - roof - 1; y -= front.story) {

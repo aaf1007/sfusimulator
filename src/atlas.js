@@ -1,9 +1,18 @@
 import { workshopCourses } from './math-workshops.js'
 import { PI } from './kit.js'
 import { entrances } from './mall.js'
+import { courtSite, onParkCourt } from './bolton.js'
 import { exteriors } from './landmarks.js'
 import { roomName } from './inside.js'
 import { inPolygon } from './space.js'
+
+// The park bends around the water tower and the school playing field.
+// prettier-ignore
+const boltonPark = [[
+  [690.57, -156.31], [583.83, -130.06], [551.69, -122.97], [552.02, -154.87],
+  [538.74, -154.69], [538.42, -171.24], [629.42, -173.57], [631.36, -213.5],
+  [637.05, -218.96], [637.56, -253.22], [691.14, -248.88],
+]]
 
 // Local entry points. Yaw zero faces the north side of the quadrangle.
 export const scenes = [
@@ -155,6 +164,16 @@ export const scenes = [
   ],
   ['housing', 'Residence & Housing', 'West campus', -730, 6, 2.34, 'West residences towers'],
   ['univercity', 'UniverCity', 'Cornerstone Mews', 446, 46.5, 1.25, 'Shops village'],
+  ['bolton', 'Richard Bolton Park', 'UniverCity', 609, -142, -0.45, 'playgrounds picnic swings slide'],
+  [
+    'bolton-court',
+    'Richard Bolton Park Basketball Court',
+    'UniverCity',
+    courtSite.x,
+    courtSite.z,
+    courtSite.yaw,
+    'Outdoor basketball court hoops',
+  ],
   ['discovery-park', 'Discovery Park', 'South campus', 430, 430, -2.87, 'Discovery campus'],
 ].map(([key, title, subtitle, x, z, yaw, aliases]) => ({
   id: 'point/' + key,
@@ -236,7 +255,7 @@ function campusBuildings(outlines, buildings, byCode, places) {
   const byName = new Map()
   const byOutline = new Map()
   for (const point of places) {
-    if (point.outline) byOutline.set(point.outline, point)
+    for (const id of point.outlines || []) byOutline.set(id, point)
     byName.set(normalized(point.title), point)
     for (const alias of point.otherNames) byName.set(alias, point)
   }
@@ -250,6 +269,8 @@ function campusBuildings(outlines, buildings, byCode, places) {
     const zone = byOutline.get(outline) ?? byName.get(normalized(name.split(' / ')[0]))
     if (zone) shapes.push({ zone, rings })
   }
+  const park = places.find((p) => p.key === 'bolton')
+  const court = places.find((p) => p.key === 'bolton-court')
   return (x, z) => {
     for (const { zone, rings } of shapes) {
       if (!inPolygon(x, z, rings)) continue
@@ -264,6 +285,7 @@ function campusBuildings(outlines, buildings, byCode, places) {
         return byCode.DFA
       return zone
     }
+    if (x > 538 && z < -122 && inPolygon(x, z, boltonPark)) return onParkCourt(x, z) ? court : park
   }
 }
 const mainFloors = {

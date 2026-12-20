@@ -84,6 +84,18 @@ try {
       ['Chilcoten', 'point/chilcotin'],
       ['Cornerstone Building', 'point/corner'],
       ['AW', 'room/AQ-04/AQ/4145'],
+      ['9050 Highland Court', 'point/centreblock-homes'],
+      ['9393 Tower Road', 'point/centreblock'],
+      ['8725 University Crescent', 'point/crescent-court'],
+      ['8761 University Crescent', 'point/crescent-court'],
+      ['9288 University Crescent', 'point/novo-i-north'],
+      ['Symposia', 'point/symposia'],
+      ['GH', 'point/greenhouses'],
+      ['9229 University Crescent', 'point/serenity'],
+      ['9299 University Crescent', 'point/serenity'],
+      ['9278 Slope Mews', 'point/fraser-9278'],
+      ['Richard Bolton Park', 'point/bolton'],
+      ['basketball court', 'point/bolton-court'],
       ['A&W', 'point/centreblock'],
       ['A and W', 'point/centreblock'],
       ['undefined', undefined],
@@ -104,6 +116,8 @@ try {
       [285, -39, 'point/transit'],
       [458, 45, 'point/univercity'],
       [426, 424, 'point/discovery-park'],
+      [560, -156.3, 'point/bolton', 1.68],
+      [576, -157.2, 'point/bolton-court'],
       [174, 26, 'building/FPGH'],
       [-109, -0.55, 'point/square', 2.4],
       [-449, -31, 'building/WMC'],
@@ -165,29 +179,35 @@ try {
         check('exterior marker', scene.title, hit(scene.x, scene.z, 3)?.id, scene.id)
         if (scene.address)
           check('address search', scene.address, atlas.search(scene.address)[0]?.id, scene.id)
-        const footprint = data.b.find(([id, name]) =>
-          scene.outline ? id === scene.outline : name === scene.title,
-        )
-        const ring = footprint[4][0]
-        const picked = ring.some(([x, z], i) => {
-          const [u, v] = ring[(i + 1) % ring.length]
-          const a = (x + u) / 2,
-            b = (z + v) / 2
-          return [
-            [1, 0],
-            [-1, 0],
-            [0, 1],
-            [0, -1],
-          ].some(
-            ([dx, dz]) =>
-              space.inPolygon(a + dx, b + dz, footprint[4]) && hit(a + dx, b + dz, 4)?.id === scene.id,
-          )
-        })
-        check('exterior footprint', scene.title, picked, true)
-        picks += 2
+        const footprints = scene.outlines.length
+          ? scene.outlines.map((id) => data.b.find((b) => b[0] === id))
+          : [data.b.find((b) => b[1] === scene.title)]
+        picks++
+        for (const footprint of footprints) {
+          if (!footprint) throw new Error('Missing building outline for ' + scene.title)
+          const ring = footprint[4][0]
+          const picked = ring.some(([x, z], i) => {
+            const [u, v] = ring[(i + 1) % ring.length]
+            const a = (x + u) / 2,
+              b = (z + v) / 2
+            return [
+              [1, 0],
+              [-1, 0],
+              [0, 1],
+              [0, -1],
+            ].some(
+              ([dx, dz]) =>
+                space.inPolygon(a + dx, b + dz, footprint[4]) && hit(a + dx, b + dz, 4)?.id === scene.id,
+            )
+          })
+          check('exterior footprint', scene.title + ' ' + footprint[0], picked, true)
+          picks++
+        }
       }
       game.go(scene)
       check('landing', scene.title, Math.hypot(p.x - scene.x, p.z - scene.z) < 0.2, true)
+      game.update(1 / 60, 0, { x: 0, z: 0, rise: 0, fast: false })
+      check('third-person arrival', scene.title, p.mode === 'third' && game.model.root.visible, true)
       check('place', scene.title, game.place()[0], scene.title)
       check('collision', scene.title, space.solid(p.x, p.y, p.z, 0.264), false)
     }

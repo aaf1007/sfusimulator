@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { scene } from './kit.js'
 import { venues } from './gym.js'
+import { onParkCourt, parkCourt } from './bolton.js'
 import { footing, solid } from './space.js'
 import { gravity, shotVelocity, snowVelocity } from './throws.js'
 
@@ -18,7 +19,15 @@ for (const [name, venue] of Object.entries(venues)) {
     courts.push({ name, x, z, hoops, width, length, yaw, level: venue.west ? 'LDC-00' : 'LDC-01' })
   }
 }
+// The park's rim heights depend on the loaded terrain. Its sidelines are
+// rotated with the paths, and the benches just outside stay available.
+let outdoor
 export function courtAt(p) {
+  if (p.mode === 'fly') return
+  if (p.level === null) {
+    if (onParkCourt(p.x, p.z)) return (outdoor ??= parkCourt())
+    return
+  }
   return courts.find(
     (c) =>
       p.level === c.level &&

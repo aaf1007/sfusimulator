@@ -20,7 +20,11 @@ try {
       axes: [0, 0, 0, 0],
       buttons: Array.from({ length: 16 }, () => ({ pressed: false })),
     }
-    Object.defineProperty(navigator, 'getGamepads', { value: () => [null, pad.connected ? pad : null] })
+    const other = { ...pad, index: 2, buttons: pad.buttons.map(() => ({ pressed: false })) }
+    Object.defineProperty(navigator, 'getGamepads', {
+      value: () => [null, pad.connected ? pad : null, other.connected ? other : null],
+    })
+    other.connected = false
     const tick = (button, pressed = true) => {
       if (button !== undefined) pad.buttons[button].pressed = pressed
       update(1 / 30)
@@ -67,8 +71,20 @@ try {
     tick()
     pad.connected = true
     tick()
-    check(p.mode === view, 'fresh button press on reconnect')
+    check(p.mode !== view, 'held camera button survives reconnect without toggling')
     tick(3, false)
+    tick(3)
+    check(p.mode === view, 'fresh camera press after reconnect')
+    tick(3, false)
+    other.buttons[0].pressed = true
+    other.connected = true
+    pad.connected = false
+    tick()
+    check(p.grounded, 'no phantom jump when a second controller takes over')
+    other.buttons[0].pressed = false
+    tick()
+    pad.connected = true
+    tick()
     const yaw = p.yaw
     pad.axes = [0, 0, 0.1, 0.1]
     tick()

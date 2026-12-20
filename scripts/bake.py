@@ -131,9 +131,13 @@ for p,t,i in polys:
  if k in ['wood','forest','tree_row','scrub']:wood.append(q);area.append((0,q,'#426344'))
  if k in ['grass','meadow','garden','park','grassland','village_green']:area.append((2,q,'#85a253'))
  if k in ['water','pond','basin']:water.extend([rings(j) for j in sh.get_parts(q) if j.area>2]);area.append((2,q,'#508788'));blocked.append(q)
+ if k=='playground' and i in ['479981869','628379285']:
+  area.append((3,q,'#be9766'))
  if k in ['pitch','track']:
   pitches.append([i,t.get('sport',''),list(np.array(p.bounds).round(2))])
-  area.append((4 if k=='pitch' else 3,q,'#517959' if k=='pitch' else '#b76251'));blocked.append(q)
+  color='#517959' if k=='pitch' else '#b76251'
+  if i=='87589104':color='#677174'
+  area.append((4 if k=='pitch' else 3,q,color));blocked.append(q)
  if t.get('amenity')=='parking' or k=='parking':area.append((3,q,'#888587'));blocked.append(q)
  if t.get('area')=='yes' and t.get('highway'):area.append((4,q,'#bbb7ab'));blocked.append(q)
  if t.get('amenity')=='fountain':area.append((4,q,'#76a1a3'))
