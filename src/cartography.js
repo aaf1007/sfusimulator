@@ -291,22 +291,37 @@ function circle(ctx, x, z, r, color, line, width = 1) {
 // belongs on the far side to keep room numbers and the trail legible.
 function passageLabels(s) {
   const placed = []
+  const modes = !s.mini && s.scale > 1.33 ? [true, false] : [false]
+  const tools = s.tools
   for (const door of passagesAt(s.level)) {
     const [x, y] = screenPoint(door.x, door.z, s)
     if (x < -40 || y < -28 || x > s.w + 40 || y > s.h + 28) continue
     const code = door.peer.label
-    const detailed = !s.mini && s.scale > 1.33
-    const w = detailed ? code.length * 7.1 + 28 : s.mini ? 10 : 15,
-      h = detailed ? 20 : w
-    const u = x - door.s * w * 0.5,
-      v = y - door.c * h * 0.5
-    if (
-      placed.some(
-        (d) => Math.abs(d.u - u) < (d.w + w) * 0.5 + 2 && Math.abs(d.v - v) < (d.h + h) * 0.5 + 2,
+    // Prefer a named link. Keep an arrow at the doorway when its name
+    // would overlap an adjacent passage or run under the zoom buttons.
+    for (const detailed of modes) {
+      const w = detailed ? code.length * 7.1 + 28 : s.mini ? 10 : 20,
+        h = detailed ? 20 : w
+      const u = x - door.s * w * 0.5,
+        v = y - door.c * h * 0.5
+      if (detailed && (u - w / 2 < 1 || u + w / 2 > s.w - 1)) continue
+      if (
+        detailed &&
+        tools &&
+        u + w / 2 > tools.left - 3 &&
+        v + h / 2 > tools.top - 3 &&
+        v - h / 2 < tools.bottom + 3
       )
-    )
-      continue
-    placed.push({ door, u, v, w, h, code, detailed })
+        continue
+      if (
+        placed.some(
+          (d) => Math.abs(d.u - u) < (d.w + w) * 0.5 + 2 && Math.abs(d.v - v) < (d.h + h) * 0.5 + 2,
+        )
+      )
+        continue
+      placed.push({ door, u, v, w, h, code, detailed })
+      break
+    }
   }
   return placed
 }
