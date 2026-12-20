@@ -155,6 +155,18 @@ export function solid(x, y, z, r = 0.28, h = standingHeight(), lensY) {
 // A point probe can skip the tip of a wall even on a short diagonal.
 // In wall coordinates the separating axes are the two sides of the box
 // and the normal to the segment. Use the same clearance as solid().
+export function crossesBox(q, midX, midZ, dx, dz, radius) {
+  const a = midX - q.x,
+    b = midZ - q.z
+  const u = a * q.c - b * q.s,
+    v = a * q.s + b * q.c
+  const du = dx * q.c - dz * q.s,
+    dv = dx * q.s + dz * q.c
+  const w = q.w + radius,
+    d = q.d + radius
+  if (Math.abs(u) >= w + Math.abs(du) / 2 || Math.abs(v) >= d + Math.abs(dv) / 2) return false
+  return (!dx && !dz) || Math.abs(u * dv - v * du) < w * Math.abs(dv) + d * Math.abs(du)
+}
 export function crossesWall({ x, y, z }, endX, endZ, radius) {
   const dx = endX - x,
     dz = endZ - z
@@ -175,16 +187,7 @@ export function crossesWall({ x, y, z }, endX, endZ, radius) {
     if (!walls) continue
     for (const q of walls) {
       if (y + footClearance >= q.max || head <= q.min) continue
-      const a = midX - q.x,
-        b = midZ - q.z
-      const u = a * q.c - b * q.s,
-        v = a * q.s + b * q.c
-      const du = dx * q.c - dz * q.s,
-        dv = dx * q.s + dz * q.c
-      const w = q.w + radius,
-        d = q.d + radius
-      if (Math.abs(u) >= w + Math.abs(du) / 2 || Math.abs(v) >= d + Math.abs(dv) / 2) continue
-      if (Math.abs(u * dv - v * du) < w * Math.abs(dv) + d * Math.abs(du)) return true
+      if (crossesBox(q, midX, midZ, dx, dz, radius)) return true
     }
   }
   return false
@@ -292,7 +295,7 @@ export function overheadHeight(x, feet, z, radius) {
     }
   return ceiling
 }
-export function cameraDistance(origin, dir, length) {
+export function cameraDistance(origin, dir, length, belowLimit = 0.44) {
   const steps = Math.ceil(length / 0.12)
   for (let i = 1; i <= steps; i++) {
     const t = Math.min(length, i * 0.12)
@@ -301,7 +304,7 @@ export function cameraDistance(origin, dir, length) {
       z = origin.z + dir.z * t
     // Keep a strip below the sightline clear of planter rims and rails.
     // Narrow it near the player so a low wall behind them still allows a view.
-    const below = 0.12 + Math.min(0.32, t * 0.17)
+    const below = Math.min(belowLimit, 0.12 + t * 0.17)
     if (
       solid(x, y - below, z, 0.13, below + 0.12, y) ||
       y < floorAt(x, z, origin.y + 0.25) + 0.14 ||

@@ -1,5 +1,5 @@
 import { bridgeCells, entranceTurn, inPassage, passageTurn, balconyAt } from './underpasses.js'
-import { levelsAt, social } from './flights.js'
+import { levelsAt, social, socialLanding } from './flights.js'
 import { solid, floorAt, elevations, insidePlanBounds, outdoorRadius } from './space.js'
 // Footpaths are solved against the same collision geometry used for walking.
 // Rasterize each storey once, on entry. A clear border makes neighbour tests cheap.
@@ -126,7 +126,8 @@ export function indoorGrid(plan, walls) {
       ],
     ]
     scan(grid, rect(-108, 80.527, -91, 83.38), data, 0)
-    const landing = rect(-100.335, 80.817, -91.67, 83.089)
+    const { west, north, east, south } = socialLanding
+    const landing = rect(west, north, east, south)
     scan(grid, landing, data, 1)
     scan(grid, landing, levels, -social.height * 0.5)
   } else if (plan.key === social.bottom) {

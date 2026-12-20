@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { group, mat } from './kit.js'
-import { clamp, inPolygon } from './space.js'
+import { clamp, crossesBox, inPolygon } from './space.js'
 
 const cube = new T.BoxGeometry()
 const glaze = new T.MeshBasicMaterial({
@@ -41,7 +41,6 @@ export function mountDoors(plan) {
                 : paint
       const single = w <= 0.58
       for (let side of single ? [-1] : [-1, 1]) {
-        const leaf = { side, items: [] }
         const depth = single ? 2 * w - 0.118 : w - 0.077,
           wid = Math.min(0.213, depth * 0.346)
         const center = depth * 0.613,
@@ -49,6 +48,7 @@ export function mountDoors(plan) {
           right = center + wid * 0.5
         const angle = Math.sin(a),
           c = Math.cos(a)
+        const leaf = { side, depth, hx: x + c * side * w, hz: z - angle * side * w, items: [] }
         // Use the inside sweep where the survey outline has enough return.
         const xx = x + c * side * (w - 0.157) - angle * depth * 0.77,
           zz = z - angle * side * (w - 0.157) - c * depth * 0.77
@@ -108,26 +108,53 @@ export function mountDoors(plan) {
     batches.push(m)
   }
 }
+function opening(door, x, z) {
+  const d = Math.hypot(door.x - x, door.z - z)
+  const t = clamp((4.552 - d) / 2.351)
+  return t * t * (3 - 2 * t)
+}
+function leafAngle(door, leaf, t) {
+  return door.a + leaf.direction * leaf.side * t * 1.581
+}
+
+// Door leaves swing as the player approaches. Test the view at the new
+// position before moving the observer or updating the instance matrices.
+export function doorBetween(x, z, endX, endZ) {
+  const dx = endX - x,
+    dz = endZ - z,
+    midX = x + dx / 2,
+    midZ = z + dz / 2
+  for (const door of doors) {
+    const range = door.w * 2 + 0.35
+    if (Math.abs(door.x - midX) > range + Math.abs(dx) / 2) continue
+    if (Math.abs(door.z - midZ) > range + Math.abs(dz) / 2) continue
+    const t = opening(door, x, z)
+    for (const leaf of door.leaves) {
+      const angle = leafAngle(door, leaf, t)
+      const c = Math.cos(angle),
+        s = Math.sin(angle),
+        h = leaf.depth / 2,
+        offset = (h + 0.048) * leaf.side
+      const panel = { x: leaf.hx - c * offset, z: leaf.hz + s * offset, c, s, w: h, d: 0.036 }
+      if (crossesBox(panel, x, z, 0, 0, 0.244) || crossesBox(panel, midX, midZ, dx, dz, 0.063))
+        return true
+    }
+  }
+  return false
+}
+
 export function openDoors(observer) {
-  const { x, z } = observer
   let changed = false
-  for (let door of doors) {
-    let d = Math.hypot(door.x - x, door.z - z)
-    let t = clamp((4.552 - d) / 2.351)
-    t = t * t * (3 - 2 * t)
+  for (const door of doors) {
+    const t = opening(door, observer.x, observer.z)
     if (Math.abs(t - door.last) < 0.0005) continue
     door.last = t
     changed = true
-    const angle = door.a,
-      c = Math.cos(angle),
-      s = Math.sin(angle)
     for (const leaf of door.leaves) {
-      const { side } = leaf
-      const yaw = angle + leaf.direction * side * t * 1.581
+      const { side, hx, hz } = leaf
+      const yaw = leafAngle(door, leaf, t)
       const cos = Math.cos(yaw),
         sin = Math.sin(yaw)
-      const hx = door.x + c * side * door.w,
-        hz = door.z - s * side * door.w
       for (const { u, v, y, width, h, d, mesh, index } of leaf.items) {
         transform.position.set(hx - cos * u * side + sin * v, y, hz + sin * u * side + cos * v)
         transform.rotation.set(0, yaw, 0)

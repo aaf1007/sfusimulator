@@ -41,6 +41,14 @@ sub(1, -101.93, 97.11, 89.7, 2.961, 3.85, 11, 11, 94.07, 93.047)
 sub(2, -102.54, 86.56, 77.3, 4.214, 3.85, 11, 11, 83.2, 80.69)
 export const social = flights.at(-1)
 social.split = social.z - 82.743
+export const socialLanding = { west: -100.335, north: 80.817, east: -91.67, south: 83.089 }
+export function onSocialLanding(level, x, z) {
+  const { west, north, east, south } = socialLanding
+  if (level !== social.top && level !== social.bottom) return false
+  if (x < west || x > east || z < north || z > south) return false
+  // The two plans overlap. Keep enough room to idle on the same one.
+  return !crossFlight(level, x, z, x, z)
+}
 // Across the half-landing the floor continues past the central flight, all
 // the way to the narrow stair at the east end of the social steps.
 export function onSocial(x, z, margin = 0) {
