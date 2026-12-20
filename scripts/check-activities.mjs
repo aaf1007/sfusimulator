@@ -66,6 +66,10 @@ try {
       const spot = rentalSpot(rack)
       game.go(spot)
       step()
+      ensure(
+        Math.abs(p.y - space.footing(spot.x, spot.z, rack.y)) < 0.01,
+        `Borrowed on the wrong level at ${rack.x}, ${rack.z}`,
+      )
       ensure(p.hint?.type === 'rent' && rackNearby(p) === rack, 'Arrived at the wrong rack')
       game.act()
       step(92, { z: 1, fast: true })

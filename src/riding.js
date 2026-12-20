@@ -114,7 +114,9 @@ export function rentalSpot(p) {
       const y = footing(x, z, r.y)
       const spot = { x, y, z }
       if (Math.abs(r.y - y) >= 0.67 || solid(x, y, z, 0.56) || rackNearby(spot) !== r) continue
-      if (bikeHeading(spot, r) !== undefined) return { x, z, yaw, title: 'Bike rack', kind: 'point' }
+      // Keep the height we checked. West Parkade's rack sits on the
+      // drive below a footbridge at the same map coordinates.
+      if (bikeHeading(spot, r) !== undefined) return { ...spot, yaw, title: 'Bike rack', kind: 'point' }
     }
 }
 export function mount(p, mode) {
