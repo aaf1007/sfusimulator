@@ -261,6 +261,22 @@ const normalized = (x) =>
     .toLowerCase()
     .replaceAll('&', 'and')
     .replace(/[^a-z0-9]/g, '')
+const placeWords = new Map([
+  ['bldg', 'building'],
+  ['center', 'centre'],
+  ['cres', 'crescent'],
+  ['crt', 'court'],
+  ['ct', 'court'],
+  ['ctr', 'centre'],
+  ['rd', 'road'],
+  ['st', 'street'],
+  ['univ', 'university'],
+])
+function expandPlaceWords(input) {
+  // Leave single tokens alone while someone is typing a prefix or building code.
+  if (!input?.trim().includes(' ')) return input
+  return input.replace(/\b([a-z]+)\b\.?/gi, (word, key) => placeWords.get(key.toLowerCase()) || word)
+}
 const buildingAliases = {
   WMC: ['WMX', 'West Mall Complex'],
   LIB: ['Bennett Library', 'Library', 'WAC Library'],
@@ -301,6 +317,11 @@ const placeAliases = {
     'TC bus loop',
   ],
   residence: ['Residence', 'Residences'],
+  housing: ['Residence Housing'],
+  'novo-east': ['Novo II East', 'Novo 2 South Tower'],
+  'novo-west': ['Novo II West', 'Novo 2 North Tower'],
+  'novo-i-north': ['Novo 1 North Tower'],
+  'novo-i-south': ['Novo 1 South Tower'],
   corner: ['University High Street', 'University High St', 'Cornerstone Building'],
   scope: ['Science Courtyard', 'Science plaza'],
 }
@@ -381,7 +402,7 @@ function floorKeys(level, plan) {
   return titles.flatMap((title) => forms.flatMap((n) => [normalized(title + n), normalized(n + title)]))
 }
 export const floorQuery = (item, q) =>
-  item.floorKeys?.includes(normalized(q).replace(/level|floor/g, ''))
+  item.floorKeys?.includes(normalized(expandPlaceWords(q)).replace(/level|floor/g, ''))
 export function atlas(indoors, outlines = [], sports = []) {
   const buildings = [],
     rooms = [],
@@ -537,7 +558,7 @@ export function atlas(indoors, outlines = [], sports = []) {
   }
   function search(query, list = items) {
     // "AQ room 3182" and "Room 3182" are common ways of quoting a timetable.
-    query = query?.replace(/\b(?:classroom|room)\s+(?=[a-z]?\d)/i, '')
+    query = expandPlaceWords(query)?.replace(/\b(?:classroom|room)\s+(?=[a-z]?\d)/i, '')
     const q = normalized(query)
     if (!q) return query?.trim() ? [] : list
     const tokens = query.trim().toLowerCase().split(/\s+/).map(normalized).filter(Boolean)
