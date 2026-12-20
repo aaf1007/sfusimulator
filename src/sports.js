@@ -27,12 +27,24 @@ export function courtAt(p) {
     outdoor ??= outdoorCourts.map(basketballCourt)
     return outdoor.find((court) => onCourt(p, court))
   }
-  return courts.find(
-    (c) =>
-      p.level === c.level &&
-      Math.abs(p.x - c.x) < (c.yaw ? c.length : c.width) * 0.5 + 1.4 &&
-      Math.abs(p.z - c.z) < (c.yaw ? c.width : c.length) * 0.5 + 1.4,
-  )
+  // The playable sideline margins overlap in Central Gym. A player's own
+  // court takes priority, then the closest boundary in the space between.
+  let nearest
+  let distance = Infinity
+  for (const court of courts) {
+    if (p.level !== court.level) continue
+    const { x, z, yaw, length, width } = court
+    const dx = Math.abs(p.x - x) - (yaw ? length : width) * 0.5
+    const dz = Math.abs(p.z - z) - (yaw ? width : length) * 0.5
+    if (dx <= 0 && dz <= 0) return court
+    if (dx >= 1.4 || dz >= 1.4) continue
+    const gap = Math.max(0, dx) ** 2 + Math.max(0, dz) ** 2
+    if (gap < distance) {
+      nearest = court
+      distance = gap
+    }
+  }
+  return nearest
 }
 export function freeThrowSpot(name) {
   const court = courts.find((c) => c.name === name)

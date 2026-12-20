@@ -229,6 +229,26 @@ try {
     return results
   })
   assert.deepEqual(totals, ['Hoops · 1 / 1', 'Hoops · 1 / 2', 'Hoops · 2 / 3'])
+  // The three Central Gym pitches share side aisles. Both painted edges
+  // and the nearby strip of floor belong to the same pair of hoops.
+  const sidelines = await page.evaluate(async () => {
+    const { courtAt } = await import('/src/sports.js')
+    const { venues } = await import('/src/gym.js')
+    const gym = venues['Central Gym']
+    const misses = []
+    for (const [dx, , , , width] of gym.pitches) {
+      const center = gym.x + dx
+      for (const side of [-1, 1]) {
+        for (const edge of [-0.33, 0, 0.4]) {
+          const x = center + side * (width / 2 + edge)
+          const court = courtAt({ x, z: gym.z, level: 'LDC-01' })
+          if (court?.x !== center) misses.push({ x, expected: center, actual: court?.x })
+        }
+      }
+    }
+    return misses
+  })
+  assert.deepEqual(sidelines, [])
   const outdoorGame = (id) =>
     page.evaluate((id) => {
       const { game, ui, atlas } = qa
