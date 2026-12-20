@@ -24,7 +24,7 @@ function islandLift() {
   wall(-264.554, -7.982, 10.074, 3.491, 2.843, 0.339, concrete)
   wall(-262.94, -7.982, 12.243, 0.248, 2.843, 4.26, concrete)
   wall(-266.28, -7.982, 13.54, 0.3, 2.843, 1.72, concrete)
-  slab(-264.49, middle, 12.177, 3.76, 4.145, 0xc2bbae, 'tile', 0.278)
+  slab(-264.49, middle, 12.177, 3.76, 4.145, 0xc2bbae, 'tile', 0.15)
   for (const { y, number } of stops) {
     function part(u, h, v, w, height, d, colour, material, offset, solid) {
       const build = solid ? wall : box
@@ -104,7 +104,7 @@ function parkadeLanding() {
 export function transportWalk() {
   const start = -326.47,
     end = -212.54
-  slab((start + end) / 2, middle, 15.837, end - start, 3.635, 0xc0b9ae, 'tile', 0.273)
+  slab((start + end) / 2, middle, 15.837, end - start, 3.635, 0xc0b9ae, 'tile', 0.15)
   wall(-296.3, middle + 1.303, 14.183, 60.34, 2.797, 0.366, concrete)
   wall(-253.42, middle + 1.303, 14.183, 19.231, 2.797, 0.366, concrete)
   // The sheltered stretch under the mall is narrower than the parking bay.

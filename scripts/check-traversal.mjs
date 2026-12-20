@@ -846,6 +846,18 @@ try {
       }
     }
 
+    // The south corridor crosses the road between the bus island
+    // and Central Parkade. Keep the soffit above a bus roof (3.76 m).
+    for (const centre of [-299.46, -259.1]) {
+      for (const x of [centre - 2.94, centre + 2.94]) {
+        for (const z of [10.7, 13.6, 16.5, 17.6]) {
+          const road = space.footing(x, z, -13.4)
+          const gap = space.overheadHeight(x, road, z, 0.12) - road
+          if (!Number.isFinite(gap) || gap < 3.8) issues.push({ cause: 'tunnel clearance', x, z, gap })
+        }
+      }
+    }
+
     // Test both directions under the Rotunda and the glazed walkways
     // across Science Road, starting at road grade below the overhead deck.
     for (const [a, b] of [
