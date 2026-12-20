@@ -355,6 +355,32 @@ try {
     return [mode, launched, clear, !game.p.sport && !game.p.snowDay]
   })
   assert.deepEqual(snow, [true, true, true, true])
+  const weather = page.locator('[data-setting=weather]')
+  const inspectWeather = () =>
+    page.evaluate(() => {
+      qa.step()
+      const { sport, snowDay } = qa.game.p
+      return [qa.settings.weather, sport, snowDay]
+    })
+  await page.keyboard.press('i')
+  await tap('[data-game=snowball]')
+  await page.evaluate(() => qa.ui.act('settings'))
+  assert.equal(await weather.inputValue(), 'Snow')
+  await weather.selectOption('Rain')
+  assert.deepEqual(await inspectWeather(), ['Rain', null, false])
+  await page.keyboard.press('Escape')
+  await page.keyboard.press('i')
+  await tap('[data-game=snow]')
+  await tap('.start-course')
+  await page.evaluate(() => qa.ui.act('settings'))
+  assert.equal(await weather.inputValue(), 'Snow')
+  assert.ok(await weather.isDisabled())
+  assert.equal((await inspectWeather())[0], 'Rain')
+  await page.keyboard.press('Escape')
+  await page.evaluate(() => qa.ui.act('endGame'))
+  await page.evaluate(() => qa.ui.act('settings'))
+  assert.ok(await weather.isEnabled())
+  assert.equal(await weather.inputValue(), 'Rain')
   assert.deepEqual(errors, [])
   console.log('Skateboard, outfit and gestures, basketball timing, snowballs and mobile layouts passed')
 } finally {

@@ -2,6 +2,9 @@ import * as T from 'three'
 import { scene, time, night, noise, climate } from './kit.js'
 
 export const weatherChoices = ['Clear', 'Mountain mist', 'Rain', 'Snow']
+export function currentWeather(player, settings) {
+  return player.snowDay || player.challenge === 'snow' ? 'Snow' : settings.weather
+}
 const states = [
   new T.Vector3(),
   new T.Vector3(1, 0, 0),

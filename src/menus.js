@@ -1,6 +1,6 @@
 import { hosted } from './online-api.js'
 import { canTeach } from './tutorial.js'
-import { weatherChoices } from './weather.js'
+import { currentWeather, weatherChoices } from './weather.js'
 import { icon } from './icons.js'
 import { times } from './sky.js'
 
@@ -96,8 +96,17 @@ export function menu(panel, name, props) {
   if (licenses) licenses.href = window.__CAMPUS__?.['licenses.txt'] || './licenses.txt'
   if (a) a.href = window.__CAMPUS__?.['campus.json'] || './campus.json'
   for (let e of panel.querySelectorAll('[data-setting]')) {
+    const key = e.dataset.setting
+    if (key === 'weather') {
+      const { p } = props.game
+      e.value = currentWeather(p, options)
+      e.disabled = p.challenge === 'snow'
+      if (e.disabled) e.previousElementSibling.textContent = 'Challenge weather'
+      else if (p.snowDay) e.previousElementSibling.textContent = 'Weather · Snowballs'
+      e.oninput = () => props.changeWeather(e.value)
+      continue
+    }
     e.oninput = () => {
-      const key = e.dataset.setting
       options[key] = e.type === 'range' ? Number(e.value) : e.type === 'checkbox' ? e.checked : e.value
       if (e.type === 'range') {
         const label = key === 'fov' ? '°' : key === 'sensitivity' ? '×' : ''

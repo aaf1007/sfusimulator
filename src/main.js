@@ -9,7 +9,7 @@ import { cloudAtlas } from './clouds.js'
 import { ballroomWindow } from './union-exterior.js'
 import { fountain, fountainDistance } from './fountain.js'
 import { roofTerrace, westPlaza } from './plaza.js'
-import { precipitation, transition } from './weather.js'
+import { currentWeather, precipitation, transition } from './weather.js'
 import { koi } from './koi.js'
 import { ovalMirror } from './aq-art.js'
 import { shadeBudget, reflection, resetLighting } from './rendering.js'
@@ -325,11 +325,7 @@ export async function boot(progress) {
     const previous = priorTour
     priorTour = tour.active
     transition(
-      tour.active
-        ? tour.shot.weather || 'Clear'
-        : game.p.snowDay || game.p.challenge === 'snow'
-          ? 'Snow'
-          : settings.weather,
+      tour.active ? tour.shot.weather || 'Clear' : currentWeather(game.p, settings),
       tour.active || previous ? 0 : dt,
     )
     const inside = enclosed()

@@ -5,7 +5,7 @@ import { mountFeedback } from './feedback.js'
 import { countEvent, hosted } from './online-api.js'
 import { boardIn } from './boards.js'
 import { boardEditor } from './writing.js'
-import { weatherChoices } from './weather.js'
+import { currentWeather, weatherChoices } from './weather.js'
 import { seatPicker, hasSeats } from './seat-picker.js'
 import { guidance } from './guide.js'
 import { floors } from './floors.js'
@@ -210,6 +210,7 @@ export function interfaceUI({
         audio,
         apply: resize,
         renderDay,
+        changeWeather,
         resetTutorial: lesson.reset,
       })
     if (!panel.contains(document.activeElement)) {
@@ -345,6 +346,15 @@ export function interfaceUI({
       b.title = settings.sound ? 'Mute sound (B)' : 'Turn on sound (B)'
       b.setAttribute('aria-label', b.title)
     }
+  }
+  function changeWeather(next) {
+    if (p.challenge === 'snow') return
+    const throwing = p.sport === 'snow'
+    if (throwing) hub.endFree()
+    settings.weather = next
+    prefs.save()
+    const label = p.plan && !p.plan.outdoor ? next + ' · outside' : next
+    toast(throwing ? 'Snowballs put away · ' + label : label)
   }
   function cycle(v) {
     settings.day = (settings.day + v + 5) % 5
@@ -538,11 +548,8 @@ export function interfaceUI({
       return
     }
     if (name === 'weather') {
-      if (p.sport === 'snow') hub.endFree()
-      settings.weather =
-        weatherChoices[(weatherChoices.indexOf(settings.weather) + 1) % weatherChoices.length]
-      prefs.save()
-      toast(settings.weather + (p.plan && !p.plan.outdoor ? ' · outside' : ''))
+      const index = weatherChoices.indexOf(currentWeather(p, settings))
+      changeWeather(weatherChoices[(index + 1) % weatherChoices.length])
       return
     }
     if (name === 'time' || name === 'previous') {
