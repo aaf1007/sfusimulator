@@ -17,6 +17,22 @@ try {
     window.qa.manual = true
     const { p } = game
     const issues = []
+    // Look away from the bleachers with the camera against the front
+    // platform. The Rotunda cases reach a canopy only at full zoom.
+    for (const [x, y, z, yaw, pitch, zoom, limit] of [
+      [-395.5, -18.105, 81.5, Math.PI, 0, 4.21, 0.609],
+      [-395.5, -18.105, 81.5, Math.PI, -0.21, 4.21, 0.609],
+      [-307.372, -4.74, -8.552, Math.PI / 2, -0.28, 5.4, 5.4],
+      [-307.372, -4.74, 7.93, Math.PI / 2, -0.28, 5.4, 5.4],
+    ]) {
+      const dir = {
+        x: Math.sin(yaw) * Math.cos(pitch),
+        y: -Math.sin(pitch),
+        z: Math.cos(yaw) * Math.cos(pitch),
+      }
+      const d = space.cameraDistance({ x, y, z }, dir, zoom)
+      if (!(d > 0.1 && d < limit)) issues.push({ cause: 'camera in slab', x, z, d })
+    }
     // Hold sprint through takeoff for exactly 8/15 s. Split the frame at
     // key-up so input sampling cannot mask a frame-dependent jump.
     const hops = []

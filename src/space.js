@@ -192,19 +192,21 @@ export function supportHeight(x, z, feet, radius) {
     }
   return height
 }
-// A raised walk has both a walking surface and a soffit. A camera
-// following a player below it must stop at the underside of the slab.
-function ceilingAt(x, z, from, radius = 0) {
+// A jump needs the next underside overhead. A camera can also approach
+// through a slab's edge, with its lens already above the underside.
+function ceilingAt(x, z, from, radius = 0, includeSides = false) {
   let ceiling = Infinity
   const cell = cells.get(key(x, z))
   if (!cell) return ceiling
   for (const q of cell.floors) {
     if (!q.thickness || Math.abs(x - q.x) > q.w + radius || Math.abs(z - q.z) > q.d + radius) continue
-    const bottom = q.y + (x - q.x) * q.dx + (z - q.z) * q.dz - q.thickness
-    if (bottom > from && bottom < ceiling) ceiling = bottom
+    const top = q.y + (x - q.x) * q.dx + (z - q.z) * q.dz
+    const bottom = top - q.thickness
+    if (bottom < ceiling && (includeSides ? top : bottom) > from) ceiling = bottom
   }
   for (const q of cell.ceilings) {
-    if (q.min > from && q.min < ceiling && overlaps(q, x, z, radius)) ceiling = q.min
+    if (q.min < ceiling && (includeSides ? q.max : q.min) > from && overlaps(q, x, z, radius))
+      ceiling = q.min
   }
   return ceiling
 }
@@ -222,14 +224,16 @@ export function overheadHeight(x, feet, z, radius) {
   return ceiling
 }
 export function cameraDistance(origin, dir, length) {
-  for (let t = 0.12; t < length; t += 0.12) {
+  const steps = Math.ceil(length / 0.12)
+  for (let i = 1; i <= steps; i++) {
+    const t = Math.min(length, i * 0.12)
     const x = origin.x + dir.x * t,
       y = origin.y + dir.y * t,
       z = origin.z + dir.z * t
     if (
       solid(x, y - 0.12, z, 0.13, 0.24) ||
       y < floorAt(x, z, origin.y + 0.25) + 0.14 ||
-      (dir.y > 0 && y + 0.14 >= ceilingAt(x, z, origin.y))
+      y + 0.14 >= ceilingAt(x, z, y - 0.14, 0.09, true)
     )
       return Math.max(0.05, t - 0.22)
   }
