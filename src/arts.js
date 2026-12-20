@@ -443,5 +443,7 @@ export function arts(water) {
   for (const z of [-103.26, -110.57, -97.02])
     entry('BLU-100', 'Blusson Hall', 234.448, lowest, z, -PI / 2, 2)
   entry('BLU-100', 'Blusson Hall', 242.39, lowest, -136.531, PI, 2)
-  entry('SWH-100', 'Saywell Hall  /  North', 139.7, lowest, -136.32, PI, 2).guideName = 'Saywell north'
+  const northDoor = entry('SWH-100', 'Saywell Hall  /  North', 139.7, lowest, -136.32, PI, 2)
+  northDoor.guideName = 'Saywell north'
+  northDoor.subtitle = 'North Parking Lot · SWH 9000'
 }

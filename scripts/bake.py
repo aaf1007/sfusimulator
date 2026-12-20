@@ -96,6 +96,10 @@ shelf(-107,-36,-78,-20,-7.94,5)
 shelf(-111,-81,-80,-40,-10.92,7)
 shelf(-122,-71,-111,-21,-12.64,6)
 shelf(-68,-69,67,69,-3.34,4)
+# The Halpern walk reaches AQ 2000 below the west terrace. Trim only
+# the six terrain vertices under the door and its recessed approach.
+approach=(X>=-76)&(X<=-68)&(Z>=-72)&(Z<=-68)
+h[approach]=np.minimum(h[approach],-6.31)
 # Library service apron. The east lane descends to a recessed loading bay.
 shelf(-228,-60,-124,-52,-13.79,5)
 shelf(-168,-92,-140,-72,-14.10,6)

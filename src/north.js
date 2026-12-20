@@ -190,6 +190,40 @@ function brown() {
   roofVent(-43.09, 4.075, -79.769, 2.904, 1.65)
   roofLight(-49.118, 1.991, -74.951, 43.111, 3.291)
   wall(-49.69, -3.517, -74.715, 44.846, 10.822, 4.389, 0xb4a99c, 'aggregate')
+  upperTerrace()
+}
+
+// The path from the AQ crosses above the Halpern entrance. A short
+// flight descends onto the roof of the next wing, beside corridor 911.
+function upperTerrace() {
+  const walk = 0.809,
+    roof = -0.032
+  deck(-75.59, -72.76, -78.34, -73.456, walk, 0.471, 'walkStone')
+  for (const x of [-75.48, -72.87]) {
+    guard(x, -78.34, x, -73.372, walk)
+    // Continue the level top bar above the descending grip. A jump
+    // from the upper landing can otherwise clear the sloping rail.
+    beam([x, walk + 1.087, -78.34], [x, walk + 1.087, -80.435], 0.035, black)
+    cyl(x, walk + 0.67, -80.435, 0.035, 0.035, 0.84, black)
+    box(x, walk - 0.08, -75.894, 0.223, 0.423, 4.932, cast, 'aggregate')
+  }
+  steps('z', -74.175, -80.33, -78.34, roof, walk, 2.83)
+  deck(-77.12, -70.659, -86.49, -80.33, roof, 0.763, 'walkStone')
+  wall(-74.028, -5.417, -83.552, 5.912, 9.344, 5.861, cast, 'aggregate')
+  guard(-77.012, -80.435, -75.48, -80.435, roof)
+  guard(-72.87, -80.435, -70.688, -80.435, roof)
+  guard(-77.012, -86.385, -77.012, -80.435, roof)
+  guard(-77.012, -86.385, -72.011, -86.385, roof)
+  // The west side of the glazed wing opens onto a continuous terrace.
+  deck(-72.119, -47.711, -100.604, -86.49, roof, 0.141, 'walkStone')
+  deck(-70.659, -47.711, -86.49, -85.891, roof, 0.141, 'walkStone')
+  guard(-72.011, -100.495, -72.011, -86.385, roof)
+  guard(-72.011, -100.495, -47.673, -100.495, roof)
+
+  const door = entry('RCB-09', 'RCB  /  9000', -70.852, roof, -82.149, -PI / 2, 1)
+  door.landing = [-67.31, -81.927, -PI / 2]
+  door.guideName = 'RCB terrace'
+  door.subtitle = 'Robert C. Brown Hall · Upper Level'
 }
 function education() {
   // North Addition and the lower garden-facing classrooms.
@@ -256,14 +290,14 @@ function guard(x1, z1, x2, z2, y1, y2 = y1) {
     const t = i / n
     cyl(x1 + dx * t, y1 + (y2 - y1) * t + 0.544, z1 + dz * t, 0.035, 0.04, 1.109, black, 'plain', 8)
   }
-  for (let h of [0.245, 0.674, 1.087])
-    beam([x1, y1 + h, z1], [x2, y2 + h, z2], 0.035, black, 'plain', 0.035, 7)
+  for (const h of [0.245, 0.674, 1.087])
+    beam([x1, y1 + h, z1], [x2, y2 + h, z2], 0.035, black)
   block(
     (x1 + x2) / 2,
-    (y1 + y2) / 2 + 0.462,
+    (y1 + y2) / 2 + 0.507,
     (z1 + z2) / 2,
     Math.max(0.104, Math.abs(dx)),
-    Math.abs(y1 - y2) + 1.14,
+    Math.abs(y1 - y2) + 1.23,
     Math.max(0.104, Math.abs(dz)),
   )
 }
@@ -484,6 +518,9 @@ function classroomApproaches() {
   steps('z', -88.334, -144.095, -137.447, -11.598, -9.142, 2.986)
   deck(-89.81, -86.836, -150.865, -144.088, -11.598, 0.71)
   deck(-90.98, -85.491, -137.45, -130.229, -9.142, 0.809)
+  // Extend the 6100 landing across the whole bottom tread. Its west
+  // corner otherwise opens directly onto the lower lawn beside the riser.
+  deck(-86.966, -86.112, -118.85, -116.963, -8.475, 0.582)
   steps('z', -85.549, -116.979, -112.912, -8.475, -7.23, 2.795)
   deck(-86.966, -84.139, -112.913, -103.586, -7.23, 1.282)
   for (let [x, z, a, b, lower] of [

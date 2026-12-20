@@ -289,6 +289,67 @@ try {
         }
       }
     }
+    // Step off the west side of the RCB 6100 staircase and double back.
+    // The landing must support both feet beside the lowest tread.
+    for (const hz of [24, 60]) {
+      game.go({ x: -85.549, z: -116.369, yaw: Math.PI / 2 - 0.22 })
+      game.jump()
+      for (let i = 0; i < hz * 2; i++) {
+        tick(1, true, 1 / hz)
+        if (blocked()) {
+          issues.push({ cause: 'RCB 6100 bottom tread', hz, x: p.x, y: p.y, z: p.z })
+          break
+        }
+      }
+      const stop = p.x
+      for (let i = 0; i < hz / 2; i++) tick(-1, false, 1 / hz)
+      if (!p.grounded || p.x - stop < 0.5) issues.push({ cause: 'RCB landing blocked', hz, x: p.x })
+    }
+    // From the AQ west balcony a sprinting jump used to clear either
+    // end and fall to street level. The north end now has a path to RCB.
+    for (const side of [-1, 1]) {
+      for (const hz of [20, 60]) {
+        game.go({ x: -74.1, y: 0.809, z: -0.553 + side * 64.05, yaw: side > 0 ? Math.PI : 0 })
+        for (let i = 0; i < hz * 2; i++) {
+          if (i === Math.round(0.35 * hz)) game.jump()
+          tick(1, true, 1 / hz)
+          if (p.y < -0.05 || blocked()) {
+            issues.push({ cause: 'AQ balcony drop', side, hz, x: p.x, y: p.y, z: p.z })
+            break
+          }
+        }
+        if (!p.grounded || (side < 0 && p.z > -75) || (side > 0 && p.z > 67.1))
+          issues.push({ cause: 'AQ balcony end', side, hz, z: p.z })
+        rails++
+      }
+      // Jump uphill across the treads. A walking step allowance during
+      // ascent would put the player's feet inside the stair for one frame.
+      const yaw = side < 0 ? -1.12 : Math.PI + 1.12
+      game.go({ x: -72.998, y: 0.809, z: side < 0 ? -71.46 : 66.34, yaw })
+      for (let i = 0; i < 84; i++) {
+        if (i === 30) game.jump()
+        tick(1, true)
+        if (blocked()) {
+          issues.push({ cause: 'AQ stair overlap', side, i, x: p.x, y: p.y, z: p.z })
+          break
+        }
+      }
+      if (!p.grounded || Math.abs(p.y - 2.08) > 0.02)
+        issues.push({ cause: 'AQ stair ascent', side, y: p.y })
+      // The descending rail alongside the short flight is within reach
+      // of a running jump from the level approach.
+      game.go({ x: -74.17, y: 0.809, z: -74.05, yaw: side * (Math.PI / 2 - 1.12) })
+      for (let i = 0; i < 36; i++) {
+        if (i === 12) game.jump()
+        tick(1, true, 1 / 24)
+        if (blocked() || (p.grounded && p.y > space.footing(p.x, p.z, p.y) + 0.06)) {
+          issues.push({ cause: 'RCB stair rail', side, x: p.x, y: p.y, z: p.z })
+          break
+        }
+      }
+      if (!p.grounded || p.z > -80.4) issues.push({ cause: 'RCB landing', side, z: p.z })
+      rails++
+    }
     // Jump while pressing into both parapets on the raised AQ walks. A
     // short physics step used to let the toes catch the top of the cap.
     for (const side of [-1, 1]) {
@@ -714,7 +775,7 @@ try {
   })
   const { crossings, meetings, rails, jumps, benches, walks, issues } = result
   console.log({ crossings, meetings, rails, jumps, benches, walks, failures: issues.length })
-  assert.equal(rails, 90)
+  assert.equal(rails, 96)
   assert.ok(walks >= 62)
   assert.equal(benches, 6)
   assert.ok(crossings >= 124)

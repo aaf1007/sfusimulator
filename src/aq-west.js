@@ -14,6 +14,7 @@ const first = -4.864,
   terrace = -2.762,
   middle = -0.615,
   gallery = 2.08,
+  balcony = 0.809,
   stairOffset = 17.587,
   stairDepth = 4.838,
   stairEnd = -72.904
@@ -59,6 +60,38 @@ function parapet(x, z, w, d, y, h) {
   box(x, y + h - 0.042, z, w + 0.047, 0.099, d + 0.058, edge, 'aggregate')
   box(x, y + h - 0.127, z, w + 0.022, 0.023, d + 0.03, trim, 'plain')
 }
+// The SFU route from Halpern ends at the 2000 corridor under the
+// landing. The open walk above continues to Brown Hall's upper terrace.
+function northLanding(entry) {
+  const z = -69.395
+  cover(-76.5, -70.39, -71.6, -67.19, -6, stone, 'walkStone')
+  wall(-73.45, -5.72, -71.589, 6.06, 12.9, 0.341, bed, 'aggregate')
+  wall(-69.553, -5.72, z, 2.109, 12.9, 4.568, 0x374e50, 'glass')
+  wall(-73.504, -1.914, z, 5.772, 0.328, 4.19, 0xc0bfb5, 'soffit')
+  box(-76.346, -0.812, z, 0.192, 2.868, 4.319, bed, 'aggregate')
+  box(-76.404, -2.19, z, 0.215, 0.118, 4.372, trim, 'plain')
+  for (const side of [-1, 1]) {
+    const jamb = z + side * 2.008
+    box(-73.492, -4.196, jamb, 5.753, 3.642, 0.147, 0xb9b4ab, 'aggregate')
+    box(-73.491, -5.838, jamb, 5.774, 0.332, 0.171, trim, 'aggregate')
+    box(-73.501, -2.203, z + side * 1.215, 4.328, 0.069, 0.169, 0xffefce, 'lit')
+  }
+  const door = entry('AQ-02', 'AQ  /  2000', -70.752, -6, z, -PI / 2, 1)
+  door.landing = [-69.23, -68.72, -PI / 2]
+  door.guideName = 'AQ Halpern'
+  door.subtitle = 'Halpern Centre path · AQ 2000'
+
+  cover(-76.385, -70.357, -73.456, -68.514, balcony, 0xbbb7b0, 'walkStone', 0.467)
+  stair(-69.35, -70.519, balcony, gallery, 2.015, 4.012, 'x', 7, stone, 'stepStone')
+  cover(-68.394, -67.864, -72.525, -68.514, gallery, 0xbbb7b0, 'walkStone')
+  parapet(-76.32, -70.981, 0.24, 4.954, balcony, 1.035)
+  parapet(-75.858, -73.331, 0.69, 0.241, balcony, 1.035)
+  parapet(-72.519, -73.331, 0.858, 0.241, balcony, 1.035)
+  parapet(-72.192, -72.884, 0.217, 0.739, balcony, 1.035)
+  parapet(-70.016, -72.425, 4.478, 0.25, balcony, gallery - balcony + 1.035)
+  parapet(-67.979, -70.201, 0.444, 4.388, gallery, 1.035)
+}
+
 function sideGallery(s, entry) {
   const z = axis + s * 15.694
   // Recess the 2000-level doors under the two side walks. Only the
@@ -98,27 +131,39 @@ function sideGallery(s, entry) {
   if (s < 0) parapet(start + 0.11, z, 0.22, 4.365, -2.63, 0.842)
   // The raised walk beside the court is a storey lower than the
   // top of the return stairs. Seven risers take it up into the AQ.
-  const balcony = 0.809,
-    wing = axis + s * 43.981
-  wall(-72.367, -5.562, wing, 8.028, 12.184, 47.949, 0xb6ad9c, 'aggregate')
+  const wing = axis + s * 43.981
+  // End the plinth at the south jamb of the Halpern approach.
+  const cut = s < 0 ? 1.22 : 0
+  wall(-72.367, -5.562, wing + cut / 2, 8.028, 12.184, 47.949 - cut, 0xb6ad9c, 'aggregate')
   slab(-73.371, balcony, wing, 6.028, 47.96, 0xbbb7b0, 'walkStone', 0.467)
   stair(-69.35, wing, balcony, gallery, 2.015, 47.959, 'x', 7, stone, 'stepStone')
   slab(-68.129, gallery, wing, 0.53, 47.96, 0xbbb7b0, 'walkStone', 0.346)
   for (let i = 0; i < 6; i++) {
-    const z = axis + s * (24.013 + i * 7.99)
-    box(-76.4, -3.359, z, 0.103, 7.848, 7.927, i % 2 ? 0xa99f91 : 0xb8ad9b, 'aggregate')
-    box(-76.423, -2.992, z, 0.197, 0.278, 7.982, 0x948b7e, 'aggregate')
-    box(-76.409, -2.833, z, 0.203, 0.033, 7.982, trim, 'plain')
+    const inset = i === 5 ? cut : 0
+    const z = axis + s * (24.013 + i * 7.99) + inset / 2
+    box(-76.4, -3.359, z, 0.103, 7.848, 7.927 - inset, i % 2 ? 0xa99f91 : 0xb8ad9b, 'aggregate')
+    box(-76.423, -2.992, z, 0.197, 0.278, 7.982 - inset, 0x948b7e, 'aggregate')
+    box(-76.409, -2.833, z, 0.203, 0.033, 7.982 - inset, trim, 'plain')
   }
   for (let i = 0; i <= 6; i++) {
-    const z = axis + s * (20.018 + i * 7.95)
+    const z = axis + s * (20.018 + i * 7.95) + (i === 6 ? cut : 0)
     wall(-76.547, -3.5, z, 0.519, 8.332, 0.41, bed, 'aggregate')
     if (s < 0 || i !== 6) wall(-76.543, 0.863, z, 0.601, 0.472, 0.594, bed, 'aggregate')
   }
-  if (s < 0) parapet(-76.32, wing, 0.24, 47.946, balcony, 1.035)
-  else {
+  if (s < 0) {
+    parapet(-76.32, wing, 0.24, 47.946, balcony, 1.035)
+    northLanding(entry)
+  } else {
     parapet(-76.32, 40.572, 0.24, 41.998, balcony, 1.035)
     parapet(-76.32, 67.024, 0.24, 0.798, balcony, 1.035)
+    // Turn the wall back up the south end of the steps. Start the rise
+    // on the landing so a diagonal jump from the gallery stays inside.
+    let left = -76.2
+    for (const [right, rise] of [[-74.3, 0], [-73.2, 1], [-72.1, 2], [-68.26, 3]]) {
+      const height = 1.035 + (gallery - balcony) * rise / 3
+      parapet((left + right) / 2, 67.284, right - left, 0.24, balcony, height)
+      left = right
+    }
   }
   // The last 1.27 m of the transverse stair descends to the balcony.
   for (let i = 0; i < 7; i++) {

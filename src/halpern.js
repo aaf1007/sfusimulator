@@ -200,7 +200,9 @@ function grounds() {
   wall(-78.717, -9.745, -51.715, 5.045, 7.013, 41.83, 0xada59a, 'aggregate')
   for (const [u, v] of [
     [-43.29, 46.321],
-    [-69.423, 6.178],
+    // Leave the AQ 2000 doorway and the line from Halpern clear.
+    [-66.815, 0.962],
+    [-71.921, 1.182],
   ])
     planter(-77.325, u, 1.589, v, -6, -5.47)
   for (let j = 0; j < 8; j++) {

@@ -25,7 +25,7 @@ try {
       visits = new Uint8Array(max)
     const pos = (x, z) => Math.round((x - left) / res) + Math.round((z - top) / res) * w
     const cell = (i) => [left + (i % w) * res, top + Math.floor(i / w) * res]
-    const { bridgeCells, underpasses } = await import('/src/underpasses.js')
+    const { bridgeCells, entranceTurn, underpasses } = await import('/src/underpasses.js')
     const bridges = bridgeCells(pos)
     const sample = (i) => {
       if (data[i] !== -1e5) return data[i]
@@ -57,7 +57,8 @@ try {
       }
     }
     const issues = [],
-      points = []
+      points = [],
+      approaches = []
     for (let a of [
       ...entrances,
       { level: 'field', x: -397.5, y: -19.3, z: 130 },
@@ -74,14 +75,18 @@ try {
       { level: 'Rotunda south landing', x: -276, y: -13.4, z: 19.422 },
       { level: 'transit bay', x: 263.7, y: 2.12, z: -19.7 },
     ]) {
-      let { x, y, z, level } = a,
-        u = pos(x, z),
+      const { x, y, z, level } = a
+      // For a door under a terrace, connect to the grid outside the
+      // overhang and walk the covered portion at the door's own height.
+      const turn = entranceTurn(a)
+      if (turn) approaches.push([turn.x, turn.z, x, z, y])
+      let u = turn ? pos(turn.x, turn.z) : pos(x, z),
         clear = 0,
         errors = []
       for (let j = -3; j <= 3; j++)
         for (let i = -3; i <= 3; i++)
           if (visits[u + i + w * j] && Math.abs(y - sample(u + i + w * j)) < 0.46) clear++
-      const f = floorAt(x, z)
+      const f = footing(x, z, y)
       if (solid(x, f, z, 0.265)) errors.push('blocked')
       if (Math.abs(y - f) > 0.41) errors.push('ground ' + f.toFixed(2))
       if (!clear) {
@@ -146,6 +151,9 @@ try {
       [-90.331, -149.086, -88.334, -149.086],
       [-88.334, -149.086, -88.334, -133.423],
       [-85.546, -118.773, -85.546, -104.129],
+      [-86.436, -118.773, -86.436, -104.129],
+      [-74.175, -66.33, -74.175, -82.149],
+      ...approaches,
       [0, -66.846, 0, -109.2],
       [0, -97.49, -18.907, -97.49],
       [-19.22, -97.49, -19.22, -89.32],
@@ -160,10 +168,10 @@ try {
       ...[-1, 1].map((s) => [-88.478, -0.553 + 16.722 * s, -66.78, -0.553 + 16.722 * s]),
       ...[-6.06, -1.682, 3.061, 6.343].map((z) => [-96.075, z, -62.102, z]),
     ]
-    for (const [a, b, c, d] of segments) {
+    for (const [a, b, c, d, height] of segments) {
       const count = Math.ceil(Math.hypot(c - a, d - b) / 0.055)
       for (let dir of [-1, 1]) {
-        let prev
+        let prev = height
         for (let i = 0; i <= count; i++) {
           const t = dir > 0 ? i / count : 1 - i / count
           const x = a + (c - a) * t,

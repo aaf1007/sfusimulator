@@ -128,6 +128,13 @@ try {
       ['SWH north', 'point/saywell-north'],
       ['Saywell Hall north entrance', 'point/saywell-north'],
       ['Shrum 9000', 'point/shrum-9000'],
+      ['AQ 2000', 'floor/AQ-02'],
+      ['RCB 9000', 'floor/RCB-09'],
+      ['AQ 2000 entrance', 'point/aq-halpern'],
+      ['AQ Halpern', 'point/aq-halpern'],
+      ['Halpern to AQ', 'point/aq-halpern'],
+      ['RCB 9000 entrance', 'point/rcb-terrace'],
+      ['RCB terrace', 'point/rcb-terrace'],
       ['Shrum Science Centre / 9000', 'point/shrum-9000'],
       ['SSC 9000', 'point/shrum-9000'],
       ['Biology / 9000', 'point/biology-9000'],
@@ -327,7 +334,13 @@ try {
       game.update(1 / 60, 0, { x: 0, z: 0, rise: 0, fast: false })
       check('third-person arrival', scene.title, p.mode === 'third' && game.model.root.visible, true)
       if (scene.entrance) {
-        const site = scene.key === 'saywell-north' ? 'Saywell Hall' : 'Shrum Science Centre'
+        const site = {
+          'saywell-north': 'Saywell Hall',
+          'shrum-9000': 'Shrum Science Centre',
+          'biology-9000': 'Shrum Science Centre',
+          'aq-halpern': 'Academic Quadrangle',
+          'rcb-terrace': 'Robert C. Brown Hall',
+        }[scene.key]
         check('door location', scene.title, game.place()[0], site)
         check('door prompt', scene.title, p.hint?.target?.guideName, scene.aliases)
         check('door marker', scene.title, hit(scene.x, scene.z, 3)?.id, scene.id)
