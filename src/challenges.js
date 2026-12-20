@@ -1,5 +1,5 @@
 import { Vector3 } from 'three'
-import { floorAt } from './space.js'
+import { floorAt, solid } from './space.js'
 import { byId, planFor, bestFor, formatTime, pointsFor, artwork } from './courses.js'
 import { challengePanel } from './challenge-panel.js'
 import { checkpoint, scavengers, lavaCourse } from './challenge-world.js'
@@ -12,6 +12,33 @@ const classroom = new Set(['exam', 'room', 'late'])
 const distance = (a, b) => Math.hypot(a.x - b.x, a.z - b.z)
 const signature = (p) => (p.travel || 0) - (p.footTransfers || 0)
 const cleanTiming = (now) => Math.max(0, now)
+
+function canSpot(p, animal) {
+  const range = distance(p, animal)
+  if (range >= 3.2) return false
+  const ground = floorAt(animal.x, animal.z)
+  if (Math.abs(p.y - ground) >= 1.15) return false
+
+  // Trace to the middle and sides of the face. The player can see over
+  // a low curb or around a trunk even when they can't walk through it.
+  const dx = animal.x - p.x,
+    dz = animal.z - p.z,
+    eye = p.y + 1.6,
+    side = 0.2 / Math.max(0.2, range),
+    steps = Math.ceil(range / 0.06)
+  function visible(offset) {
+    for (let i = 1; i < steps; i++) {
+      const t = i / steps
+      const x = p.x + t * (dx + dz * offset),
+        z = p.z + t * (dz - dx * offset),
+        y = eye + t * (ground + 0.46 - eye)
+      if (solid(x, y - 0.09, z, 0, 0.12, y) || floorAt(x, z) > y) return false
+    }
+    return true
+  }
+  return visible(0) || visible(side) || visible(-side)
+}
+
 export function challenges({
   visit,
   game,
@@ -309,10 +336,7 @@ export function challenges({
     if (!run.started) return null
     switch (run.id) {
       case 'hunt': {
-        const i = run.targets.findIndex(
-          (q, i) =>
-            !run.found.has(i) && distance(q, p) < 3.2 && Math.abs(p.y - floorAt(q.x, q.z)) < 1.15,
-        )
+        const i = run.targets.findIndex((q, i) => !run.found.has(i) && canSpot(p, q))
         if (i !== -1) return { type: 'spot', text: 'Spot raccoon', i }
         break
       }

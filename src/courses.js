@@ -24,7 +24,7 @@ export const courses = [
     icon: 'paw',
     caption: 'Across campus · Five raccoons',
     intro:
-      'Follow the clues from the observatory to the library. Tap Spot near each raccoon. Find them in any order. Tap the clue for a hint.',
+      'Follow the clues from the observatory to the library. Get a clear view up close and tap Spot. Find them in any order. Tap the clue for a hint.',
   },
   {
     id: 'guess',

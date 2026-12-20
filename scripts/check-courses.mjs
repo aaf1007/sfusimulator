@@ -211,6 +211,40 @@ async function speedrun(page, touch) {
   )
 }
 
+async function huntSightline(page) {
+  await page.evaluate(() => {
+    const { game, ui, space } = qa
+    const { p } = game,
+      hub = ui.games
+    hub.begin('hunt')
+    const run = hub.run
+    // Just west of a trunk in the AQ grove. The raccoon is in range,
+    // but only comes into view after walking north past the tree.
+    p.x = 26.932
+    p.z = -19.053
+    p.y = space.floorAt(p.x, p.z)
+    p.yaw = 0
+    const dt = 1 / 60
+    hub.tick(dt, run.start)
+    if (hub.cue() || hub.interact() || run.found.size) throw Error('Spotted a raccoon through a tree')
+    for (let i = 1; i <= 28; i++) {
+      game.update(dt, i * dt, { x: 0, z: 1, rise: 0, fast: false })
+      hub.tick(dt, run.start + 1000 * dt * i)
+    }
+    if (hub.cue()?.type !== 'spot') throw Error('Missing sighting beside the tree')
+    ui.act('interact')
+    if (run.found.size !== 1 || hub.cue()) throw Error('Did not collect exactly one visible raccoon')
+    hub.quit()
+    hub.begin('hunt')
+    p.x = 32.913
+    p.z = -19.347
+    p.y = space.floorAt(p.x, p.z)
+    hub.tick(dt, hub.run.start)
+    if (hub.cue()?.type !== 'spot') throw Error('Visible raccoon blocked by the edge of a trunk')
+    hub.quit()
+  })
+}
+
 async function guessGestures(page) {
   const portrait = page.viewportSize()
   await page.setViewportSize({ width: 667, height: 375 })
@@ -375,6 +409,7 @@ try {
       })
       console.log('Finished', results.length, 'routes, including every Late for Class destination')
     }
+    await huntSightline(page)
     await leaveGuess(page, touch)
     await guess(page, touch)
     await page.close()

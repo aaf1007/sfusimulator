@@ -10,7 +10,7 @@ Select the objective to reread the rules. Timers continue in menus. Use **Esc** 
 | --- | --- |
 | Late for Class | Leave the Exchange and reach your assigned AQ room within two minutes. Follow the route, use **E** at the entrance and take the stairs if the route enters on another floor. |
 | Find Your Classroom | Follow the signs and door numbers on AQ level 3000. The minimap, search and route dots stay off until you finish. |
-| The Raccoon Hunt | Find five raccoons between Trottier Observatory and Bennett Library. Tap **Spot raccoon** nearby. You can find them in any order. Tap the objective to reveal the landmarks if you need a hint. |
+| The Raccoon Hunt | Find five raccoons between Trottier Observatory and Bennett Library. Get close with a clear view and tap **Spot raccoon**. You can find them in any order. Tap the objective to reveal the landmarks if you need a hint. |
 | Survive the Mountain | Run through the snow from SFU Exchange to Bennett Library. Reach each of seven rings within 45 seconds to restore your warmth. Your previous weather returns when you leave the course. |
 | AQ Speedrun | Start at the Reflecting Pond, pass Oval Reflections, the Blue Pyramid and the Terry Fox Statue, then finish in Convocation Mall. Jump the striped hurdles or weave around them. You can also select the pond in the map and tap the gamepad icon. |
 | Catch the 145 | Sprint east from the east walk by Strand Hall. At Bay 1, press **E** or tap **Board the 145** before the 45-second clock runs out. |
