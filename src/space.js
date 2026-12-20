@@ -40,8 +40,8 @@ export function block(x, y, z, w, h, d, rot = 0) {
   put(x, z, Math.abs(w * c) + Math.abs(d * s), Math.abs(d * c) + Math.abs(w * s), shape)
   return shape
 }
-export function floor(x, z, w, d, y, dx = 0, dz = 0) {
-  put(x, z, w, d, { x, z, w: w / 2, d: d / 2, y, dx, dz, floor: true })
+export function floor(x, z, w, d, y, dx = 0, dz = 0, thickness = 0) {
+  put(x, z, w, d, { x, z, w: w / 2, d: d / 2, y, dx, dz, thickness, floor: true })
 }
 export function walkSurface(x, z, w, d, height) {
   put(x, z, w, d, { x, z, w: w / 2, d: d / 2, height, floor: true })
@@ -71,16 +71,45 @@ export function floorAt(x, z, limit = Infinity, walking = false) {
   if (best !== -Infinity) return best
   return upper === -Infinity ? terrain(x, z) : upper
 }
+function overlaps(q, x, z, radius) {
+  const a = x - q.x,
+    b = z - q.z
+  return Math.abs(a * q.c - b * q.s) < q.w + radius && Math.abs(a * q.s + b * q.c) < q.d + radius
+}
+const footClearance = 0.06
 export function solid(x, y, z, r = 0.28, h = 1.68) {
   const walls = cells.get(key(x, z))?.walls
   if (!walls) return false
   for (const q of walls) {
-    if (y + 0.06 >= q.max || y + h <= q.min) continue
-    const a = x - q.x,
-      b = z - q.z
-    if (Math.abs(a * q.c - b * q.s) < q.w + r && Math.abs(a * q.s + b * q.c) < q.d + r) return true
+    if (y + footClearance >= q.max || y + h <= q.min) continue
+    if (overlaps(q, x, z, r)) return true
   }
   return false
+}
+// A jump can clear the side of a bench or planter. Its top must then
+// support the same footprint until the player walks off the edge.
+export function supportHeight(x, z, feet, radius) {
+  let height = footing(x, z, feet)
+  const walls = cells.get(key(x, z))?.walls
+  if (walls)
+    for (const q of walls) {
+      if (q.max <= height || q.max > feet + footClearance) continue
+      if (overlaps(q, x, z, radius)) height = q.max
+    }
+  return height
+}
+// A raised walk has both a walking surface and a soffit. A camera
+// following a player below it must stop at the underside of the slab.
+function ceilingAt(x, z, from) {
+  let ceiling = Infinity
+  const floors = cells.get(key(x, z))?.floors
+  if (floors)
+    for (const q of floors) {
+      if (!q.thickness || Math.abs(x - q.x) > q.w || Math.abs(z - q.z) > q.d) continue
+      const bottom = q.y + (x - q.x) * q.dx + (z - q.z) * q.dz - q.thickness
+      if (bottom > from && bottom < ceiling) ceiling = bottom
+    }
+  return ceiling
 }
 export const defaultCameraDistance = 4.21
 export function cameraDistance(origin, dir, length) {
@@ -88,7 +117,11 @@ export function cameraDistance(origin, dir, length) {
     const x = origin.x + dir.x * t,
       y = origin.y + dir.y * t,
       z = origin.z + dir.z * t
-    if (solid(x, y - 0.12, z, 0.13, 0.24) || y < floorAt(x, z, origin.y + 0.25) + 0.14)
+    if (
+      solid(x, y - 0.12, z, 0.13, 0.24) ||
+      y < floorAt(x, z, origin.y + 0.25) + 0.14 ||
+      (dir.y > 0 && y + 0.14 >= ceilingAt(x, z, origin.y))
+    )
       return Math.max(0.05, t - 0.22)
   }
   return length

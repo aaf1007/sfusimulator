@@ -85,16 +85,29 @@ function bus(x, z, yaw, rapid = false) {
     part(-1.32, 0.379, v, 0.165, 0.142, 1.36, 0xe9b335)
   }
 }
-function bay(x, z, no, route, yaw, link) {
+function bay(x, z, number, route, yaw, link) {
   const y = terrain(x, z),
     s = Math.sin(yaw),
-    c = Math.cos(yaw)
-  cyl(x, y + 1.59, z, 0.047, 0.072, 3.18, metal)
-  box(x, y + 2.94, z, 0.81, 0.87, 0.064, ink, 'plain', yaw)
+    c = Math.cos(yaw),
+    name = 'BAY  ' + number,
+    width = Math.max(0.81, route.length * 0.143)
+  // The pole stops at the two-sided board so it cannot cover the route number.
+  cyl(x, y + 1.26, z, 0.047, 0.072, 2.52, metal)
+  box(x, y + 2.94, z, width, 0.87, 0.064, ink, 'plain', yaw)
   for (let q of [1, -1]) {
     const a = q === 1 ? yaw : yaw + PI
-    sign('BAY  ' + no, x + q * s * 0.036, y + 3.18, z + q * c * 0.036, 0.795, 0.43, a, '#1e5e97')
-    sign(route, x + q * s * 0.037, y + 2.768, z + q * c * 0.037, 0.797, 0.361, a, '#f5f4f1', '#183045')
+    sign(name, x + q * s * 0.036, y + 3.18, z + q * c * 0.036, width - 0.015, 0.43, a, '#1e5e97')
+    sign(
+      route,
+      x + q * s * 0.037,
+      y + 2.768,
+      z + q * c * 0.037,
+      width - 0.013,
+      0.361,
+      a,
+      '#f5f4f1',
+      '#183045',
+    )
   }
   block(x, y + 1, z, 0.19, 2, 0.19)
   if (link) stops.push({ x, y, z, yaw, link })
@@ -104,12 +117,14 @@ export function transit() {
   bus(267, -26.74, 0.005)
   bus(277.55, -31.55, 0.012, true)
   bay(263.5, -20.5, 1, '145', 0, 'west')
-  bay(274.2, -24.1, 2, 'R5', 0, 'west')
+  bay(274.2, -24.1, 2, 'R5  N35', 0, 'west')
   bay(282.28, -17.62, 3, '143', 0, 'west')
-  bay(-280, -49.6, 1, 'SFU', PI / 2, 'east')
-  bay(-263.4, -47.9, 2, 'SFU', -PI / 2, 'east')
+  bay(366.42, 7.58, 4, '144', 0, 'west')
+  // Only the uphill platform takes riders back to the main exchange.
+  bay(-280, -49.6, 1, 'OUTBOUND', PI / 2)
+  bay(-263.4, -47.9, 2, 'SFU EXCHANGE', -PI / 2, 'east')
   for (const [x, z] of [
-    [273.72, -23.63],
+    [273.72, -27.72],
     [281.6, -22.55],
     [289.41, -21.83],
     [262, -28],

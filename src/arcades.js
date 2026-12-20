@@ -45,7 +45,8 @@ function elevation(side) {
     part(u, mid, 5.707, 1.12, 8.69, 0.26, 0x989384)
     for (let j of [-1, 1]) {
       const v = mid + j * 3.85
-      if (Math.abs(i) === 2) continue
+      // The Shrum concourse has its own columns flanking the centre doors.
+      if (Math.abs(i) === 2 || (side === 0 && i === 0 && j === 1)) continue
       for (let k of [-1, 1])
         part(u, v + 0.496 * k, 3.743, 1.043, 0.918, 3.41, limestone, 'aggregate', true)
       part(u, v, 3.749, 0.911, 0.128, 3.38, 0x656155)

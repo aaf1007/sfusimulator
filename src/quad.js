@@ -3,7 +3,7 @@ import { conditions } from './weather.js'
 import { arcades } from './arcades.js'
 import { ConvexGeometry } from 'three/addons/geometries/ConvexGeometry.js'
 import { courtArt } from './aq-art.js'
-import { terraces, courtGround, galleryHeight as H } from './terraces.js'
+import { terraces, courtGround, galleryHeight as H, groveTrees } from './terraces.js'
 import { fallen } from './botany.js'
 import * as T from 'three'
 import { Reflector } from 'three/addons/objects/Reflector.js'
@@ -213,50 +213,44 @@ export function quad(data) {
   flowers(-17.38, 0, 23.5, 4.947, 31.8, 461, courtGround)
   // The square grove and its inner terrace.
   slab(28.77, 0.882, -30, 16, 14.5, 0xbdb29c)
-  for (let a of [-1, 1])
-    for (let i = -3; i <= 3; i++) {
-      const x = 28.7 + i * 3.72,
-        z = -30 + a * 10.69
-      for (let [u, v] of [[x, z], ...(Math.abs(i) < 3 ? [[28.7 + a * 11.38, -30 + i * 3.6]] : [])]) {
-        const angle = i * 2.4 + a * 1.1,
-          trunk = 0x705441
-        const color = pick([0x72913c, 0xa2a938, 0xbcb13a, 0x7f9c2a, 0x9cae2c])
-        beam([u, 0.775, v], [u + 0.036, 3.3, v + 0.017], 0.157, trunk, 'bark', 0.088, 9)
-        block(u, 1.8, v, 0.32, 2, 0.32)
-        for (let k = 0; k < 6; k++) {
-          const t = angle + k * 2.4,
-            s = Math.sin(t),
-            c = Math.cos(t)
-          const len = rand(0.95, 1.52),
-            h = rand(3.68, 5.22),
-            w = rand(1.16, 1.72)
-          const x = u + len * s,
-            z = v + len * c
-          beam([u, 2.06 + 0.126 * k, v], [x, h, z], 0.073, trunk, 'bark', 0.02, 6)
-          blob(x, h, z, w, 0.73 * w, w * 0.81, tint(color, rand(0.53, 0.963)), 'leaf', 1, t, k * 0.21)
-          for (let j = 0; j < 18; j++) {
-            const a = t + j * 2.399,
-              b = rand(0.69, 1.12) * w
-            const ox = x + b * Math.sin(a),
-              oz = z + b * Math.cos(a),
-              oy = h + rand(-0.58, 0.62) * w
-            if (j % 4 === 0) beam([x, h, z], [ox, oy, oz], 0.019, trunk, 'bark', 0.006, 4)
-            leaves(
-              ox,
-              oy,
-              oz,
-              w * rand(0.98, 1.47),
-              w * rand(0.92, 1.43),
-              tint(color, rand(0.63, 1.51)),
-              a,
-              rand(-0.86, 0.76),
-              rand(-0.85, 0.92),
-            )
-          }
-        }
-        spot(u, 0.813, v, 6, 6)
+  for (const [u, v, angle] of groveTrees) {
+    const trunk = 0x705441
+    const color = pick([0x72913c, 0xa2a938, 0xbcb13a, 0x7f9c2a, 0x9cae2c])
+    beam([u, 0.775, v], [u + 0.036, 3.3, v + 0.017], 0.157, trunk, 'bark', 0.088, 9)
+    block(u, 1.8, v, 0.32, 2, 0.32)
+    for (let k = 0; k < 6; k++) {
+      const t = angle + k * 2.4,
+        s = Math.sin(t),
+        c = Math.cos(t)
+      const len = rand(0.95, 1.52),
+        h = rand(3.68, 5.22),
+        w = rand(1.16, 1.72)
+      const x = u + len * s,
+        z = v + len * c
+      beam([u, 2.06 + 0.126 * k, v], [x, h, z], 0.073, trunk, 'bark', 0.02, 6)
+      blob(x, h, z, w, 0.73 * w, w * 0.81, tint(color, rand(0.53, 0.963)), 'leaf', 1, t, k * 0.21)
+      for (let j = 0; j < 18; j++) {
+        const a = t + j * 2.399,
+          b = rand(0.69, 1.12) * w
+        const ox = x + b * Math.sin(a),
+          oz = z + b * Math.cos(a),
+          oy = h + rand(-0.58, 0.62) * w
+        if (j % 4 === 0) beam([x, h, z], [ox, oy, oz], 0.019, trunk, 'bark', 0.006, 4)
+        leaves(
+          ox,
+          oy,
+          oz,
+          w * rand(0.98, 1.47),
+          w * rand(0.92, 1.43),
+          tint(color, rand(0.63, 1.51)),
+          a,
+          rand(-0.86, 0.76),
+          rand(-0.85, 0.92),
+        )
       }
     }
+    spot(u, 0.813, v, 6, 6)
+  }
   for (let i of [-1, 1]) bench(28.7 + i * 7.36, 0.882, -30, PI / 2, 11)
   courtArt()
   for (let [x, z, h, c] of [

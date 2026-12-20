@@ -46,7 +46,7 @@ export const courses = [
     id: 'bus',
     title: 'Catch the 145',
     icon: 'bus',
-    caption: 'University High Street · 45 sec',
+    caption: 'East walk · 45 sec',
     limit: 45,
     intro:
       'Sprint east to SFU Exchange. Board the 145 at Bay 1 before it leaves. Watch the bay signs so you don’t catch the R5.',
@@ -188,9 +188,10 @@ export function bestFor(id, value) {
   const key = 'burnaby.game.' + id
   try {
     const stored = localStorage.getItem(key)
-    let best = stored === null ? null : Number(stored)
-    if (!Number.isFinite(best) || best < 0) best = null
-    if (value !== undefined && (best === null || (id === 'guess' ? value > best : value < best))) {
+    const valid = (v) => Number.isFinite(v) && (id === 'guess' ? v >= 0 : v > 0)
+    let best = stored?.trim() ? Number(stored) : null
+    if (!valid(best)) best = null
+    if (valid(value) && (best === null || (id === 'guess' ? value > best : value < best))) {
       localStorage.setItem(key, String(value))
       best = value
     }

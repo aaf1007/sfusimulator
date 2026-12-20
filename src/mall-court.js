@@ -249,8 +249,12 @@ function east() {
       const z = offset + s * (depth + (k + 0.5) * h)
       slab(back + w * 0.5, top, z, w, h + 0.001, 0xbcbab3, 'stone', 1.116)
       box(back + w * 0.5, top - 0.04, z + h * 0.499 * s, w, 0.038, 0.013, 0x6b6965, 'plain')
-      const wd = bx - ax - (k + 1) * h
-      if (wd > 0.001) slab(bx - wd * 0.5, square, z, wd, h, 0xd4d1c8, 'deckTile', 0.54)
+      // Continue each east-facing tread around the corner until it
+      // meets the matching return. A flat infill left a drop up to 77 cm.
+      if (k > 0) {
+        const end = offset + s * (depth + k * h * 0.5)
+        slab(back + w - h / 2, top, end, h, k * h, 0xbcbab3, 'stone', 1.116)
+      }
     }
     const start = depth + bx - ax,
       mid = (19 + start) / 2

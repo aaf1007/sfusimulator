@@ -38,6 +38,26 @@ const grey = 0xafa697,
   red = 0xb51232
 export const entrances = [],
   flags = []
+// A plaque above the frame would be behind the beam or awning here.
+// Use the glazed transom above the moving door leaves for these signs.
+const transomSigns = new Set([
+  'AQ-02',
+  'AQ-03',
+  'AQ-04',
+  'BLU-200',
+  'DAC-100',
+  'DC-3000',
+  'LDC-04',
+  'RCB-06',
+  'RCB-07',
+  'SCB-03',
+  'SCC-03',
+  'SECB-100',
+  'SH-01',
+  'TASC1-7000',
+  'TASC2-6000',
+  'WMC-03',
+])
 export function entry(level, title, x, y, z, yaw = 0, count = 2) {
   const cw = Math.cos(yaw),
     sw = Math.sin(yaw)
@@ -45,12 +65,13 @@ export function entry(level, title, x, y, z, yaw = 0, count = 2) {
     box(x + cw * u + sw * v, y + h, z + cw * v - sw * u, w, t, d, col, m, yaw)
   }
   const W = count * 1.93
+  const covered = transomSigns.has(level)
   fixture(x + sw * 1.31, y + 3.19, z + cw * 1.31, W, 0.82, false)
   part(0, 1.55, 0, W + 0.46, 0.185, 3.1, metal)
   for (let i = 0; i < count * 2; i++) {
     let u = (i + 0.5) * 0.965 - W / 2
     part(u, 1.17, 0.124, 0.87, 0.055, 2.27, glass, 'doorGlass')
-    part(u, 2.69, 0.124, 0.87, 0.055, 0.49, glass, 'doorGlass')
+    if (!covered) part(u, 2.69, 0.124, 0.87, 0.055, 0.49, glass, 'doorGlass')
     part(u + (i % 2 === 0 ? 0.327 : -0.327), 1.045, 0.226, 0.03, 0.065, 0.58, 0xf7ead4)
     part(u, 0.125, 0.16, 0.925, 0.095, 0.2, 0xb5afa6)
     part(u, 1.13, 0.201, 0.87, 0.056, 0.057, 0x9e9b8e)
@@ -58,17 +79,30 @@ export function entry(level, title, x, y, z, yaw = 0, count = 2) {
   for (let j = 0; j <= count * 2; j++)
     part(j * 0.965 - W / 2, 1.177, 0.183, 0.086, 0.079, 2.364, 0x404142)
   part(0, 2.312, 0.178, W + 0.137, 0.108, 0.093, 0x414247)
-  part(0, 3.28, 0, W + 0.44, 0.34, 0.55, 0x302f2e)
+  const height = covered ? 2.617 : 3.28
+  part(0, height, 0, W + 0.44, 0.34, 0.55, 0x302f2e)
   if (level !== 'LIB-03')
-    sign(title, x + sw * 0.183, y + 3.28, z + cw * 0.183, W + 0.24, 0.56, yaw, '#272729', '#f9f3e9')
-  part(W / 2 + 0.45, 1.67, 0, 0.58, 0.19, 0.64, red)
+    sign(
+      title,
+      x + sw * 0.183,
+      y + height,
+      z + cw * 0.183,
+      W + 0.24,
+      covered ? 0.45 : 0.56,
+      yaw,
+      '#272729',
+      '#f9f3e9',
+    )
+  const badgeWidth = level === 'TASC2-6000' || level === 'SH-01' ? 0.31 : 0.58
+  const badge = W / 2 + 0.16 + badgeWidth / 2
+  part(badge, 1.67, 0, badgeWidth, 0.19, badgeWidth * 1.1, red)
   sign(
     'SFU',
-    x + cw * (W / 2 + 0.45) + sw * 0.113,
+    x + cw * badge + sw * 0.113,
     y + 1.67,
-    z - sw * (W / 2 + 0.45) + cw * 0.113,
-    0.59,
-    0.51,
+    z - sw * badge + cw * 0.113,
+    badgeWidth,
+    badgeWidth * 0.88,
     yaw,
     '#bc0b2f',
   )

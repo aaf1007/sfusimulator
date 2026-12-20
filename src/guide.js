@@ -109,8 +109,9 @@ function advance(p, path) {
       first = k
     }
   }
-  // Avoid trimming tight corners between angled tables and door jambs.
-  const range = p.plan ? 0.098 : 0.86
+  // Keep tight indoor corners. Outside, allow for the distance covered
+  // between HUD updates so a sprint doesn't skip a turn and double back.
+  const range = p.plan ? 0.098 : clamp(p.speed * 0.04, 0.14, 0.26)
   while (first < path.length - 1 && distance(pos, path[first]) < range) first++
   if (first > 1) path.splice(0, first - 1)
   return min
@@ -195,6 +196,10 @@ export function guidance(game, atlas, outside) {
       markers.hide()
       return { title, act }
     }
+    function changeFloor() {
+      if (pin.code !== p.plan.code) return prompt('Go outside', 'exit')
+      return prompt('Switch to ' + atlas.index.get('floor/' + pin.level).title, 'levels')
+    }
     let heading = pin.title,
       target = pin,
       stairs
@@ -207,12 +212,8 @@ export function guidance(game, atlas, outside) {
       if (!pin.level) return prompt('Go outside', 'exit')
       const split = p.level === 'AQ-04' || p.level === 'SWH-100' || p.level === 'TASC2-9000'
       if (p.level !== pin.level || (split && hall(p.level, p) !== hall(p.level, pin))) {
-        const name = atlas.index.get('floor/' + pin.level).title
         selectedLeg ??= towardLevel(p.level, pin.level, p, pin, hall) || false
-        if (!selectedLeg) {
-          if (pin.code !== p.plan.code) return prompt('Go outside', 'exit')
-          return prompt('Switch to ' + name, 'levels')
-        }
+        if (!selectedLeg) return changeFloor()
         if (selectedLeg.peer) {
           if (p.hint?.target === selectedLeg)
             return prompt('Continue to ' + selectedLeg.peer.code, 'interact')
@@ -261,7 +262,7 @@ export function guidance(game, atlas, outside) {
         path = p.plan ? connectedPath(g, p, target, stairs) : route(g, p, target)
         recheck = performance.now() + (path.length > 1 ? 560 : 2500)
       }
-      if (stairs && !path.length) return prompt('Switch to ' + pin.level.split('-')[1], 'levels')
+      if (stairs && !path.length) return changeFloor()
       if (path.length > 1) {
         const pts = [position, ...path.slice(1)]
         metres = 0

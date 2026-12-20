@@ -259,11 +259,84 @@ async function mobile() {
     })
     assert.deepEqual(issues, [], 'Map controls at ' + width + '×' + height + ' ' + issues.join(', '))
   }
+  // Measure pixels per metre. A spread can shorten the scale bar when the
+  // map switches its label from 20 m to 10 m.
+  const mapScale = () =>
+    page.evaluate(async () => {
+      await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))
+      return (
+        parseFloat(document.querySelector('#scale i').style.width) /
+        parseFloat(document.querySelector('#scale span').textContent)
+      )
+    })
+  for (const [width, height, level] of [
+    [360, 740, '04'],
+    [740, 360, '02'],
+  ]) {
+    await page.setViewportSize({ width, height })
+    const initial = await mapScale()
+    const rect = await el('#map-view').boundingBox()
+    const fingers = (gap) =>
+      [-1, 1].map((sign, id) => ({
+        id,
+        x: rect.x + rect.width * 0.44 + sign * gap,
+        y: rect.y + rect.height / 2,
+      }))
+    await dispatch('touchStart', fingers(26))
+    for (const gap of [35, 44, 53, 62]) await dispatch('touchMove', fingers(gap))
+    const spread = await mapScale()
+    for (const gap of [53, 44, 35, 26]) await dispatch('touchMove', fingers(gap))
+    await dispatch('touchEnd', [])
+    const pinched = await mapScale()
+    assert.ok(
+      spread > initial * 1.8 && Math.abs(pinched / initial - 1) < 0.05,
+      'Pinch zoom at ' + width + '×' + height + ': ' + [initial, spread, pinched],
+    )
+    assert.equal(await el('#floor-choice').inputValue(), 'AQ-03')
+    assert.equal(await el('.selected-place b').textContent(), 'AQ 3182')
+    await el('#floor-choice').selectOption('AQ-' + level)
+    assert.equal(await el('#finder').inputValue(), '')
+    await el('#map-go').tap()
+    await page.waitForFunction(
+      (n) => document.querySelector('#level').textContent.includes(n + '000'),
+      Number(level),
+    )
+    await el('.scrim').waitFor({ state: 'hidden' })
+    await find('AQ 3182')
+  }
   await el('[data-act=close]:visible').first().tap()
   await go('B9200', 'SSCB 9200')
   assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
   await context.close()
-  console.log('Offline touch joystick, portrait and landscape navigation passed')
+  console.log('Offline touch joystick, pinch zoom and floor travel passed in both orientations')
+}
+async function graphicsRecovery(page) {
+  // Losing the context must stop the simulation, including held inputs.
+  await page.evaluate(() => {
+    const { renderer } = window.qa
+    const canvas = renderer.domElement
+    canvas.addEventListener(
+      'webglcontextlost',
+      () => {
+        window.frozenFrame = window.qa.frames
+      },
+      { once: true },
+    )
+    renderer.forceContextLoss()
+  })
+  await page.waitForFunction(() => window.frozenFrame !== undefined)
+  await page.keyboard.down('w')
+  await page.waitForTimeout(250)
+  const stopped = await page.evaluate(() => {
+    const { frames, renderer } = window.qa
+    renderer.forceContextRestore()
+    return frames === window.frozenFrame
+  })
+  await page.waitForFunction(() => window.qa.frames >= window.frozenFrame + 4)
+  const speed = await page.evaluate(() => window.qa.game.p.speed)
+  await page.keyboard.up('w')
+  assert.ok(stopped, 'Player simulation ran with the graphics context lost')
+  assert.ok(speed < 0.02, 'A stale input survived graphics recovery')
 }
 async function motion() {
   const { page, context, act, key } = await open(false, false)
@@ -295,8 +368,9 @@ async function motion() {
   await page.keyboard.up('Space')
   await key('f')
   assert.equal(await page.evaluate(() => window.qa.game.p.mode), 'third')
+  await graphicsRecovery(page)
   await context.close()
-  console.log('Walk, jump, drag look, ascend and land passed')
+  console.log('Walk, jump, drag look, ascend, land and graphics recovery passed')
 }
 try {
   await desktop()

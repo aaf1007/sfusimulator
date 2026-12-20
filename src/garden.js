@@ -410,6 +410,7 @@ export function forest(data, atlas, stands) {
     const pruned =
       (x === 145 && z === -112) ||
       (x === 146 && z === -107) ||
+      (x === 150 && z === 87) ||
       (x >= 176 && x < 271 && z >= 212 && z < 224)
     const entryTrees = x >= -12 && x < 0.5 && z >= 217 && z < 229
     const h = entryTrees ? height * (z < 224 ? 0.28 : 0.47) : height

@@ -277,6 +277,15 @@ try {
         }
         for (const id of ['bus', 'late', 'exam', 'snow']) {
           hub.begin(id)
+          ui.act('back')
+          const clock = document.getElementById('course-clock')
+          hub.tick(0.01, hub.run.start - 1800)
+          if (clock?.textContent !== 'Starts in 2s') throw Error('Missing countdown in menu')
+          for (const seconds of [14, 2]) {
+            hub.tick(0.01, hub.run.deadline - 1000 * seconds)
+            if (!clock.textContent.includes('Timer running · ' + seconds + 's'))
+              throw Error('Stale timer in menu for ' + id)
+          }
           hub.tick(0.01, hub.run.deadline + 100)
           if (hub.result?.title !== 'Try another run') throw Error('No timeout for ' + id)
           ui.close()

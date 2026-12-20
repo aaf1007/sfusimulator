@@ -174,7 +174,7 @@ export function challengePanel(panel, hub) {
         ${cover(info.index)}
         <div class="course-brief">
           <small>${icon(info.icon)} ${info.caption}</small>
-          ${result ? `<h3>${result.title}</h3><p>${result.summary}</p>` : `<p>${info.intro}</p>`}
+          ${result ? `<h3>${result.title}</h3><p>${result.summary}</p>` : `<p>${info.intro}${id === 'guess' ? '' : ' The timer keeps running in menus.'}</p>`}
           ${!result && id === 'run' ? '<ol><li>Reflecting Pond</li><li>Oval Reflections</li><li>Blue Pyramid</li><li>Terry Fox Statue</li><li>Convocation Mall</li></ol>' : ''}
           ${best !== null ? `<strong class="course-best">Personal best · ${resultText(id, best)}</strong>` : ''}
           <div class="prints"></div>
@@ -226,6 +226,7 @@ export function challengePanel(panel, hub) {
         header(info.title) +
         `<div class="course-brief scroller"><p>${info.intro}</p>
         <strong>${hub.objective()}</strong>
+        <small id="course-clock">Timer runs in menus</small>
         ${id === 'hunt' ? `<details><summary>Reveal the landmarks</summary><ol>${game.targets.map((q, i) => `<li>${game.found.has(i) ? '✓ ' : ''}${q.title}</li>`).join('')}</ol></details>` : ''}
         <div class="course-controls"><button class="accent" data-act="close">Resume</button>
         <button class="quit-course">End challenge</button></div></div>`

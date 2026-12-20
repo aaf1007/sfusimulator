@@ -13,7 +13,7 @@ Select the objective to reread the rules. Timers continue in menus. Use **Esc** 
 | The Raccoon Hunt | Find five raccoons between Trottier Observatory and Bennett Library. Tap **Spot raccoon** nearby. You can find them in any order. Tap the objective to reveal the landmarks if you need a hint. |
 | Survive the Mountain | Run through the snow from the bus loop to the library. Reach each of seven rings within 45 seconds to restore your warmth. Your previous weather returns when you leave the course. |
 | AQ Speedrun | Start at the Reflecting Pond, pass Oval Reflections, the Blue Pyramid and the Terry Fox Statue, then finish in Convocation Mall. Jump the striped hurdles or weave around them. You can also select the pond in the map and tap the gamepad icon. |
-| Catch the 145 | Sprint east from University High Street. At Bay 1, press **E** or tap **Board the 145** before the 45-second clock runs out. |
+| Catch the 145 | Sprint east from the east walk by Strand Hall. At Bay 1, press **E** or tap **Board the 145** before the 45-second clock runs out. |
 | The Floor Is Lava | Jump across nine platforms in Convocation Mall. Face the gold surface, jump and run at the same time, then ease off as you land. Green surfaces are safe to revisit. |
 | SFU GeoGuessing | Look around from five mystery viewpoints. Select **Place your pin**, drag or zoom the map, and tap a location. The arrow keys move a pin when the map has keyboard focus. A guess within ten metres is worth 1,000 points. |
 | Campus Photography | Find three sculptures and frame each near the centre. Switch to first person with **V** for a clear view. Take each photo near its landmark, then save the pictures from the results screen before closing it. |

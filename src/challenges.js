@@ -176,11 +176,8 @@ export function challenges({
     const seconds = cleanTiming((now - start) / 1000)
     const value = id === 'guess' ? points : seconds
     const prior = bestFor(id)
-    const record = !reason && (prior === null || (id === 'guess' ? prior < value : prior > value))
-    if (!reason) {
-      bestFor(id, value)
-      countEvent('complete')
-    }
+    const record = !reason && prior !== value && bestFor(id, value) === value
+    if (!reason) countEvent('complete')
     const summary =
       id === 'guess'
         ? points.toLocaleString() + ' points out of 5,000.'
@@ -230,7 +227,7 @@ export function challenges({
   function render(now) {
     const { id, start, started, deadline, index, targets } = run
     const elapsed = cleanTiming((now - start) / 1000)
-    const remaining = Math.ceil((deadline - now) / 1000)
+    const remaining = Math.ceil((deadline - Math.max(start, now)) / 1000)
     const info =
       id === 'guess'
         ? run.points + ' pts'
@@ -248,6 +245,11 @@ export function challenges({
     countdown.hidden = started
     const count = String(Math.ceil((start - now) / 1000))
     if (!started && countdown.textContent !== count) countdown.textContent = count
+    const menuClock = document.getElementById('course-clock')
+    if (menuClock) {
+      const time = started ? 'Timer running · ' + info : 'Starts in ' + count + 's'
+      if (menuClock.textContent !== time) menuClock.textContent = time
+    }
   }
   function checkCourse(now) {
     const { id, targets } = run

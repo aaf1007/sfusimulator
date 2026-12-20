@@ -1,0 +1,185 @@
+import assert from 'node:assert/strict'
+import { launch, site } from './browser.mjs'
+
+const browser = await launch()
+try {
+  const page = await browser.newPage({ viewport: { width: 1320, height: 820 } })
+  const errors = []
+  page.on('pageerror', (error) => errors.push(error.message))
+  await page.goto(site)
+  await page.waitForFunction(() => window.ready, null, { timeout: 90000 })
+  await page.locator('[data-act=start]').click()
+  await page.waitForFunction(() => window.qa.game.p.ready)
+  const result = await page.evaluate(async () => {
+    const { game, atlas, space } = window.qa
+    window.qa.manual = true
+    const { cartography } = await import('/src/cartography.js')
+    const { stops } = await import('/src/transit.js')
+    const { outdoorInteraction } = await import('/src/explore.js')
+    const data = await (await fetch('/campus.json')).json()
+    const chart = cartography(data, atlas, [])
+    const failures = []
+    function check(kind, name, actual, expected) {
+      if (actual !== expected) failures.push({ kind, name, actual, expected })
+    }
+    for (const { title, room, id } of atlas.rooms) {
+      for (const query of [title, room.b + ' ' + room.id])
+        check('room', query, atlas.search(query)[0]?.id, id)
+    }
+    const aliases = [
+      ['CML', 'point/mall'],
+      ['East walk', 'point/east'],
+      ['Science Courtyard', 'point/scope'],
+      ['University High Street', 'point/corner'],
+      ['Cornerstone Mews', 'point/univercity'],
+      ['bus loop', 'point/transit'],
+      ['SFU Transit Exchange', 'point/transit'],
+      ['west bus loop', 'point/west-transit'],
+      ['144', 'point/bay-4'],
+      ['residence', 'point/residence'],
+      ['residences', 'point/residence'],
+      ['The SUB', 'building/SUB'],
+      ['Bennett Library', 'building/LIB'],
+      ['West Mall Complex', 'building/WMC'],
+      ['WMX', 'building/WMC'],
+      ['WMX 2830', 'room/WMC-02/WMC/2830'],
+      ['SSCB', 'building/SCB'],
+      ['SSCC', 'building/SCC'],
+      ['SSCK', 'building/SCK'],
+      ['SSCP', 'building/SCP'],
+      ['SSCB 9200', 'room/AQ-03/SCB/B9200'],
+      ['AQ room 3182', 'room/AQ-03/ETA/3182'],
+      ['Room 3182', 'room/AQ-03/ETA/3182'],
+      ['undefined', undefined],
+    ]
+    for (const [query, id] of aliases) check('alias', query, atlas.search(query)[0]?.id, id)
+    check(
+      'alias',
+      'residences',
+      atlas.search('residences').some((a) => a.key === 'commons'),
+      true,
+    )
+    const anchors = [
+      [3, -2, 'building/AQ'],
+      [-277, -3, 'building/TC'],
+      [-174, 1, 'point/mall'],
+      [-726, 2, 'point/housing'],
+      [-396, 130, 'point/stadium'],
+      [285, -39, 'point/transit'],
+      [458, 45, 'point/univercity'],
+      [426, 424, 'point/discovery-park'],
+      [174, 26, 'building/FPGH'],
+      [-109, -0.55, 'point/square', 2.4],
+      [-449, -31, 'building/WMC'],
+      [-205, -35, 'building/LIB'],
+      [-105, 72, 'building/SUB'],
+      [149, -127, 'building/SWH'],
+      [239, -125, 'building/BLU'],
+      [-3.384, -8.696, 'point/avocado'],
+      [35.19, -8.95, 'point/memorial'],
+    ]
+    let picks = 0
+    const hit = (x, z, scale) => chart.hit({ x, z, w: 800, h: 600, scale }, 400, 300)
+    for (const scale of [1.05, 1.68, 3.25, 8]) {
+      for (const [x, z, id, min = 0] of anchors) {
+        if (scale < min) continue
+        check('map', [x, z, scale], hit(x, z, scale)?.id, id)
+        picks++
+      }
+    }
+    const first = hit(28, 12, 8),
+      second = hit(35, 15, 8)
+    check('map', 'courtyard', first.title, 'Dropped pin')
+    check('map', 'replace pin', first.id !== second.id, true)
+    const { p } = game
+    const expectedAreas = Object.values(atlas.indoors).reduce(
+      (count, plan) => count + plan.areas.length,
+      0,
+    )
+    check('areas', 'all polygons indexed', atlas.features.length, expectedAreas)
+    for (const item of [...atlas.rooms, ...atlas.features]) {
+      const { id, level, room, area } = item
+      const [x, z] = (room || area).mid
+      const pick = chart.hit({ level, x, z, w: 800, h: 600, scale: 18 }, 400, 300)
+      check('indoor map', id, pick?.id, id)
+      if (!area) continue
+      check('area search', id, atlas.search(item.title).includes(item), true)
+      game.go(item)
+      check('area floor', id, p.level, level)
+      check('area arrival', id, Math.hypot(p.x - item.x, p.z - item.z) < 1.6, true)
+    }
+    for (const scene of atlas.scenes) {
+      game.go(scene)
+      check('landing', scene.title, Math.hypot(p.x - scene.x, p.z - scene.z) < 0.2, true)
+      check('place', scene.title, game.place()[0], scene.title)
+      check('collision', scene.title, space.solid(p.x, p.y, p.z, 0.264), false)
+    }
+    for (const door of window.qa.entrances.filter((d) => d.level === 'AQ-03')) {
+      const expected = door.title.includes('9000') ? 'Shrum Science Centre' : 'Academic Quadrangle'
+      const { x, y, z, yaw } = door
+      game.go({ x, y, z, yaw })
+      game.update(1 / 60, 0, { x: 0, z: 0, rise: 0, fast: false })
+      check('entrance', door.title, game.place()[0], expected)
+      game.act()
+      check('lobby', door.title, game.place()[0], expected)
+      game.exit()
+    }
+    check('map', 'shared floor', atlas.index.get('floor/AQ-03').title, '3000 · SSC 9000')
+    check('place', 'south gallery', atlas.place(-126.6, 15, -2.688)[0], 'Freedom Square')
+    check('place', 'lower court', atlas.place(-126.6, 15, -6)[1], 'Lower court')
+    check('place', 'west stops', atlas.place(-280, -49.6)[0], 'Transportation Centre')
+    check(
+      'bus',
+      'outbound bay',
+      outdoorInteraction({ x: -279, y: space.floorAt(-279, -49.6), z: -49.6 })?.type === 'bus',
+      false,
+    )
+    for (const stop of stops) {
+      let boarded = false
+      for (let i = 0; i < 16 && !boarded; i++) {
+        game.go({
+          x: stop.x + Math.cos((i * Math.PI) / 8) * 1.2,
+          z: stop.z + Math.sin((i * Math.PI) / 8) * 1.2,
+        })
+        game.update(1 / 60, 0, { x: 0, z: 0, fast: false, rise: 0 })
+        if (p.hint?.target !== stop) continue
+        game.act()
+        check('bus', stop.x, p.current?.key, stop.link === 'west' ? 'west-transit' : 'transit')
+        boarded = true
+      }
+      check('boarding', stop.x, boarded, true)
+    }
+    game.go(atlas.scenes[0])
+    return {
+      rooms: atlas.rooms.length,
+      areas: atlas.features.length,
+      places: atlas.scenes.length,
+      aliases: aliases.length,
+      picks,
+      stops: stops.length,
+      failures,
+    }
+  })
+  console.log(result)
+  assert.deepEqual(result.failures, [])
+  assert.equal(result.stops, 5)
+  await page.keyboard.press('m')
+  const search = page.locator('#finder')
+  await search.waitFor()
+  for (const clear of ['button', 'delete', 'escape']) {
+    await search.fill('AQ 3182')
+    await page.locator('#map-go').waitFor()
+    if (clear === 'button') await page.locator('#clear-finder').click()
+    if (clear === 'delete') await search.fill('')
+    if (clear === 'escape') await search.press('Escape')
+    await page.locator('.selected-place').waitFor({ state: 'hidden', timeout: 3000 })
+    await search.press('Enter')
+    assert.equal(await search.isVisible(), true)
+    assert.equal(await page.evaluate(() => window.qa.game.p.level), null)
+  }
+  await search.fill('SSCB 9200')
+  assert.match(await page.locator('#map-list .map-row').first().innerText(), /Shrum 9000/)
+  assert.deepEqual(errors, [])
+} finally {
+  await browser.close()
+}

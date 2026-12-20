@@ -12,7 +12,10 @@ const axis = -0.553,
 const first = -4.864,
   terrace = -2.762,
   middle = -0.615,
-  gallery = 2.08
+  gallery = 2.08,
+  stairOffset = 17.587,
+  stairDepth = 4.838,
+  stairEnd = -72.904
 function cover(x1, x2, z1, z2, h, c = 0xcfcac1, m = 'deckTile', thick = 0.346) {
   slab((x1 + x2) / 2, h, (z1 + z2) / 2, x2 - x1, z2 - z1, c, m, thick)
 }
@@ -74,10 +77,12 @@ function sideGallery(s, entry) {
   }
   for (let j = 0; j < 11; j++) {
     const x = start + ((j + 0.115) * len) / 10.85
-    wall(x, -4.561, axis + s * 13.839, 0.494, 2.876, 1.212, 0xbab3a6, 'aggregate')
-    box(x - 0.242, -4.532, axis + s * 13.823, 0.048, 2.732, 1.093, 0xa39c92, 'aggregate')
-    box(x, -3.38, axis + s * 13.833, 0.613, 0.338, 1.477, 0xaba99f, 'aggregate')
-    box(x, -5.945, axis + s * 13.851, 0.58, 0.12, 1.24, trim, 'aggregate')
+    // The last support belongs on the outer edge to clear the AQ doors.
+    const column = axis + s * (j === 10 ? 17.02 : 13.839)
+    wall(x, -4.561, column, 0.494, 2.876, 1.212, 0xbab3a6, 'aggregate')
+    box(x - 0.242, -4.532, column - s * 0.016, 0.048, 2.732, 1.093, 0xa39c92, 'aggregate')
+    box(x, -3.38, column - s * 0.006, 0.613, 0.338, 1.477, 0xaba99f, 'aggregate')
+    box(x, -5.945, column + s * 0.012, 0.58, 0.12, 1.24, trim, 'aggregate')
     if (j % 2 === 0) {
       box(x + 1.14, -3.189, z, 1.583, 0.084, 0.374, 0x62605d, 'plain')
       box(x + 1.14, -3.241, z, 1.447, 0.024, 0.172, 0xfff0d2, 'lit')
@@ -114,9 +119,8 @@ function sideGallery(s, entry) {
     slab(-74.61, gallery - ((gallery - balcony) * i) / 7, v, 3.362, 0.298, stone, 'stepStone', 0.379)
   }
   const a = -81.127,
-    b = -72.904,
-    depth = 4.838
-  const face = axis + s * 17.587
+    b = stairEnd
+  const face = axis + s * stairOffset
   wall(-84.973, -8.352, axis + s * 16.877, 8.157, 10.853, 6.289, 0xa89f91, 'aggregate')
   cover(-89.032, a + 0.018, face - 2.442, face + 2.442, terrace, stone, 'deckTile', 0.553)
   cover(-89.032, a + 0.018, z - 2.39, z + 2.39, terrace, stone, 'deckTile', 0.518)
@@ -125,8 +129,8 @@ function sideGallery(s, entry) {
   for (let i = 0; i < 28; i++) {
     const h = terrace + ((gallery - terrace) * (i + 1)) / 28
     const x = a + ((i + 0.5) * (b - a)) / 28
-    slab(x, h, face, (b - a) / 28 + 0.003, depth, 0xc5bfb5, 'stepStone', h + 7)
-    box(x - 0.144, h - 0.04, face, 0.012, 0.035, depth, 0x8c857d, 'plain')
+    slab(x, h, face, (b - a) / 28 + 0.003, stairDepth, 0xc5bfb5, 'stepStone', h + 7)
+    box(x - 0.144, h - 0.04, face, 0.012, 0.035, stairDepth, 0x8c857d, 'plain')
     box(x, h + 0.007, axis + s * 19.892, (b - a) / 28 + 0.003, 0.206, 0.239, bed, 'aggregate')
     if (i < 16) box(x, -4.641, axis + s * 19.892, (b - a) / 28 + 0.003, 3.935, 0.221, bed, 'aggregate')
   }
@@ -154,7 +158,9 @@ export function westStair(entry) {
   run(-94.432, -91.691, -6, first, 8, 8.221, -89.058)
   cover(-91.692, -89.057, axis - 8.221, axis + 8.221, first)
   run(-89.058, -83.898, first, terrace, 15, 8.221)
-  cover(-83.899, -76.677, axis - 14.947, axis + 14.947, terrace)
+  // Meet the inner edge of both side stairs, including the first riser.
+  const radius = stairOffset - stairDepth / 2
+  cover(-83.899, -76.677, axis - radius, axis + radius, terrace)
   // 2021 plan shows a return on both sides of each set of risers.
   run(-76.679, -72.892, terrace, -1.411, 9, 9.276, -72.81)
   run(-72.892, -71.378, -1.411, middle, 5, 7.992)
@@ -183,7 +189,7 @@ export function westStair(entry) {
     wall(-74.869, -0.433, axis + s * 13.871, 3.761, 5.028, 2.517, 0xada797, 'aggregate')
     cover(
       -76.747,
-      -72.992,
+      stairEnd,
       axis + s * 14.027 - 1.173,
       axis + s * 14.027 + 1.173,
       gallery,

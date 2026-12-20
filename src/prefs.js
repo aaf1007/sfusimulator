@@ -2,12 +2,22 @@ import { weatherChoices } from './weather.js'
 import { clothing } from './student.js'
 const store = 'burnaby.v1'
 export function preferences() {
-  let raw
+  let saved,
+    damaged = false
+  let raw = {}
   try {
-    raw = JSON.parse(localStorage.getItem(store) || '{}') || {}
+    saved = localStorage.getItem(store)
+    if (saved !== null) {
+      const data = JSON.parse(saved)
+      if (data && typeof data === 'object' && !Array.isArray(data)) raw = data
+      else damaged = true
+    }
   } catch {
-    raw = {}
+    damaged = saved !== undefined
   }
+  const visits = new Set(
+    Array.isArray(raw.visits) ? raw.visits.filter((name) => typeof name === 'string' && name) : [],
+  )
   const opts = raw.settings || {},
     mobile = matchMedia('(pointer:coarse)').matches
   const num = (key, v, low, high) =>
@@ -29,14 +39,20 @@ export function preferences() {
     music: bool('music', false),
     people: bool('people', true),
     // Existing explorers can opt into the new steps from Controls.
-    tutorial: bool('tutorial', opts.hints !== false && !raw.visits?.length),
+    tutorial: bool('tutorial', opts.hints !== false && !visits.size),
     weather: weatherChoices.includes(opts.weather) ? opts.weather : 'Clear',
     day: Math.floor(num('day', 0, 0, 4)),
   }
   const outfit = clothing(raw.outfit)
-  const visits = new Set(Array.isArray(raw.visits) ? raw.visits : [])
   const save = () => {
+    // A denied read tells us nothing about existing progress. Keep this
+    // session in memory until reload instead of overwriting it with defaults.
+    if (saved === undefined) return
     try {
+      if (damaged) {
+        localStorage.setItem(store + '.damaged', saved)
+        damaged = false
+      }
       localStorage.setItem(store, JSON.stringify({ settings, outfit, visits: [...visits] }))
     } catch {}
   }

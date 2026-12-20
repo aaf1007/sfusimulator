@@ -272,7 +272,7 @@ export async function boot(progress) {
     window.ready = true
     return
   }
-  const atlas = createAtlas(indoors, interiors),
+  const atlas = createAtlas(indoors, interiors, data.b),
     audio = sound(settings)
   game = explorer({ camera, atlas, data, setFloor, outfit, settings, audio })
   tour = tourController({ atlas, camera, game, setFloor, settings })
@@ -337,8 +337,11 @@ export async function boot(progress) {
       leavesFall(clock, settings.motion)
     }
     if (!tour.active) {
-      if (!game.p.ready) game.cameraHome(clock)
-      else if (ui.active()) game.update(dt, clock, input.read(dt))
+      if (ui.active()) game.update(dt, clock, input.read(dt))
+      else {
+        if (!game.p.ready) game.cameraHome(clock)
+        input.readMenu()
+      }
     }
     ui.tick(dt)
     party?.draw(clock)
@@ -411,6 +414,7 @@ export async function boot(progress) {
   })
   canvas.addEventListener('webglcontextrestored', () => {
     lost = false
+    input.release()
     resetLighting(renderer)
     resize()
     ui.toast('Graphics restored')
