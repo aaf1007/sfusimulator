@@ -29,6 +29,7 @@ try {
       } else game.go(item)
       const levels = [p.level]
       let last = [p.x, p.z],
+        walkedFrames = 0,
         status = 'timeout',
         distance = 0,
         step
@@ -48,7 +49,9 @@ try {
               break
             }
             levels.push(p.level)
+            // Restart the full movement window at the far side of the door.
             last = [p.x, p.z]
+            walkedFrames = 0
             continue
           }
           if (step.act || !p.path?.length) {
@@ -67,7 +70,8 @@ try {
           status = 'collision'
           break
         }
-        if (i % 80 === 79) {
+        if (++walkedFrames === 80) {
+          walkedFrames = 0
           if (Math.hypot(last[0] - p.x, last[1] - p.z) < 0.017) {
             status = 'stuck'
             break
@@ -151,7 +155,12 @@ try {
     for (const id of ['2200', '2202', '2810', '2820', '2830']) test('South walk', 'WMC-02/' + id)
     // At the HUD cadence, a sprint can pass a turn between updates.
     for (const [from, to, hz] of [
+      ['area/LDC-00/088', 'LDC-00', 10],
+      ['area/LDC-00/088', 'area/LDC-00/091', 22],
+      ['SWH-200/10075', 'SWH-200', 24],
       ['AQ-02/2111', 'AQ-02', 22],
+      ['AQ-03/C9058', 'area/AQ-03/323.3', 22],
+      ['building/WMC', 'WMC-02/2503', 30],
       ['area/AQ-02/2009.2', 'AQ-02/2104', 22],
       ['ASB-08/8800', 'ASB-08', 24],
       ['DIS1-2000/2510', 'DIS1-2000', 24],

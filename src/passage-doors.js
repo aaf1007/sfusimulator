@@ -3,22 +3,25 @@ import { addMesh, group } from './kit.js'
 import { addLight } from './illumination.js'
 import { passages } from './passages.js'
 
-let views
+// The same uniforms update already mounted doors when the view arrives.
+const atlas = { value: null }
+const hasViews = { value: false }
 export function passageGlass(texture) {
-  views = texture
-  if (!views) return
-  views.colorSpace = T.SRGBColorSpace
-  views.anisotropy = 2
+  atlas.value = texture
+  hasViews.value = !!texture
+  if (!texture) return
+  texture.colorSpace = T.SRGBColorSpace
+  texture.anisotropy = 2
 }
 const rows = Math.ceil(passages.length / 8)
 // Reproject a wide view of the receiving corridor onto the far side of
 // the glazing. Each view comes from the game itself. A soft edge covers
 // rays beyond the captured field when standing to one side of the door.
 function lightWell(g, point, width) {
-  if (!views) return
   const mat = new T.ShaderMaterial({
     uniforms: {
-      atlas: { value: views },
+      atlas,
+      hasViews,
       tile: { value: new T.Vector4(g.id % 8, rows - 1 - Math.floor(g.id / 8), 1 / 8, 1 / rows) },
       size: { value: new T.Vector2(width, 1.632) },
     },
@@ -38,8 +41,10 @@ function lightWell(g, point, width) {
       varying vec3 eye;
       uniform vec4 tile;
       uniform sampler2D atlas;
+      uniform bool hasViews;
       uniform vec2 size;
       void main(){
+        if(!hasViews) discard;
         vec2 rays=((st-.5)*size/4.65-eye.xy/max(.22,eye.z))*.3836635;
         vec2 lookup=(tile.xy+clamp(.5+rays,.037,.963))*tile.zw;
         vec3 view=texture2D(atlas,lookup).rgb;

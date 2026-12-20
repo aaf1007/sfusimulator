@@ -77,6 +77,16 @@ try {
   } = await open(false)
   const release = Promise.withResolvers()
   const block = common['rooms-AQ.gz']
+  const glass = common['passages.webp']
+  const releaseGlass = Promise.withResolvers()
+  await page.route(
+    new URL(glass, site).href,
+    async (route) => {
+      await releaseGlass.promise
+      await route.fulfill({ status: 503, body: 'Offline' })
+    },
+    { times: 1 },
+  )
   await page.route(new URL(block, site).href, async (route) => {
     await release.promise
     await route.continue()
@@ -104,6 +114,10 @@ try {
   assert.ok((await el('#spot').textContent()).includes('Reflecting Pond'))
   await click('#map-go')
   await see('#spot', 'AQ 3182')
+  assert.equal(requests(glass), 1)
+  const failedGlass = page.waitForResponse(new URL(glass, site).href)
+  releaseGlass.resolve()
+  assert.equal((await failedGlass).status(), 503)
   await see('.interact', 'Take a seat')
   await key('e')
   await see('.interact', 'Stand up')
@@ -113,8 +127,20 @@ try {
   await el('[data-level]').filter({ hasText: '5000' }).first().click()
   await see('#level', '5000')
   assert.equal(requests(block), 1)
-  assert.equal(requests(common['passages.webp']), 1)
+  assert.equal(requests(glass), 1)
+  console.log('A delayed, unavailable passage view did not block entry or repeat the room download')
   assert.equal(requests(common['rooms-LIB.gz']), 0)
+  await key('r')
+  await see('#spot', 'Reflecting Pond')
+  const recovered = page.waitForResponse(new URL(glass, site).href)
+  await click('.locator')
+  await el('#finder').fill('BLU 10031')
+  await see('.selected-place', 'BLU 10031')
+  await el('#finder').press('Enter')
+  await see('#spot', 'BLU 10031')
+  assert.ok((await recovered).ok())
+  assert.equal(requests(glass), 2)
+  assert.equal(requests(block), 1)
   await key('r')
   await see('#spot', 'Reflecting Pond')
   const gym = common['rooms-LDC.gz']

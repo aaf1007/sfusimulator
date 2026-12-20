@@ -110,6 +110,42 @@ export function solid(x, y, z, r = 0.28, h = 1.68) {
   }
   return false
 }
+// A point probe can skip the tip of a wall even on a short diagonal.
+// In wall coordinates the separating axes are the two sides of the box
+// and the normal to the segment. Use the same clearance as solid().
+export function crossesWall({ x, y, z }, endX, endZ, radius) {
+  const dx = endX - x,
+    dz = endZ - z
+  if (!dx && !dz) return solid(x, y, z, radius)
+  const midX = x + dx / 2,
+    midZ = z + dz / 2
+  // Walls are indexed with a metre of padding. Sample the buckets along
+  // longer detours, testing the complete segment against each candidate.
+  const count = Math.ceil(Math.max(Math.abs(dx), Math.abs(dz)))
+  let previous
+  for (let i = 0; i < count; i++) {
+    const t = (i + 0.5) / count
+    const bucket = key(x + dx * t, z + dz * t)
+    if (bucket === previous) continue
+    previous = bucket
+    const walls = cells.get(bucket)?.walls
+    if (!walls) continue
+    for (const q of walls) {
+      if (y + footClearance >= q.max || y + 1.68 <= q.min) continue
+      const a = midX - q.x,
+        b = midZ - q.z
+      const u = a * q.c - b * q.s,
+        v = a * q.s + b * q.c
+      const du = dx * q.c - dz * q.s,
+        dv = dx * q.s + dz * q.c
+      const w = q.w + radius,
+        d = q.d + radius
+      if (Math.abs(u) >= w + Math.abs(du) / 2 || Math.abs(v) >= d + Math.abs(dv) / 2) continue
+      if (Math.abs(u * dv - v * du) < w * Math.abs(dv) + d * Math.abs(du)) return true
+    }
+  }
+  return false
+}
 // The guide and walking motor must agree on which ledges the player can cross.
 export function canStep(p, x, z, floor, radius) {
   const step = floor - p.y

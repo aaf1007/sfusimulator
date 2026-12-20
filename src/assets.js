@@ -1,6 +1,7 @@
 import { TextureLoader } from 'three'
 import { elevationWidths, unpackHeights } from './elevation-codec.mjs'
 import { installDaylight } from './daylight.js'
+import { readAsset } from './asset-stream.js'
 import { buildingStore } from './interiors.js'
 import { linkCascade } from './cascade.js'
 import { passages } from './passages.js'
@@ -14,15 +15,10 @@ export function campusAssets(renderer, quality) {
   const loader = new TextureLoader()
   const surfaces = new Map()
   const asset = (name) => sources?.[name] || './' + name
-  async function read(url, options) {
-    const response = await fetch(url, options)
-    if (!response.ok) throw Error('Missing campus asset')
-    return response
-  }
   async function get(name, method = 'json', options) {
     const compressed = sources?.[name + '.gz']
-    if (!compressed) return (await read(asset(name), options))[method]()
-    const response = await read(compressed, options)
+    if (!compressed) return (await readAsset(asset(name), options))[method]()
+    const response = await readAsset(compressed, options)
     const decoded = new Response(response.body.pipeThrough(new DecompressionStream('gzip')))
     if (name in elevationWidths)
       return unpackHeights(new Uint8Array(await decoded.arrayBuffer()), elevationWidths[name])
@@ -35,7 +31,7 @@ export function campusAssets(renderer, quality) {
   }
   const light = async (skip) =>
     installDaylight(
-      skip ? null : await (await read(smaller?.['daylight.bin'] || asset('daylight.bin'))).arrayBuffer(),
+      skip ? null : await (await readAsset(smaller?.['daylight.bin'] || asset('daylight.bin'))).arrayBuffer(),
       renderer,
       smaller ? 2 : 1,
     )
@@ -62,11 +58,10 @@ export function campusAssets(renderer, quality) {
     })
     return upgrading
   }
-  // A stalled building transfer must eventually expose the Retry action.
-  const deadline = () => (hosted ? { signal: AbortSignal.timeout(15000) } : undefined)
+  const transfer = hosted ? { idleMs: 15000 } : undefined
   async function loadPassages() {
     if (!hosted) return texture('passages.webp')
-    const response = await read(asset('passages.webp'), deadline())
+    const response = await readAsset(asset('passages.webp'), transfer)
     const url = URL.createObjectURL(await response.blob())
     try {
       return await loader.loadAsync(url)
@@ -94,17 +89,18 @@ export function campusAssets(renderer, quality) {
     const plans = await get('directory')
     let glass
     function prepare(code) {
-      if (!passages.some((p) => p.code === code)) return
-      return (glass ??= loadPassages()
+      if (glass || !passages.some((p) => p.code === code)) return
+      // Start the view through the doors alongside the room transfer.
+      // A missing image leaves plain glass and the next building retries it.
+      glass = loadPassages()
         .then(passageGlass)
-        .catch((error) => {
+        .catch(() => {
           glass = null
-          throw error
-        }))
+        })
     }
     const buildings = buildingStore({
       plans,
-      read: (code) => get('rooms-' + code, 'json', deadline()),
+      read: (code) => get('rooms-' + code, 'json', transfer),
       prepare,
       loaded: (code) => {
         if (code === 'SUB') linkCascade(plans)

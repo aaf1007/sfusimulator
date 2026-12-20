@@ -99,7 +99,7 @@ function biology() {
     for (let i = 0; i <= 10; i++)
       box(s * (10.716 + i * 2.236), 3.71, 67.289, 0.147, 3.914, 0.195, cream, 'aggregate')
   }
-  entry('AQ-03', 'Biology  /  9000', 35.88, 2.08, 70.694, PI / 2, 2)
+  entry('AQ-03', 'Biology  /  9000', 35.88, 2.08, 70.694, PI / 2, 2).guideName = 'Biology 9000'
 }
 function physics() {
   structure(43.129, 86.218, 74.737, 86.435, 5.968, 3, 'nws', classic)

@@ -174,7 +174,7 @@ export function sample(g, x, z) {
 export function position(g, index) {
   return [g.x + (index % g.width) * g.step, g.z + Math.floor(index / g.width) * g.step]
 }
-export function nearest(g, x, z, r = 1, part = 0) {
+export function nearest(g, x, z, r = 1, part = 0, accept) {
   let best = 0,
     score = Infinity
   const n = Math.ceil(r / g.step),
@@ -186,7 +186,7 @@ export function nearest(g, x, z, r = 1, part = 0) {
       const t = i + j * g.width
       if (!g.data[t] || (part && g.parts[t] !== part)) continue
       const d = (i - cx) ** 2 + (j - cz) ** 2
-      if (d < score) {
+      if (d < score && (!accept || accept(t))) {
         best = t
         score = d
       }
