@@ -25,7 +25,10 @@ try {
       const start = p.x
       game.jump()
       let t = 0
-      for (const [end, z] of [[8 / 15, 1], [1, 0]]) {
+      for (const [end, z] of [
+        [8 / 15, 1],
+        [1, 0],
+      ]) {
         while (end - t > 1e-9) {
           const dt = Math.min(1 / hz, end - t)
           t += dt
@@ -107,6 +110,25 @@ try {
       game.update(dt, 0, { x: 0, z, rise: 0, fast })
     }
     const blocked = () => space.solid(p.x, p.y, p.z, 0.264)
+    // Exercise both gates, the surrounding fence and all four nets.
+    for (const [x, open] of [
+      [-457.4, true],
+      [-426.4, true],
+      [-441.5, false],
+    ]) {
+      game.go({ x, z: 204, yaw: Math.PI })
+      for (let i = 0; i < 120; i++) tick(1, true)
+      if (blocked() || (open ? p.z < 211 : p.z > 207.54))
+        issues.push({ cause: 'tennis enclosure', x, open, at: p.z })
+    }
+    for (const x of [-464.08, -449.22, -433.98, -418.54]) {
+      for (const side of [-1, 1]) {
+        game.go({ x, z: 226.48 + side * 2, yaw: side > 0 ? 0 : Math.PI })
+        for (let i = 0; i < 60; i++) tick(1, true)
+        const gap = (p.z - 226.48) * side
+        if (blocked() || gap < 0.27 || gap > 0.38) issues.push({ cause: 'tennis net', x, side, gap })
+      }
+    }
     // Run at both handrails along each flight. The player must stop near
     // the visible rail even where the neighbouring lawn is several metres below.
     let rails = 0
@@ -152,6 +174,24 @@ try {
             issues.push({ cause: 'cannot leave gallery edge', side, edge, hz, z: p.z, y: p.y })
           rails++
         }
+      }
+    }
+    // Restart guidance just clear of a pillar on each lower deck. A rounded
+    // first waypoint can send a player into the post on the way out.
+    const { route } = await import('/src/navigation.js')
+    for (const [x, z, y, toX, toZ] of [
+      [-283.358, -19.109, -13.4, -277.5, -22],
+      [-283.143, 8.891, -11.758, -277.5, 21.5],
+      [-103.639, -15.099, -6, -100, -21.5],
+      [-91.163, 61.081, -6, -87.5, 69],
+      [-99.865, 12.581, -6, -108, 20.5],
+      [-96.1, -14.289, -6, -100, -21.5],
+      [-113.92, 12.081, -6, -108, 20.5],
+    ]) {
+      const start = { x, y, z }
+      const path = route(window.qa.walking, start, { x: toX, z: toZ })
+      if (path.length < 2 || space.crossesWall(start, ...path[1], space.outdoorRadius)) {
+        issues.push({ cause: 'blocked underpass directions', start, next: path[1] })
       }
     }
     let crossings = 0,

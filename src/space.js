@@ -100,6 +100,7 @@ function overlaps(q, x, z, radius) {
     b = z - q.z
   return Math.abs(a * q.c - b * q.s) < q.w + radius && Math.abs(a * q.s + b * q.c) < q.d + radius
 }
+export const outdoorRadius = 0.264
 const footClearance = 0.06
 export function solid(x, y, z, r = 0.28, h = 1.68) {
   const walls = cells.get(key(x, z))?.walls

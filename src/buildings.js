@@ -238,10 +238,12 @@ export function buildings(data, heights) {
       }
     }
     if (over)
-      for (let [a, b] of outer.slice(0, -1)) {
-        let g = terrain(a, b),
+      for (const [a, b] of outer) {
+        const g = terrain(a, b),
           h = roof - g
-        if (h > 1.5) cyl(a, g + h / 2, b, 0.105, 0.118, h, metal)
+        if (h <= 1.5) continue
+        cyl(a, g + h / 2, b, 0.105, 0.118, h, metal)
+        block(a, g + h / 2, b, 0.225, h, 0.225)
       }
   }
   const roofMaterial = mat('stone').clone()

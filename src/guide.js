@@ -1,7 +1,16 @@
 import { social, onSocial, towardLevel, currentFlight, stairPoint, onTurn } from './flights.js'
 import * as T from 'three'
 import { scene, canvasMap, PI } from './kit.js'
-import { floorAt, footing, canStep, clamp, inPolygon, crossesWall, insidePlanBounds } from './space.js'
+import {
+  floorAt,
+  footing,
+  canStep,
+  clamp,
+  inPolygon,
+  crossesWall,
+  insidePlanBounds,
+  outdoorRadius,
+} from './space.js'
 import { walkGrid, wingAt, wingFor } from './inside.js'
 import { nearest, position as gridPoint, route, sample } from './navigation.js'
 
@@ -38,11 +47,12 @@ function trail() {
     ctx.fill()
   })
   const flag = new T.Sprite(new T.SpriteMaterial({ map, transparent: true, depthWrite: false }))
+  flag.name = 'Walking destination'
   flag.center.set(0.5, 0)
   marks.add(dots, centers, flag)
   marks.visible = false
   const t = new T.Object3D()
-  function draw(points, indoor, remaining, level) {
+  function draw(points, indoor, remaining, level, door) {
     if (points.length < 2) {
       marks.visible = false
       return
@@ -82,7 +92,9 @@ function trail() {
     const [x, z] = points.at(-1),
       factor = clamp(remaining * 0.037, indoor ? 0.36 : 0.56, 2.2)
     flag.visible = remaining < 95
-    flag.position.set(x, floorAt(x, z) + (indoor ? 1.31 : 1.95), z)
+    // Anchor an entrance pin to the door, below the lettering on the transom.
+    const height = door ? door.y + 1.08 : floorAt(x, z) + (indoor ? 1.31 : 1.95)
+    flag.position.set(x, height, z)
     flag.scale.set(factor, factor * 1.15, 1)
   }
   return {
@@ -152,7 +164,7 @@ function blockedAhead(p, [x, z], limit = 0.15) {
       if (!insidePlanBounds(u, v)) return true
     } else {
       const y = footing(u, v, p.y)
-      if (!canStep(p, u, v, y, 0.264)) return true
+      if (!canStep(p, u, v, y, outdoorRadius)) return true
     }
     if (t === 1) break
   }
@@ -356,7 +368,7 @@ export function guidance(game, atlas, outside) {
         for (let i = 1; i < pts.length; i++) metres += distance(pts[i - 1], pts[i])
         next = pts[1]
         p.path = pts
-        markers.draw(pts, !!p.plan, metres, p.y)
+        markers.draw(pts, !!p.plan, metres, p.y, activeDoor)
       } else {
         p.path = null
         markers.hide()

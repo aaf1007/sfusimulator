@@ -277,7 +277,7 @@ export async function boot(progress) {
     window.ready = true
     return
   }
-  const atlas = createAtlas(indoors, data.b),
+  const atlas = createAtlas(indoors, data.b, data.sport),
     audio = sound(settings)
   const walking = await get('walking.bin', 'arrayBuffer')
     .then(readPaths)

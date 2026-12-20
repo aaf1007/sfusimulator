@@ -16,6 +16,7 @@ import {
   addMesh,
 } from './kit.js'
 import { bench, bin } from './garden.js'
+import { playingFields } from './playing-fields.js'
 import { richardBoltonPark } from './bolton.js'
 import { terrain, solid, block, floorAt } from './space.js'
 
@@ -121,4 +122,5 @@ export function street(items) {
   }
   crossings(lines)
   richardBoltonPark()
+  playingFields()
 }

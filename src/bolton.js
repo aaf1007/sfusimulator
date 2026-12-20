@@ -108,26 +108,42 @@ function table(x, z) {
   spot(x, y, z, 2.64, 2.34)
 }
 
-export const courtSite = { x: 572.11, z: -154.34, yaw: 1.49, length: 11.64, width: 10.57 }
-export function onParkCourt(x, z) {
-  const dx = x - courtSite.x,
-    dz = z - courtSite.z
-  const c = Math.cos(courtSite.yaw),
-    s = Math.sin(courtSite.yaw)
-  return (
-    Math.abs(dx * c - dz * s) < courtSite.width / 2 && Math.abs(dx * s + dz * c) < courtSite.length / 2
-  )
+export const park = {
+  x: 572.11,
+  z: -154.34,
+  yaw: 1.49,
+  length: 11.64,
+  width: 10.57,
+  name: 'Richard Bolton Park',
 }
-export function parkCourt() {
-  const { x, z, yaw } = courtSite
+export const school = {
+  x: 580.6,
+  z: -109.66,
+  yaw: 0.017,
+  length: 18.97,
+  width: 10.94,
+  name: 'University Highlands',
+}
+export const outdoorCourts = [park, school]
+export function onCourt({ x, z }, court) {
+  const dx = x - court.x,
+    dz = z - court.z
+  const c = Math.cos(court.yaw),
+    s = Math.sin(court.yaw)
+  return Math.abs(dx * c - dz * s) < court.width / 2 && Math.abs(dx * s + dz * c) < court.length / 2
+}
+// The backboards and the playable rims use the same offsets from the baseline.
+export function basketballCourt(site) {
+  const { x, z, yaw, length } = site
   const hoops = [-1, 1].map((sign) => {
     const nx = sign * Math.sin(yaw),
       nz = sign * Math.cos(yaw)
-    const a = x + nx * 4.27,
-      b = z + nz * 4.27
+    const range = length / 2 - 1.55
+    const a = x + nx * range,
+      b = z + nz * range
     return { x: a, z: b, y: terrain(a, b) + 3.05, nx, nz }
   })
-  return { ...courtSite, hoops, level: null, name: 'Richard Bolton Park' }
+  return { ...site, hoops, level: null }
 }
 function backboard({ x, y, z, nx, nz }) {
   const f = face(x, y, z, Math.atan2(nx, nz))
@@ -158,5 +174,5 @@ export function richardBoltonPark() {
     [624.8, -169.3],
   ])
     table(x, z)
-  for (const hoop of parkCourt().hoops) backboard(hoop)
+  for (const site of outdoorCourts) for (const hoop of basketballCourt(site).hoops) backboard(hoop)
 }

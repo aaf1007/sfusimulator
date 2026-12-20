@@ -8,6 +8,7 @@ import {
   floorAt,
   footing,
   canStep,
+  outdoorRadius,
   supportHeight,
   overheadHeight,
   terrain,
@@ -469,7 +470,7 @@ export function explorer({ camera, atlas, data, setFloor, outfit, settings, audi
   function stand() {
     if (!seatFrom) return
     const { x, y, z, yaw, pitch, mode } = seatFrom
-    locate(x, z, yaw, pitch, mode, supportHeight(x, z, y, p.plan ? 0.244 : 0.264))
+    locate(x, z, yaw, pitch, mode, supportHeight(x, z, y, p.plan ? 0.244 : outdoorRadius))
   }
   function seatedView(target) {
     // Only tiered lecture seats look toward a room's presentation wall.
@@ -619,7 +620,7 @@ export function explorer({ camera, atlas, data, setFloor, outfit, settings, audi
     // Otherwise the first frame of a jump gets a full frame of ground traction.
     const slices = Math.max(1, Math.ceil(dt * 120)),
       sub = dt / slices,
-      radius = p.plan ? 0.244 : 0.264
+      radius = p.plan ? 0.244 : outdoorRadius
     let running = 0
     for (let i = 0; i < slices; i++) {
       accelerate(vx, vz, p.grounded ? 17 : 4.7, sub)
@@ -714,7 +715,7 @@ export function explorer({ camera, atlas, data, setFloor, outfit, settings, audi
       // Under a low roof, lower the camera before pulling it into the
       // backpack. Ease back to the player's chosen angle in open space.
       if (!p.plan) {
-        const headroom = overheadHeight(p.x, p.y, p.z, 0.264) - focus.y
+        const headroom = overheadHeight(p.x, p.y, p.z, outdoorRadius) - focus.y
         const limit = -Math.asin(clamp((headroom - 0.27) / p.zoom))
         pitchLimit = Math.max(limit, ease(pitchLimit, limit, 7, dt))
         pitch = Math.max(pitch, pitchLimit)
