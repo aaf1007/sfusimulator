@@ -523,6 +523,7 @@ function centralDeck() {
       box(edge - 0.11 * s, -6.601, h, 0.142, 0.044, 1.174, 0xffe9bd, 'lit')
     }
     // An overlook between the glazed roof and the face of the lounge.
+    block(edge, top + 0.408, Z, 0.491, 1.266, 14.955)
     box(edge, -5.71, Z, 0.483, 0.859, 14.921, concrete)
     for (let t of [-1, 1]) {
       wall(edge, -4.071, Z + t * 7.174, 0.506, 3.893, 0.587, concrete)

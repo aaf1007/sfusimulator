@@ -207,6 +207,26 @@ try {
           issues.push({ cause: 'stuck in rain garden', hz, jump, x: p.x })
       }
     }
+    // The long planter runs beside the sunken court. Leave the walk
+    // along it open, including the north landing by Saywell Hall.
+    for (const hz of [15, 60]) {
+      const step = (forward) => tick(forward, true, 1 / hz)
+      game.go({ x: 70.75, z: -33.2, yaw: 0 })
+      for (let i = 0; i < hz * 6 && p.z > -67; i++) step(1)
+      if (p.z > -67 || blocked() || Math.abs(p.y - 2.08) > 0.08)
+        issues.push({ cause: 'blocked east gallery', hz, z: p.z, y: p.y })
+      for (const z of [-64, -50, -38.5]) {
+        game.go({ x: 68.5, z, yaw: z === -38.5 ? -0.75 * Math.PI : -Math.PI / 2 })
+        let low = p.y
+        for (let i = 0; i < hz * 2; i++) {
+          if (i === Math.round(hz * 0.352)) game.jump()
+          step(i < hz * 1.2 ? 1 : 0)
+          low = Math.min(low, p.y)
+        }
+        if (!p.grounded || blocked() || low < 2 || Math.abs(p.y - 2.08) > 0.08)
+          issues.push({ cause: 'fell into Strand court', hz, z, at: [p.x, p.y, p.z] })
+      }
+    }
     // Strand Hall has two routes at the same coordinates. A jump below
     // the treads must stay below them, and the top must still be climbable.
     for (const hz of [15, 30, 60, 120]) {
@@ -339,6 +359,39 @@ try {
         if (blocked() || Math.hypot(p.x - stop[0], p.z - stop[1]) < 0.5)
           issues.push({ cause: 'stuck on ledge', x, z, hz, stop })
       }
+    }
+    // A diagonal jump from the grass can land on the stadium ramp divider.
+    // Both shoes used to hang clear of its edge while standing still.
+    for (const [x, hz] of [
+      [-339.625, 60],
+      [-339.25, 24],
+    ]) {
+      game.go({ x, z: 61.75, yaw: Math.PI * 0.75 })
+      for (let i = 0; i < hz * 2; i++) {
+        if (i === Math.round(hz * 0.187)) game.jump()
+        tick(i < hz * 1.2 ? 1 : 0, true, 1 / hz)
+      }
+      if (!p.grounded || blocked() || Math.abs(p.y + 12.699) > 0.02 || Math.abs(p.z - 65.33) > 0.22)
+        issues.push({ cause: 'overhanging stadium divider', x, hz, at: [p.x, p.y, p.z] })
+      const z = p.z
+      for (let i = 0; i < hz; i++) tick(-1, false, 1 / hz)
+      if (blocked() || p.z > z - 0.65)
+        issues.push({ cause: 'cannot step off stadium divider', x, hz, at: [p.x, p.y, p.z] })
+    }
+    // A narrow strip under a parapet must not catch a jumper's body
+    // while leaving both feet outside the retaining wall.
+    for (const [x, z, yaw] of [
+      [68.5, -38.5, -0.75 * Math.PI],
+      [69, 59.5, -Math.PI / 2],
+      [-249.5, -10, 0.75 * Math.PI],
+    ]) {
+      game.go({ x, z, yaw })
+      for (let i = 0; i < 66; i++) {
+        if (i === 11) game.jump()
+        tick(i < 36 ? 1 : 0, true, 1 / 30)
+      }
+      if (!p.grounded || blocked() || p.y - space.supportHeight(p.x, p.z, p.y, 0.06) > 0.06)
+        issues.push({ cause: 'parapet landing', x, z, at: [p.x, p.y, p.z] })
     }
     // Step off the west side of the RCB 6100 staircase and double back.
     // The landing must support both feet beside the lowest tread.

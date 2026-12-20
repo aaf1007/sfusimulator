@@ -14,7 +14,9 @@ const steel = 0x535b5e,
 function fence(x, z, w, d, y) {
   const along = w > d
   const len = Math.max(w, d)
-  wall(x, y + 0.308, z, w, 0.614, d, concrete, 'aggregate')
+  // Keep the handrail and its concrete base a single obstacle.
+  block(x, y + 0.49, z, w + 0.06, 1.02, d + 0.06)
+  box(x, y + 0.308, z, w, 0.614, d, concrete, 'aggregate')
   box(x, y + 0.622, z, w + 0.06, 0.108, d + 0.06, edge, 'aggregate')
   box(x, y + 0.964, z, along ? w : 0.068, 0.071, along ? 0.068 : d, steel, 'plain')
   const n = Math.ceil(len / 1.411)

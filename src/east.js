@@ -383,6 +383,13 @@ function lightCourt() {
   box(72.286, -0.192, -50.145, 0.085, 0.071, 30.1, metal, 'plain')
   wall(72.045, 1.449, -50.28, 0.472, 1.291, 34.38, grey)
   box(72.047, 2.123, -50.28, 0.563, 0.092, 34.47, pale)
+  // The planted strip along the east gallery ends before the turn
+  // toward Saywell. Its rim and hedge share one continuous footprint.
+  const planter = -49.84
+  box(71.753, 2.294, planter, 1.062, 0.44, 32.72, grey)
+  box(71.753, 2.511, planter, 1.115, 0.088, 32.75, pale)
+  block(71.753, 2.592, planter, 1.115, 1.045, 32.75)
+  hedge(71.753, planter, 0.966, 32.56, 0.589, 2.526, 0x566433)
   // Retaining edges around the sunken court.
   for (let [x, z, w, d, hgt] of [
     [82.125, -66.621, 20.78, 0.396, 1.51],
@@ -429,7 +436,9 @@ function lightCourt() {
     }
   }
   function parapet(x, z, w, d) {
-    wall(x, h + 0.364, z, w, 0.731, d, 0xa8a193)
+    // The coping and handrail form one barrier above the sunken court.
+    block(x, h + 0.49, z, w + 0.042, 1.014, d + 0.042)
+    box(x, h + 0.364, z, w, 0.731, d, 0xa8a193)
     box(x, h + 0.76, z, w + 0.042, 0.092, d + 0.042, pale)
     const n = Math.ceil(Math.max(w, d) / 1.9)
     beam(
@@ -450,8 +459,9 @@ function lightCourt() {
     [87.815, -36.324, 0.236, 6.06],
     [89.979, -39.295, 4.332, 0.221],
     [87.34, -42.357, 9.05, 0.222],
-    [78.339, -33.433, 12.615, 0.235],
-    [89.896, -33.433, 4.17, 0.235],
+    // Line up with the retaining wall below, on both sides of the opening.
+    [78.339, -33.518, 12.615, 0.376],
+    [89.896, -33.518, 4.17, 0.376],
   ])
     parapet(...entry)
   // Raised landscape above the southern face of the court.
