@@ -543,7 +543,7 @@ export function windowView(renderer, exterior, forest, water, settings, showers)
       // A jump to a seat or a sharp turn at the curved glazing changes the
       // projection immediately. Only throttle small continuous movements.
       const shift = old.distanceToSquared(camera.position)
-      const incremental = shift < 0.09 && turn < 0.026 && Math.abs(lastDay - day) < 0.03
+      const incremental = shift < 0.2 ** 2 && turn < 0.026 && Math.abs(lastDay - day) < 0.03
       if (
         (curved || covered) &&
         ((incremental && now - lastFrame < (low ? 71 : secondary ? 63 : 24)) ||
