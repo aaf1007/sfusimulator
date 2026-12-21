@@ -66,6 +66,9 @@ try {
         check('room', query, atlas.search(query)[0]?.id, id)
     }
     const aliases = [
+      ['East Lot', 'point/east-lot'],
+      ['East Parking Lot', 'point/east-lot'],
+      ['East Lot permit parking', 'point/east-permit'],
       ['CML', 'point/mall'],
       ['East walk', 'point/east'],
       ['Science Courtyard', 'point/scope'],
@@ -418,6 +421,16 @@ try {
       check('Chemistry exit', number, game.place()[0], 'Shrum Science Centre')
     }
     check('map', 'shared floor', atlas.index.get('floor/AQ-03').title, '3000 · SSC 9000')
+    for (const [x, z, area] of [
+      [347.4, 64, 'Visitors'],
+      [515, 85, 'Visitors'],
+      [310.4, 105.2, 'Permits'],
+      [399, 151, 'Permits'],
+      [502, 190, 'Permits'],
+    ]) check('lot', [x, z], atlas.place(x, z, space.terrain(x, z))[0], 'East Lot · ' + area)
+    check('map', 'Visitor area label', hit(370.4, 64, 3)?.id, 'point/east-lot')
+    check('map', 'Permit area label', hit(371.1, 105.6, 3)?.id, 'point/east-permit')
+    check('map', 'Drop a pin by Tower Road', hit(516, 190, 5)?.x, 516)
     const visitor = atlas.search('Visitor Parkade')[0]
     check('search', 'Visitor Parkade', visitor?.id, 'point/parkade')
     check('map', 'Visitor Parkade', hit(-519, 7.8, 3)?.id, visitor?.id)

@@ -5,6 +5,7 @@ terrain shader retains sub-pixel kerbs on oblique roads, even at walking height.
 """
 import json
 import numpy as np
+import shapely as sh
 from PIL import Image
 
 paths=json.load(open('public/campus.json'))['paths']
@@ -30,6 +31,24 @@ def strip(field, start, end, radius):
     patch=field[top:bottom,left:right]
     np.maximum(patch,sd,out=patch)
 
+
+def paved_area(field, rings):
+    polygon=sh.Polygon(rings[0],rings[1:])
+    x,z,u,v=polygon.bounds
+    left,right=int((x+1498)*scale),int((u+1502)*scale)+1
+    top,bottom=int((z+638)*scale),int((v+642)*scale)+1
+    a=(np.arange(left,right)+.5)/scale-1500
+    b=(np.arange(top,bottom)[:,None]+.5)/scale-640
+    distance=sh.distance(polygon.boundary,sh.points(*np.broadcast_arrays(a,b)))
+    patch=field[top:bottom,left:right]
+    np.maximum(patch,np.where(sh.contains_xy(polygon,a,b),distance,-distance),out=patch)
+
+
+# The driving lanes and parking bays share one asphalt surface. Keeping
+# the kerb on the perimeter also leaves the striped access aisles clear.
+for lot in json.load(open('src/east-lot.json')).values():
+    paved_area(fields[1],lot['rings'])
+paved_area(fields[1],[[[345.5,124.7],[352,124.7],[352,158.4],[345.5,158.4]]])
 
 for kind,width,nodes,name,oneway in paths:
     for a,b in zip(nodes,nodes[1:]):

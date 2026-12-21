@@ -9,6 +9,7 @@ import { transportLift } from './transport-lift.js'
 import { exteriors } from './landmarks.js'
 import { roomName } from './inside.js'
 import { inPolygon } from './space.js'
+import parking from './east-lot.json' with { type: 'json' }
 
 // The park bends around the water tower and the school playing field.
 // prettier-ignore
@@ -175,6 +176,8 @@ export const scenes = [
   ['beedie', 'Beedie Field', 'West campus', -697, 161, 0.67, 'Field 3 softball diamond'],
   ['field-2', 'Field 2', 'West campus', -592, 159, -2.56, 'Grass field soccer Field 2'],
   ['field-4', 'Field 4', 'West campus', -793, 116, 2.48, 'Artificial turf soccer Field 4'],
+  ['east-lot', 'East Lot · Visitors', 'Cornerstone Mews', 320.42, 64.1, -1.56, 'East parking EV charging'],
+  ['east-permit', 'East Lot · Permits', 'Science Road', 318.32, 90.12, -1.55, 'East parking ASB approach'],
   ['discovery-park', 'Discovery Park', 'South campus', 430, 430, -2.87, 'Discovery campus'],
 ].map(([key, title, subtitle, x, z, yaw, aliases]) => ({
   id: 'point/' + key,
@@ -372,6 +375,8 @@ const placeAliases = {
   'biology-9000': ['Biology 9000', 'Shrum Biology 9000', 'SCB 9000', 'SSCB 9000'],
   'aq-halpern': ['Halpern to AQ', 'AQ Halpern entrance'],
   'rcb-terrace': ['Brown Hall terrace', 'RCB upper entrance'],
+  'east-lot': ['East Lot', 'East Parking', 'East Parking Lot', 'East Lot visitor parking', 'East visitor lot'],
+  'east-permit': ['East Lot permit parking', 'East permit lot', 'East permits'],
   'asb-northeast': ['ASB east', 'ASB 9000 entrance', 'Applied Sciences northeast entrance'],
   'mbc-2000': ['MBC 2000 entrance', 'MBC parkade', 'Bookstore entrance'],
   scope: ['Science Courtyard', 'Science plaza'],
@@ -820,6 +825,14 @@ export function atlas(indoors, interiors, outlines = [], sports = []) {
       ]
     if (x > -490 && x < -296 && z > 70 && z < 181) return ['Terry Fox Field', 'SFU Stadium']
     if (x >= -323 && x < -244 && Math.abs(z) < 44) return ['Transportation Centre', 'Rotunda']
+    // Both lots are long enough to need dropped pins. Use their outlines
+    // for location labels without making the whole lot one map button.
+    if (x > 304 && x < 537 && z > 56 && z < 210) {
+      const lot = inPolygon(x, z, parking.visitor.rings)
+        ? index.get('point/east-lot')
+        : inPolygon(x, z, parking.permit.rings) && index.get('point/east-permit')
+      if (lot) return [lot.title, lot.subtitle]
+    }
     const building = buildingAt(x, z)
     if (building)
       return [building.title, building.kind === 'point' ? building.subtitle : 'Burnaby campus']

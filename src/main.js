@@ -20,6 +20,7 @@ import { gardenMirrors } from './garden-water.js'
 import { strandNorth } from './strand.js'
 import { technology } from './tasc.js'
 import { southeast } from './southeast.js'
+import { eastLot } from './east-lot.js'
 import { shrum } from './shrum.js'
 import { applied } from './applied.js'
 import { arts } from './arts.js'
@@ -167,6 +168,7 @@ export async function boot(progress) {
   applied()
   shrum()
   southeast()
+  eastLot(trees)
   technology()
   saywellWalk()
   linkExits(indoors, entrances)

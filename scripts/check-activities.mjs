@@ -221,6 +221,14 @@ try {
         game.mount(0)
       }
     }
+    // The painted crossing used to end in a 78 cm step at the SECB.
+    game.go({ x: 365.7, z: 144.2, yaw: Math.PI / 2 })
+    ensure(game.mount(2), 'Cannot mount in East Lot')
+    for (let i = 0; i < 360 && p.x > 348.4; i++) step(1, { z: 1 })
+    ensure(p.x <= 348.4 && p.z > 143 && p.z < 145, 'Blocked East Lot approach')
+    game.act()
+    step(5)
+    ensure(!p.ride && p.hint?.target?.level === 'SECB-100', 'Missing classroom prompt after dismount')
     // Between cars the bike is longer than the gap is wide. A rider
     // trying a U-turn must still be able to straighten and push back.
     for (const [ride, x, yaw, steer] of [

@@ -141,7 +141,9 @@ shelf(184,-60,188,-60,2.91,4)
 shelf(188,-64,192,-60,3.017,4)
 # Modular teaching block and the two adjacent approaches.
 shelf(304,125,349,158,-6.712,4)
-shelf(346,126,356,157,-6.699,4)
+# The eastern entry opens onto the striped end of East Lot. Keep the
+# landing nearly flush and blend into the surveyed grade between aisles.
+shelf(344,128,352,152,-6.46-.02*np.maximum(0,X-348),8)
 shelf(304,137,313,151,-6.549,5)
 # Keep the uphill lawn clear of the ASB bike rack. Cut the bank back
 # from the lower walk and the last step by the north doors.
