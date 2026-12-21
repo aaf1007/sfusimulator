@@ -302,7 +302,7 @@ export function interfaceUI({
       curtain.classList.remove('in')
     }
   }
-  function meet(slot, currentPose, players) {
+  function meet(slot, currentPose, placeGuest) {
     const initial = currentPose()
     if (!initial || transition || p.competing || p.challenge) return
     function destination() {
@@ -319,7 +319,7 @@ export function interfaceUI({
       travel(() => {
         const pose = destination()
         if (!pose) return
-        game.meet(pose, slot, Array.from(players.values(), (a) => a.pose))
+        placeGuest(pose, slot)
         guide.reset()
         pin = null
       })

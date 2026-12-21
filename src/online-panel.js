@@ -316,7 +316,7 @@ export function onlinePanel(node, service, { close, meet, play, open }) {
               const present = state.roster.some((q) => q.id === player.id && q.serial === actor.serial)
               if (present) return actor.pose
             },
-            view.players,
+            view.placeGuest,
           )
         },
         '',

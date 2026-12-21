@@ -2,7 +2,7 @@ import { packPose, readFrame, samePose } from './pose-stream.mjs'
 import { hosted, onlineCampus } from './online.js'
 import { Vector3 } from 'three'
 import { scene } from './kit.js'
-import { student, outfits, seatedTag } from './student.js'
+import { student, outfits, tagHeight } from './student.js'
 import { clamp, footing } from './space.js'
 import { studentInView } from './player-view.js'
 import { cleanPose, names, outfitKeys, gestures } from './party-protocol.mjs'
@@ -140,7 +140,7 @@ export function sharedWalk({ game, atlas, camera, prefs }) {
   const observer = new ResizeObserver(invalidate)
   for (const control of controls) observer.observe(control)
   window.addEventListener('resize', invalidate)
-  function available(others, point, waved) {
+  function available(point, waved = false, others) {
     if (layoutDirty) {
       layoutDirty = false
       reserved = controls.map((el) => el.getBoundingClientRect()).filter((r) => r.width && r.height)
@@ -150,8 +150,8 @@ export function sharedWalk({ game, atlas, camera, prefs }) {
     const r = waved ? 90 : 69
     if (x < r || x + r > innerWidth || y < 33) return false
     const clashes = (b) => b.right > x - r && b.left < x + r && b.bottom > y - 32 && b.top < y + 5
-    if (reserved.some(clashes) || others.some(clashes)) return false
-    others.push({ left: x - r, right: x + r, top: y - 28, bottom: y })
+    if (reserved.some(clashes) || others?.some(clashes)) return false
+    others?.push({ left: x - r, right: x + r, top: y - 28, bottom: y })
     return true
   }
   const title = document.querySelector('#home .play b')
@@ -185,6 +185,9 @@ export function sharedWalk({ game, atlas, camera, prefs }) {
     for (const a of players.values()) a.dispose()
     players.clear()
   }
+  function placeGuest(pose, slot) {
+    game.meet(pose, slot, Array.from(players.values(), (a) => a.pose), available)
+  }
   function separate(slot) {
     if (p.challenge || p.competing || p.ride || p.seat || p.level || p.mode === 'fly' || p.speed > 0.15)
       return
@@ -192,7 +195,7 @@ export function sharedWalk({ game, atlas, camera, prefs }) {
       ({ pose }) =>
         !pose.level && !pose.mode && Math.hypot(pose.x - p.x, pose.z - p.z, pose.y - p.y) < 0.5,
     )
-    if (peer) game.meet(peer.pose, slot, Array.from(players.values(), (a) => a.pose))
+    if (peer) placeGuest(peer.pose, slot)
   }
   function sample(peers, fresh = true) {
     const now = performance.now()
@@ -391,9 +394,9 @@ export function sharedWalk({ game, atlas, camera, prefs }) {
         v.emote,
       )
       if (range > 31 || actor.slot === hiddenLabel) continue
-      world.set(x, y + (v.mode === 2 ? seatedTag : 2.034), z)
+      world.set(x, tagHeight(v, x, y, z), z)
       if (!studentInView(camera, world, point)) continue
-      if (!available(tags, point, waving > 0)) continue
+      if (!available(point, waving > 0, tags)) continue
       label.hidden = false
       label.style.left = (point.x + 1) * 50 + '%'
       label.style.top = (1 - point.y) * 50 + '%'
@@ -472,7 +475,7 @@ export function sharedWalk({ game, atlas, camera, prefs }) {
         row.innerHTML = '<span></span><b>' + names[slot] + '</b><small></small><button>Meet</button>'
         row.querySelector('small').textContent = here(a.pose)
         row.querySelector('button').onclick = () =>
-          meet(self, () => (players.get(slot) === a ? a.pose : null), players)
+          meet(self, () => (players.get(slot) === a ? a.pose : null), placeGuest)
         roster.append(row)
       }
     }
@@ -499,6 +502,7 @@ export function sharedWalk({ game, atlas, camera, prefs }) {
       button,
       sample,
       separate,
+      placeGuest,
       drawPlayers,
       remove,
       removePlayer,

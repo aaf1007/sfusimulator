@@ -267,6 +267,45 @@ async function invitedAtSpawn() {
 
 // The first guest meets the runner on the garden walk by the west
 // bench of the Blue Pyramid. A stale sit action would cancel the chase.
+// A camera can see the avatar while its name is behind the controls
+// or inside a low ceiling. Test the actual tag on the visitor's screen.
+async function meetUnderCover() {
+  const { page, click, button, see, wait, choose } = await visitor(true)
+  const friend = new Player()
+  let updates
+  try {
+    await page.setViewportSize({ width: 320, height: 710 })
+    await click('.online-start')
+    await button('Join public campus')
+    await see('.cloud-party', '1 / 8')
+    await friend.enter({ mode: 'public' })
+    let pose
+    updates = setInterval(() => friend.send({ type: 'pose', pose }), 180)
+    for (const [x, y, z] of [
+      [-145.17, -5.08, 16.66],
+      [-259.431, -8.577, 4.751],
+      [345.8, -6.502, 145.05],
+    ]) {
+      pose = { ...pond, x, y, z }
+      await wait((x) => Math.abs(net.frames.at(-1)?.peers[0]?.pose.x - x) < 0.01, x)
+      await choose(friend.identity.name)
+      await button('Meet')
+      const arrived = () => friend.peers.some(({ pose }) => Math.hypot(x - pose.x, z - pose.z) < 3)
+      for (let i = 0; i < 80 && !arrived(); i++) await delay(60)
+      assert.ok(arrived(), 'The visitor should be beside the friend')
+      await see('.companion', friend.identity.name)
+      const rect = await page.locator('.companion').boundingBox()
+      assert.ok(
+        rect && rect.x >= 0 && rect.x + rect.width <= 320 && rect.y >= 0 && rect.y + rect.height <= 710,
+      )
+    }
+  } finally {
+    clearInterval(updates)
+    friend.leave()
+    await page.context().close()
+  }
+}
+
 async function gardenBench() {
   const { page, click, button, see, el, wait, choose } = await visitor(false)
   const runner = new Player()
@@ -307,6 +346,7 @@ try {
   await invitedAtSpawn()
   await rideDuringAcceptance()
   await gardenBench()
+  await meetUnderCover()
   for (const event of ['move', 'leave', 'change floor', 'round']) await delayedMeet(event)
   console.log('Delayed Meet follows room changes and preserves routes. Active rounds block fast travel')
   const a = await visitor(false),

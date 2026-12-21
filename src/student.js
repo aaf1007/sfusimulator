@@ -4,10 +4,20 @@ import * as T from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { PI, TAU, C, mat, night } from './kit.js'
-import { clamp } from './space.js'
+import { clamp, overheadHeight } from './space.js'
 
+export const standingEye = 1.55
 export const seatedEye = 1.22
 export const seatedTag = 1.63
+
+// Under a balcony the normal label anchor can sit inside the slab.
+// Allow the same headroom for the label and the camera that frames it.
+export function tagHeight(pose, x, y, z) {
+  if (pose.mode === 2) return y + seatedTag
+  const top = y + 2.034
+  if (pose.level || pose.mode === 1) return top
+  return clamp(overheadHeight(x, y, z, 0.16) - 0.16, y + 1.79, top)
+}
 
 export const outfits = {
   hoodie: ['#c31231', '#214a66', '#5c7364', '#ffbc40', '#d9d1bd', '#302f3b', '#9978ae', '#f2a78d'],

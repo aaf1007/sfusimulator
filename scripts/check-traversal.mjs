@@ -1073,8 +1073,8 @@ try {
       }
     }
 
-    function checkSeatedView(friend, slot) {
-      const face = camera.position.clone().set(friend.x, friend.y + 1.24, friend.z)
+    function checkFriendView(friend, slot) {
+      const face = camera.position.clone().set(friend.x, friend.y + (friend.mode === 2 ? 1.24 : 1.55), friend.z)
       const n = Math.ceil(camera.position.distanceTo(face) / 0.055)
       for (let j = 1; j <= n; j++) {
         const pt = camera.position.clone().lerp(face, j / n)
@@ -1116,7 +1116,7 @@ try {
             issues.push({ cause: 'wrong seating area', friend, slot, at })
           if (doorBetween(p.x, p.z, x, z))
             issues.push({ cause: 'door obscures friend', friend, slot, at })
-          checkSeatedView(friend, slot)
+          checkFriendView(friend, slot)
           meetings++
         }
       }
@@ -1165,7 +1165,7 @@ try {
             party.some((q) => Math.hypot(x - q.x, z - q.z) < radius * 2)
           )
             issues.push({ cause: 'invalid seating group', friend, slot, at: [x, y, z] })
-          checkSeatedView(friend, slot)
+          checkFriendView(friend, slot)
           party.push({ level, x: mm(x), y: mm(y), z: mm(z), mode: 0 })
           meetings++
         }
@@ -1174,6 +1174,7 @@ try {
     // A clear walk to the bench doesn't guarantee the friend appears in
     // frame. Check the real camera beside the pond, SUB and bleachers.
     const { settings } = window.qa
+    const { tagHeight } = await import('/src/student.js')
     const { aspect } = camera
     const { fov } = settings
     const previousView = p.groundView
@@ -1182,6 +1183,7 @@ try {
       [0.448, 1.4, 48, 'third'],
       [1.76, 7.76, 48, 'third'],
       [0.562, 4.21, 64, 'first'],
+      [0.448, 1.4, 48, 'first'],
     ]) {
       camera.aspect = width
       camera.updateProjectionMatrix()
@@ -1189,6 +1191,7 @@ try {
       p.groundView = mode
       p.zoom = distance
       tick(0)
+      const friends = []
       for (const [x, z] of [
         [-43.036, -16.891],
         [-18.187, -26.453],
@@ -1200,7 +1203,25 @@ try {
           issues.push({ cause: 'missing bench', x, z })
           continue
         }
-        const friend = { x, y: mm(seat.y - 1.18), z, a: mm(seat.angle), mode: 2 }
+        friends.push({ x, y: mm(seat.y - 1.18), z, a: mm(seat.angle), mode: 2 })
+      }
+      // A standing friend above the steps can disappear behind the
+      // local player. Under the mall the tag can also intersect a slab.
+      for (const [x, z] of [
+        [346.17, 142.27],
+        [345.8, 145.05],
+        [305.38, 137.94],
+        [-145.17, 16.66],
+        [-202, 16.66],
+      ]) {
+        friends.push({ x, y: mm(space.footing(x, z)), z, a: 0, mode: 0 })
+      }
+      for (const friend of friends) {
+        const { x, y, z } = friend
+        const eyes = friend.mode === 2 ? 1.22 : 1.55
+        const label = tagHeight(friend, x, y, z)
+        if (label < y + eyes + 0.2 || label > y + 2.04)
+          issues.push({ cause: 'name tag height', friend, label })
         const group = []
         for (let slot = 1; slot <= 7; slot++) {
           game.meet(friend, slot, group)
@@ -1208,16 +1229,17 @@ try {
           const settled = camera.position.clone()
           for (let i = 0; i < 15; i++) tick(0)
           camera.updateMatrixWorld()
-          const clipped = [1.22, 1.63].some((height) => {
-            const pt = settled
-              .clone()
-              .set(x, friend.y + height, z)
-              .project(camera)
+          const clipped = [y + eyes, label].some((height) => {
+            const pt = settled.clone().set(x, height, z).project(camera)
             return pt.z < 0 || pt.z > 1 || Math.max(Math.abs(pt.x), Math.abs(pt.y)) > 0.94
           })
           if (clipped || camera.position.distanceTo(settled) > 0.01 || p.mode !== mode)
             issues.push({ cause: 'meeting camera', friend, slot, width, mode, clipped })
-          checkSeatedView(friend, slot)
+          checkFriendView(friend, slot)
+          const ray = settled.clone().set(x, label, z).sub(settled)
+          const length = ray.length()
+          if (space.cameraDistance(settled, ray.normalize(), length) < length - 0.266)
+            issues.push({ cause: 'hidden name tag', friend, slot, width, mode })
           // Test a narrower silhouette independently of camera placement.
           const { x: cx, y: cy, z: cz } = camera.position
           const dx = x - cx,
@@ -1226,7 +1248,7 @@ try {
           for (const guest of viewers) {
             const t = ((guest.x - cx) * dx + (guest.z - cz) * dz) / (dx * dx + dz * dz)
             if (t <= 0 || t >= 1) continue
-            const height = cy + t * (friend.y + 1.22 - cy) - guest.y
+            const height = cy + t * (y + eyes - cy) - guest.y
             if (height < 0 || height > 1.76) continue
             if (Math.hypot(guest.x - cx - dx * t, guest.z - cz - dz * t) < 0.15)
               issues.push({ cause: 'player blocks view', friend, slot, width, mode })
