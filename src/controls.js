@@ -32,7 +32,13 @@ export function controls(canvas, game, settings, actions) {
   let dx = 0,
     dz = 0,
     run = false,
-    lastPad = null
+    lastPad = null,
+    device = null
+  function useDevice(next) {
+    if (device === next) return
+    device = next
+    actions.inputDevice(device)
+  }
   const holder = document.getElementById('stick'),
     knob = holder.querySelector('i')
   const pressed = (...items) => items.some((i) => keys.has(i))
@@ -69,6 +75,10 @@ export function controls(canvas, game, settings, actions) {
     }
   }
   window.addEventListener('blur', release)
+  window.addEventListener('pointerdown', (e) => {
+    const coarse = e.pointerType === 'touch' || matchMedia('(pointer: coarse)').matches
+    useDevice(coarse ? 'touch' : 'keys')
+  })
   window.addEventListener('keydown', (e) => {
     if (e.ctrlKey || e.metaKey || e.altKey) return
     // A shortcut can move focus into a text field before keyup.
@@ -91,6 +101,7 @@ export function controls(canvas, game, settings, actions) {
     )
       return
     if (e.repeat) return
+    useDevice('keys')
     if (actions.tourKey(e.code)) {
       e.preventDefault()
       return
@@ -139,6 +150,7 @@ export function controls(canvas, game, settings, actions) {
     document.body.classList.add('turning')
   })
   function turn(x, y, touch) {
+    if (x || y) useDevice(touch ? 'touch' : 'keys')
     const n = settings.sensitivity * (touch ? 2.66 / Math.min(840, innerHeight) : 0.00356)
     game.look(x * n, y * n)
   }
@@ -241,6 +253,7 @@ export function controls(canvas, game, settings, actions) {
     } catch {}
     if (!pad) {
       if (lastPad) lastPad.index = null
+      if (device === 'pad') useDevice(matchMedia('(pointer: coarse)').matches ? 'touch' : 'keys')
       return
     }
     const buttons = pad.buttons.map((b) => !!b.pressed)
@@ -252,7 +265,11 @@ export function controls(canvas, game, settings, actions) {
     // Apply each dead zone to a stick, so diagonal input starts at the same radius.
     const axis = (i) =>
       Math.hypot(pad.axes[i] || 0, pad.axes[i ^ 1] || 0) > 0.145 ? pad.axes[i] || 0 : 0
-    return { axis, button: (i) => !!buttons[i], down: (i) => buttons[i] && !previous?.[i] }
+    const down = (i) => buttons[i] && !previous?.[i]
+    // An idle controller must not replace keyboard or touch hints.
+    // Check the title and menus too, including the first press of A.
+    if (axis(0) || axis(1) || axis(2) || axis(3) || buttons.some((_, i) => down(i))) useDevice('pad')
+    return { axis, button: (i) => !!buttons[i], down }
   }
   function readMenu() {
     const pad = controller()

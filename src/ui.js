@@ -539,8 +539,13 @@ export function interfaceUI({
     const q = waypoint()
     chart.radar(p, q)
   }
+  function inputDevice(method) {
+    hud.dataset.input = method
+    hint.querySelector('kbd').textContent = method === 'pad' ? 'X' : 'E'
+  }
   return {
     active,
+    inputDevice,
     act,
     show,
     tourKey: tour.key,

@@ -512,6 +512,10 @@ body:not(.playing) .open-menu,
   align-items: center;
   gap: 6px;
 }
+#hud[data-input='pad'] .instructions > span:not([data-pad]),
+#hud:not([data-input='pad']) .instructions > [data-pad] {
+  display: none;
+}
 .instructions svg {
   width: 16px;
   height: 16px;
@@ -536,6 +540,12 @@ body:not(.playing) .open-menu,
   background: white;
   height: 22px;
   width: 22px;
+}
+#hud[data-input='pad'] .interact kbd {
+  background: #2359b6;
+  color: white;
+  border-radius: 50%;
+  flex-shrink: 0;
 }
 .interact i svg {
   width: 15px;
@@ -651,7 +661,7 @@ body:not(.playing) .open-menu,
     right: max(14px, env(safe-area-inset-right));
   }
   .instructions,
-  .interact kbd {
+  #hud:not([data-input='pad']) .interact kbd {
     display: none !important;
   }
   .locator {
