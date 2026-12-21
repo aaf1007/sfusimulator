@@ -265,25 +265,31 @@ export function controls(canvas, game, settings, actions) {
     for (const pad of pads ?? []) {
       if (!pad || pad.connected === false) continue
       const { index, id } = pad
-      const prior = last[index]
-      const same = prior && prior.id === id
-      const buttons = pad.buttons.map((b) => !!b.pressed)
-      // A first press can wake the title. On reconnect or slot reuse,
-      // take the buttons already held as the starting state.
-      const held = same ? prior.buttons : game.p.ready && activePad !== null ? buttons : []
-      const down = (i) => buttons[i] && !held[i]
-      // Use the radius of each stick so diagonals share its dead zone.
-      const axis = (i) =>
-        Math.hypot(pad.axes[i] || 0, pad.axes[i ^ 1] || 0) > 0.145 ? pad.axes[i] || 0 : 0
-      const moving = !!(axis(0) || axis(1) || axis(2) || axis(3))
-      const pressed = buttons.some((_, i) => down(i))
-      samples[index] = { id, buttons, moving }
-      // A fresh input takes over. Keep sampling the other controllers
-      // so a held stick or button cannot keep stealing control back.
-      const fresh = pressed || (moving && !(same && prior.moving))
+      const prior = last[index]?.id === id ? last[index] : null
+      const reconnecting = !prior && game.p.ready && activePad !== null
+      // A first press can wake the title. A control held on reconnect
+      // stays disarmed (null) until that particular button or stick rests.
+      const sample = (active, previous) => {
+        if (!active) return false
+        return reconnecting || previous === null ? null : true
+      }
+      const buttons = pad.buttons.map((b, i) => sample(b.pressed, prior?.buttons[i]))
+      const down = (i) => buttons[i] && !prior?.buttons[i]
+      // Test each stick independently. A new camera turn can take control
+      // even when the same pad's movement stick has been held for a while.
+      const tilted = (i) => Math.hypot(pad.axes[i] || 0, pad.axes[i + 1] || 0) > 0.145
+      const left = sample(tilted(0), prior?.left)
+      const right = sample(tilted(2), prior?.right)
+      samples[index] = { id, buttons, left, right }
+      // Use one source per direction pair so a contrary stick cannot
+      // cancel WASD or the arrow keys. The other stick stays available.
+      const walk = left && !pressed('KeyW', 'KeyA', 'KeyS', 'KeyD')
+      const turn = right && !pressed('ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight')
+      const fresh = buttons.some((_, i) => down(i)) || (walk && !prior?.left) || (turn && !prior?.right)
       if (!fresh && index !== activePad) continue
       if (!selected || (fresh && (!selected.fresh || index === activePad))) {
-        selected = { index, fresh, moving, axis, button: (i) => !!buttons[i], down }
+        const axis = (i) => ((i < 2 ? walk : turn) ? pad.axes[i] || 0 : 0)
+        selected = { index, fresh, moving: walk || turn, axis, button: (i) => !!buttons[i], down }
       }
     }
     if (!selected) {
@@ -309,9 +315,9 @@ export function controls(canvas, game, settings, actions) {
       rising.clear()
       descending.clear()
     }
-    let v =
-      Number(rising.size > 0 || pressed('Space')) -
-      Number(descending.size > 0 || pressed('ControlLeft', 'ControlRight', 'KeyZ'))
+    const ascend = rising.size > 0 || pressed('Space')
+    const descend = descending.size > 0 || pressed('ControlLeft', 'ControlRight', 'KeyZ')
+    let rise = Number(ascend) - Number(descend)
     let fast = pressed('ShiftLeft', 'ShiftRight') || run
     let hx = Number(pressed('ArrowRight')) - Number(pressed('ArrowLeft')),
       hy = Number(pressed('ArrowDown')) - Number(pressed('ArrowUp'))
@@ -323,18 +329,18 @@ export function controls(canvas, game, settings, actions) {
       z -= axis(1)
       hx += axis(2)
       hy += axis(3)
-      if (down(0)) game.jump()
+      if (down(0) && game.p.mode !== 'fly') game.jump()
       if (down(2)) actions.act('interact')
       if (down(3)) actions.act('view')
       if (down(9)) actions.act('map')
       if (button(7) || button(10)) fast = true
-      v += Number(button(0)) - Number(button(1))
+      if (!ascend && !descend) rise = Number(button(0)) - Number(button(1))
     }
     const lookSpeed = (dt * settings.sensitivity) / Math.max(1, Math.hypot(hx, hy))
     if (hx || hy) look(hx * lookSpeed * 2.36, hy * lookSpeed * 1.64)
     if (settings.tutorial && (x || z)) actions.tutorial.move(game.p.speed * dt)
     const n = Math.max(1, Math.hypot(x, z))
-    return { x: x / n, z: z / n, rise: clamp(v, -1, 1), fast }
+    return { x: x / n, z: z / n, rise, fast }
   }
   return { release, read, readMenu, lock, touch }
 }
