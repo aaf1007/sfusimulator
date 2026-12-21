@@ -397,10 +397,30 @@ export function explorer({ camera, atlas, data, walking, setFloor, outfit, setti
     // the door if the path stays clear of rails and drops.
     const target = place.start && !clearWalk(place.start, place.x, place.z) ? place.start : place
     const [x, z] = nearby(target.x, target.z, place.y)
-    // Turn along the walkway where the landing faces a guard.
-    const yaw = (door || place.door || place.start)?.exitYaw ?? place.yaw
-    locate(x, z, yaw, -0.17, p.groundView, footing(x, z, place.y))
+    const along = (door || place.door || place.start)?.exitYaw
+    const y = footing(x, z, place.y)
+    const yaw = exitHeading({ x, y, z }, place.yaw, along)
+    locate(x, z, yaw, -0.17, p.groundView, y)
     p.arrival = 0.3
+  }
+  // Keep the approach point, even at the side of a narrow landing.
+  // Favour the usual view, then try small turns to clear a post or guard.
+  function exitHeading(start, normal, along) {
+    const outward = along ?? normal
+    for (const distance of [2.7, 1.6]) {
+      function open(yaw) {
+        return clearWalk(start, start.x - Math.sin(yaw) * distance, start.z - Math.cos(yaw) * distance)
+      }
+      if (open(outward)) return outward
+      for (let i = 1; i <= 6; i++) {
+        const turn = (i * PI) / 12
+        if (open(outward + turn)) return outward + turn
+        if (open(outward - turn)) return outward - turn
+      }
+      // A side exit can also lead back along the same walkway.
+      if (along != null && open(along + PI)) return along + PI
+    }
+    return outward
   }
   function go(item, fromDoor = null, guide = null) {
     if (!item) return

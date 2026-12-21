@@ -54,6 +54,11 @@ try {
     game.go({ x: -159, z: -81, yaw: Math.PI })
     update(0.02)
     const glass = scene.getObjectByName('View into the lobby')
+    function forwardFromExit() {
+      const { x, z } = p
+      for (let i = 0; i < 30; i++) game.update(1 / 30, 0, { x: 0, z: 1, rise: 0, fast: false })
+      return !p.plan && p.grounded && Math.hypot(p.x - x, p.z - z) > 2
+    }
     for (const [i, door] of entrances.entries()) {
       const { x, y, z, yaw, level } = door
       const check = (ok, message) => {
@@ -146,6 +151,30 @@ try {
           Math.hypot(p.x - x, p.z - z) < 1.55,
         'Incorrect return location',
       )
+      check(p.arrival > 0 && forwardFromExit(), 'Blocked return from the entrance')
+    }
+    // Enter beside a guard or a post, where the usual view from the
+    // middle of the landing can leave the player facing an obstacle.
+    for (const [level, x, y, z, yaw] of [
+      ['RCB-07', -18.72, -6.739, -95.52, Math.PI / 2],
+      ['RCB-09', -75.032, -0.032, -80.509, -Math.PI / 2],
+      ['SECB-100', 306.032, -6.334, 140.63, -Math.PI / 2],
+      ['SECB-100', 346.348, -6.334, 143.84, Math.PI / 2],
+      ['TC-03', -278.19, -6.01, 16.862, 0],
+      ['SWH-200', 141.3, 3.215, -66.494, 0],
+      ['SCB-03', 7.02, 2.08, 62.43, Math.PI],
+    ]) {
+      game.go({ x, y, z, yaw })
+      update(0.02)
+      game.act()
+      for (let j = 0; j < 12; j++) game.update(1 / 30, 0, { x: 0, z: 0, rise: 0, fast: false })
+      if (p.level !== level || p.hint?.type !== 'exit') {
+        issues.push([level, 'Missing exit', x, z, p.level, p.hint?.type])
+        continue
+      }
+      game.act()
+      if (Math.hypot(p.x - x, p.y - y, p.z - z) > 0.05 || !forwardFromExit())
+        issues.push([level, 'Blocked exit at edge', x, z, p.x, p.y, p.z])
     }
     function walkTo(x, z, hz = 30) {
       const gap = () => Math.hypot(x - p.x, z - p.z)
