@@ -146,6 +146,35 @@ try {
             )
           })
         check(pane?.material.map?.isRenderTargetTexture, 'Missing exterior through the glass')
+        if (pane && door.foyer.glazed) {
+          // A long window used to spend almost its entire texture behind
+          // the viewer. Verify the crop also follows a sudden turn.
+          const { camera } = window.qa
+          const texture = pane.material.map
+          check(texture.repeat.x > 2, 'Full-length panorama at the door')
+          const normal = camera.position.clone().set(0, 0, 1).applyQuaternion(pane.quaternion)
+          const { width, height } = pane.geometry.parameters
+          for (const angle of [1.02, -1.02, 0]) {
+            p.yaw = face.yaw + angle
+            update(0.016)
+            let samples = 0
+            for (const x of [-0.92, 0, 0.92])
+              for (const y of [-0.94, 0, 0.94]) {
+                const ray = camera.position.clone().set(x, y, 0.5).unproject(camera).sub(camera.position)
+                const distance = pane.position.clone().sub(camera.position).dot(normal) / ray.dot(normal)
+                if (distance <= 0) continue
+                const hit = pane.worldToLocal(camera.position.clone().addScaledVector(ray, distance))
+                const u = 0.5 + hit.x / width,
+                  v = 0.5 + hit.y / height
+                if (u < 0 || u > 1 || v < 0 || v > 1) continue
+                const s = texture.offset.x + texture.repeat.x * u,
+                  t = texture.offset.y + texture.repeat.y * v
+                check(s >= 0 && s <= 1 && t >= 0 && t <= 1, 'Window crop missed the view')
+                samples++
+              }
+            check(samples > 0, 'No rays reached the glass')
+          }
+        }
       }
       if (p.hint?.type === 'exit') game.act()
       else {
