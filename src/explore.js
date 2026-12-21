@@ -1198,6 +1198,7 @@ export function explorer({ camera, atlas, data, walking, setFloor, outfit, setti
       let d = cameraReach(pitch, indoor?.reach ?? p.zoom, {
         riding: !!p.ride,
         stairs: indoor?.proximity,
+        dt,
         following: p.plan || p.ride ? null : p,
       })
       let lift = rideLift

@@ -303,10 +303,12 @@ export function overheadHeight(x, feet, z, radius) {
 // frame. Shorten the arm progressively as its sightline approaches a wall.
 // Keep the hard limit for the lens and for line-of-sight tests.
 const cameraReachPerMetre = 3.2
-function wallClearance(x, y, z, below, gap, riding, spread = 0) {
+const pullInSpeed = 20
+function wallClearance(x, y, z, below, gap, riding, sweep = null) {
   // Over low walls the top edge matters more than the sides. Keep
   // the vertical margin short even at the far end of the camera arm.
-  const verticalScale = riding ? 12 : spread ? 18 * spread : 1
+  const spread = sweep?.spread ?? 0
+  const verticalScale = riding ? 12 : spread ? 14 * spread : 1
   // Cell lists already extend a metre past every wall. A zoomed-out
   // turn can bring a more distant post into view from the next cell.
   const pad = Math.max(0, (gap + 0.13) * Math.SQRT2 - 1)
@@ -319,9 +321,11 @@ function wallClearance(x, y, z, below, gap, riding, spread = 0) {
         if (rise >= gap) continue
         const a = x - q.x,
           b = z - q.z
-        const side = Math.abs(a * q.c - b * q.s) - q.w - 0.13
+        const u = a * q.c - b * q.s
+        const side = Math.abs(u) - q.w - 0.13
         if (side >= gap) continue
-        const end = Math.abs(a * q.s + b * q.c) - q.d - 0.13
+        const v = a * q.s + b * q.c
+        const end = Math.abs(v) - q.d - 0.13
         if (end >= gap) continue
         if (q.glassTop) {
           // A clear view over the cap of a glass railing needs no extra margin.
@@ -334,7 +338,15 @@ function wallClearance(x, y, z, below, gap, riding, spread = 0) {
         // faces of a post would pull the camera in on a clear diagonal.
         const horizontal =
           spread && side > 0 && end > 0 ? Math.sqrt(side * side + end * end) : Math.max(side, end)
-        const edge = Math.max(rise, horizontal)
+        // A sidestep cannot carry the camera into a face we are
+        // already moving away from. Keep the margin for turning.
+        let edge = Math.max(rise, horizontal)
+        if (sweep && spread > sweep.turn && horizontal > 0 && edge < gap) {
+          const { vx, vz } = sweep.actor
+          const receding =
+            (side > 0 && u * (vx * q.c - vz * q.s) > 0) || (end > 0 && v * (vx * q.s + vz * q.c) > 0)
+          if (receding) edge = Math.max(rise, horizontal * (spread / sweep.turn))
+        }
         if (edge <= 0) return 0
         if (edge < gap) gap = edge
       }
@@ -348,13 +360,18 @@ export function cameraDistance(
   dir,
   length,
   belowLimit = 0.44,
-  { riding = false, stairs = 0, following = null } = {},
+  { riding = false, stairs = 0, following = null, dt = 0 } = {},
 ) {
-  // The farther a sample is along the ray, the faster a turn sweeps
-  // it sideways. Strafing also moves the near end past posts and doorways.
-  const strafe = following
-    ? Math.min(following.speed, Math.abs(dir.z * following.vx - dir.x * following.vz))
-    : 0
+  const sweep = following && { actor: following, turn: 0, spread: 0 }
+  let strafe = 0
+  let shortest = 0.05
+  if (following) {
+    // On the first frames of a sprint, velocity leads smoothed ground
+    // speed. Start pulling in early, but ignore a stick held into a wall.
+    const side = Math.abs(dir.z * following.vx - dir.x * following.vz)
+    strafe = Math.min(following.speed * 5, side + Math.max(0, side - following.speed))
+    if (dt) shortest = Math.max(shortest, following.distance - pullInSpeed * dt)
+  }
   let limit = length
   const steps = Math.ceil(length / 0.12)
   for (let i = 1; i <= steps; i++) {
@@ -368,12 +385,22 @@ export function cameraDistance(
     if (following) {
       const end = t - 0.22
       if (end >= limit) return limit
-      const spread = Math.max(t / (length + 2.6), strafe / 20)
-      const width = (limit - end) * spread
-      const gap = wallClearance(x, y, z, below, width, false, spread)
-      // Zero clearance is the same hard stop as a direct lens hit.
+      // Turns sweep the far end faster. Also leave room for an abrupt
+      // sidestep beside a post near the player, even from rest.
+      sweep.turn = t / (length + 2.6)
+      const motion = Math.max(sweep.turn, strafe / pullInSpeed)
+      sweep.spread = Math.max(motion, Math.min(t / 3, 0.24))
+      const width = (limit - end) * sweep.spread
+      const gap = wallClearance(x, y, z, below, width, false, sweep)
+      // Only rate-limit the approach. Actual obstructions always stop
+      // the lens immediately, including floors and ceilings below.
       if (gap === 0) return Math.max(0.05, end)
-      if (gap < width) limit = Math.max(0.05, end + gap / spread)
+      if (gap < width) {
+        // Extra room for a possible sidestep should never force a close-up.
+        const approach = Math.max(4, end + gap / sweep.spread)
+        const reach = Math.min(approach, end + gap / motion)
+        limit = Math.min(limit, Math.max(shortest, reach))
+      }
     } else if (riding || stairs) {
       const remaining = (limit - t + 0.22) / cameraReachPerMetre
       if (remaining <= 0) return limit
