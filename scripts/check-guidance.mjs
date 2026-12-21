@@ -261,6 +261,23 @@ try {
       test('Court shelter', 'Upper arcade', { hz, fast: true })
       test('Upper arcade', 'Court shelter', { hz, fast: true })
     }
+    // Start directly beneath a dropped pin away from a marked tunnel.
+    // A one-cell path would leave the player pointing straight upstairs.
+    for (const [site, x, z, y, limit] of [
+      ['Freedom Square south', -125, 14.5, -6, 105],
+      ['Freedom Square north', -113, -15.5, -6, 80],
+      ['Saywell walk', 111.5, -67, space.footing(111.5, -67, -2), 55],
+      ['Strand court edge', 80, -41, -2.851, 35],
+      ['Visitor bridge landing', -487, -20.5, -13.46, 165],
+    ]) {
+      const below = site + ' below'
+      const above = site + ' above'
+      const pin = game.mapPin({ id: 'placed/' + x + '/' + z, title: 'Dropped pin', x, z })
+      starts.set(below, { x, z, y, title: below })
+      starts.set(above, pin)
+      test(below, above, { hz: 24, fast: true, limit })
+      test(above, below, { limit })
+    }
     // The island lift stays in the outdoor scene. Every ordered pair
     // needs a ride, even though the stops have identical map coordinates.
     for (const a of transportLift.stops)
