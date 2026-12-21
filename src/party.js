@@ -1,6 +1,6 @@
 import { Vector3 } from 'three'
 import { scene } from './kit.js'
-import { student, outfits, seatedTag } from './student.js'
+import { student, outfits, tagHeight } from './student.js'
 import { clamp, footing } from './space.js'
 import { studentInView } from './player-view.js'
 import { cleanPose, names, outfitKeys } from './party-protocol.mjs'
@@ -132,7 +132,7 @@ export function sharedWalk({ game, atlas, camera, prefs }) {
   const observer = new ResizeObserver(invalidate)
   for (const control of controls) observer.observe(control)
   window.addEventListener('resize', invalidate)
-  function available(others, point, waved) {
+  function available(point, waved = false, others) {
     if (layoutDirty) {
       layoutDirty = false
       reserved = controls.map((el) => el.getBoundingClientRect()).filter((r) => r.width && r.height)
@@ -142,8 +142,8 @@ export function sharedWalk({ game, atlas, camera, prefs }) {
     const r = waved ? 66 : 44
     if (x < r || x + r > innerWidth || y < 33) return false
     const clashes = (b) => b.right > x - r && b.left < x + r && b.bottom > y - 32 && b.top < y + 5
-    if (reserved.some(clashes) || others.some(clashes)) return false
-    others.push({ left: x - r, right: x + r, top: y - 28, bottom: y })
+    if (reserved.some(clashes) || others?.some(clashes)) return false
+    others?.push({ left: x - r, right: x + r, top: y - 28, bottom: y })
     return true
   }
   const title = document.querySelector('#home .play b')
@@ -199,7 +199,7 @@ export function sharedWalk({ game, atlas, camera, prefs }) {
     !v.level ? 'Outdoors' : v.room ? v.level.split('-')[0] + ' ' + v.room : v.level.replace('-', ' · ')
   function meet(peer) {
     const poses = Array.from(players.values(), (a) => a.pose)
-    game.meet(peer.pose, self, poses)
+    game.meet(peer.pose, self, poses, available)
   }
   async function send() {
     const pose = pack(p, prefs.outfit, wave)
@@ -342,9 +342,9 @@ export function sharedWalk({ game, atlas, camera, prefs }) {
       const waving = actor.waving ? Math.max(0, 1.72 - (time - actor.waving) * 0.001) : 0
       model.pose(t, phase, v.speed, running, v.air, v.tilt, v.look, v.mode === 2, footing, waving)
       if (range > 31) continue
-      world.set(x, y + (v.mode === 2 ? seatedTag : 2.034), z)
+      world.set(x, tagHeight(v, x, y, z), z)
       if (!studentInView(camera, world, point)) continue
-      if (!available(tags, point, waving > 0)) continue
+      if (!available(point, waving > 0, tags)) continue
       label.hidden = false
       label.style.left = (point.x + 1) * 50 + '%'
       label.style.top = (1 - point.y) * 50 + '%'

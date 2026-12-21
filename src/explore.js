@@ -43,7 +43,7 @@ import {
 import { levelName } from './atlas.js'
 import { entrances } from './mall.js'
 import { stops } from './transit.js'
-import { student, seatedEye, seatedTag } from './student.js'
+import { student, seatedEye, standingEye, tagHeight } from './student.js'
 import { indoorOrbit, seesPlayer, stairOffset, studentInView, viewPastStudents } from './player-view.js'
 
 const north = -415,
@@ -556,14 +556,19 @@ export function explorer({ camera, atlas, data, walking, setFloor, outfit, setti
   }
   // Aim at the person, including when the visitor stands a row above
   // a seated friend. The received height only affects the view.
-  function friendHeight({ mode, y }, deck) {
+  function friendTargets(friend, deck) {
+    const { x, y, z, mode } = friend
     const base = Number.isFinite(y) ? clamp(y, deck - 1, deck + 1) : deck
-    return base + (mode === 2 ? seatedEye : 1.36)
+    return {
+      head: new V(x, base + (mode === 2 ? seatedEye : standingEye), z),
+      tag: new V(x, tagHeight(friend, x, base, z), z),
+    }
   }
-  function friendPitch(friend, deck, x, z) {
-    const centre = friend.mode === 2 ? (seatedTag - seatedEye) / 2 : 0
-    const height = friendHeight(friend, deck) + centre - footing(x, z, deck) - eye
-    return clamp(Math.atan2(height, drag(friend, x, z)), -0.91, 0.58)
+  function friendPitch({ head, tag }, deck, x, z) {
+    // Leave room above the name for the phone's map and tutorial.
+    const aim = !p.plan && camera.aspect < 1 ? 0.75 : 0.5
+    const height = mix(head.y, tag.y, aim) - footing(x, z, deck) - eye
+    return clamp(Math.atan2(height, drag(head, x, z)), -0.91, 0.68)
   }
   // A bench or desk is solid. Walk up to its edge and look over it.
   function seesPoint(from, point, belowLimit) {
@@ -585,10 +590,9 @@ export function explorer({ camera, atlas, data, walking, setFloor, outfit, setti
   }
   // Both ends can be clear with a wall, stairwell or row of desks
   // between them. Try a tighter circle before settling for a detour.
-  function meetingSpot(friend, deck, turn, guests) {
+  function meetingSpot(friend, deck, turn, guests, targets) {
     const { x, z, mode } = friend
-    const head = mode === 2 && new V(x, friendHeight(friend, deck), z)
-    const tag = head && new V(x, head.y - seatedEye + seatedTag, z)
+    const { head, tag } = mode === 2 ? targets : {}
     const target = { x, y: deck, z }
     const room = p.plan && roomAt(x, z, p.plan)
     // A narrow gap behind a row of desks may clear a standing player
@@ -704,9 +708,7 @@ export function explorer({ camera, atlas, data, walking, setFloor, outfit, setti
   }
   // Frame the pair from either shoulder. Test the camera after collisions
   // shorten its reach. A second pass at eye height can clear a crowded row.
-  function frameFriend(head, guests, face, offset) {
-    const tag = head.clone()
-    tag.y += seatedTag - seatedEye
+  function frameFriend({ head, tag }, guests, { face, offset, canShowName }) {
     const screen = new V()
     const centre = (head.y + tag.y) / 2 - p.y - followHeight
     const range = drag(head, p.x, p.z)
@@ -726,25 +728,32 @@ export function explorer({ camera, atlas, data, walking, setFloor, outfit, setti
       const angle = delta(p.yaw, yawTo(x, z, head.x, head.z))
       const span = Math.atan(0.88 * camera.aspect * Math.tan((camera.fov * PI) / 360))
       if (Math.abs(angle) > span * 0.6) {
-        shoulder = clamp(angle / 2, -span, span)
+        // In portrait the name takes more room than our own shoulders.
+        const share = canShowName && camera.aspect < 1 ? 2 / 3 : 0.5
+        shoulder = clamp(angle * share, -span, span)
         p.yaw -= shoulder
         meetingYaw = p.yaw
         camera.rotation.y = p.yaw
       }
       camera.updateMatrixWorld()
-      if (!studentInView(camera, tag, screen) || !studentInView(camera, head, screen, 0.16)) return false
+      if (!studentInView(camera, tag, screen)) return false
+      // The name can project onto a control even when the face is clear.
+      // Prefer a free corner, but keep the best sightline as a fallback.
+      const fits = !canShowName || canShowName(screen)
+      if (!studentInView(camera, head, screen, 0.16)) return false
       if (model.root.visible) {
         screen.set(p.x, p.y + followHeight, p.z).project(camera)
         if (Math.abs(screen.x) > 0.94 || Math.abs(screen.y) > 0.94) return false
       }
       const gap = viewPastStudents(camera.position, head, model.root.visible ? p : null, guests)
-      if (gap > best) {
-        best = gap
+      const score = gap >= 0 && fits ? 1 + gap : gap
+      if (score > best) {
+        best = score
         fallback = [turn, pitch, lift]
       }
-      return gap >= 0 && model.root.visible
+      return gap >= 0 && model.root.visible && fits
     }
-    const turns = [offset, 0.62, 0.82, 0.265, 1.04, 1.225, 0]
+    const turns = [offset, 0.62, 0.82, 0.36, 0.265, 0.18, 1.04, 1.225, 0]
     function frame(lift, pitches) {
       for (const pitch of pitches) {
         for (const turn of turns) {
@@ -754,11 +763,11 @@ export function explorer({ camera, atlas, data, walking, setFloor, outfit, setti
     }
     if (frame(0, [p.pitch, -0.368, -0.574, level, -0.8])) return
     const lift = eye - followHeight
-    if (frame(lift, [-0.368, -0.574, Math.atan2(centre - lift, range), -0.8])) return
+    if (frame(lift, [0.15, 0, -0.168, -0.368, -0.574, Math.atan2(centre - lift, range), -0.8])) return
     tryView(...fallback)
   }
 
-  function meet(friend, slot, others = []) {
+  function meet(friend, slot, others = [], canShowName) {
     // Resolve against local collision geometry. Never take a peer's
     // height or seat as a valid arrival point.
     const { level, x, z, a, mode } = friend
@@ -770,15 +779,17 @@ export function explorer({ camera, atlas, data, walking, setFloor, outfit, setti
       // A pose can identify an underpass. Resolve both the deck and the
       // nearby meeting point against the local collision map.
       const deck = mode === 1 ? undefined : footing(x, z, friend.y)
-      const spot = meetingSpot(friend, deck, turn, guests)
+      const targets = mode !== 1 && friendTargets(friend, deck)
+      const spot = meetingSpot(friend, deck, turn, guests, targets)
       if (spot) {
         const [u, v] = spot
         const face = yawTo(u, v, x, z)
         const offset = p.groundView === 'third' && mode !== 1 ? (camera.aspect < 1 ? 0.493 : 0.417) : 0
-        const pitch = p.groundView === 'first' && mode !== 1 ? friendPitch(friend, deck, u, v) : undefined
+        const pitch =
+          p.groundView === 'first' && mode !== 1 ? friendPitch(targets, deck, u, v) : undefined
         go({ x: u, y: deck, z: v, yaw: face + offset, pitch })
         p.body = face
-        if (mode === 2 && offset) frameFriend(new V(x, friendHeight(friend, deck), z), guests, face, offset)
+        if (offset) frameFriend(targets, guests, { face, offset, canShowName })
         if (mode === 1) {
           flight()
           p.y = clamp(friend.y + 1.14, terrain(p.x, p.z) + 2.25, 380)
@@ -795,10 +806,11 @@ export function explorer({ camera, atlas, data, walking, setFloor, outfit, setti
     go(room || floor)
     if (!insidePlanBounds(x, z, p.plan)) return
     const deck = footing(x, z)
-    const spot = meetingSpot(friend, deck, turn, guests)
+    const targets = friendTargets(friend, deck)
+    const spot = meetingSpot(friend, deck, turn, guests, targets)
     if (!spot) return
     const [u, v] = spot
-    locate(u, v, yawTo(u, v, x, z), friendPitch(friend, deck, u, v), 'first')
+    locate(u, v, yawTo(u, v, x, z), friendPitch(targets, deck, u, v), 'first')
     cameraUpdate(1)
   }
   function toggleView() {
