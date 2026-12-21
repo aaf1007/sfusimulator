@@ -155,7 +155,9 @@ try {
       [197.66, -103.17, 232.963, -103.17],
       ...[-4.5, 3.9].map((z) => [-316.2, z, -244.18, z]),
       ...[-280.22, -276.35].map((x) => [x, -19.16, x, 19.16]),
-      ...underpasses.flatMap((p) => p.xs.map((x) => [x, p.start, x, p.end])),
+      ...underpasses.flatMap(({ xs, start, end, ceiling }) =>
+        xs.map((x) => [x, start, x, end, undefined, ceiling]),
+      ),
       // Approach the visitor gate below the northern walk. Cross the
       // service lane on foot and take the covered route a floor above it.
       [-460.85, -15.65, -460.85, 15.46],
@@ -239,16 +241,20 @@ try {
       ...[-1, 1].map((s) => [-88.478, -0.553 + 16.722 * s, -66.78, -0.553 + 16.722 * s]),
       ...[-6.06, -1.682, 3.061, 6.343].map((z) => [-96.075, z, -62.102, z]),
     ]
-    for (const [a, b, c, d, height] of segments) {
+    for (const [a, b, c, d, height, ceiling] of segments) {
       const count = Math.ceil(Math.hypot(c - a, d - b) / 0.055)
       for (let dir of [-1, 1]) {
+        // An underpass can start directly below a parapet. Start on the
+        // mapped floor at either end and stay below the deck throughout.
         let prev = height
+        if (ceiling !== undefined) prev = dir > 0 ? floorAt(a, b) : floorAt(c, d)
         for (let i = 0; i <= count; i++) {
           const t = dir > 0 ? i / count : 1 - i / count
           const x = a + (c - a) * t,
             z = b + (d - b) * t,
             y = footing(x, z, prev)
           if (
+            (ceiling !== undefined && y >= ceiling) ||
             (prev !== undefined && Math.abs(y - prev) > 0.274) ||
             solid(x, Math.max(prev ?? y, y), z, 0.264)
           ) {
