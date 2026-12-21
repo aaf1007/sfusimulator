@@ -617,9 +617,22 @@ try {
     }
     walkApproach('stadium', stadium)
     walkApproach('stadium', [...stadium].reverse())
-    // The TASC and South Sciences doors have stepped and level approaches.
-    // Check the far end of each corridor, including the return outdoors.
+    // Exercise the approach, corridor landing and return. The ASB walk
+    // passes the main entrance on its way to a second door under the canopy.
     for (const [name, level, landing, approaches] of [
+      [
+        'ASB northeast',
+        'ASB-09',
+        [225, 77.25],
+        [
+          [
+            [248, 86.69],
+            [231.8, 86.69],
+          ],
+          [[237, 75.64]],
+          [[231.8, 97]],
+        ],
+      ],
       [
         'South Sciences west',
         'SSB-02',

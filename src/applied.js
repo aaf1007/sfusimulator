@@ -161,6 +161,11 @@ function east() {
     }
     box(231.698, 6.199, z, 3.165, 0.405, 0.158, steel)
   }
+  // The first bay has a vestibule. Start past its inner doors in corridor 970.
+  const vestibule = entry('ASB-09', 'ASB  /  9000', 230.318, level, 75.64, PI / 2, 1)
+  vestibule.landing = [225, 77.25, PI / 2]
+  vestibule.guideName = 'ASB northeast'
+  vestibule.subtitle = 'Northeast doors · Applied Sciences Building'
   box(231.616, 1.955, 86.685, 3.97, 0.209, 6.786, 0x516369, 'skylight')
   for (let s of [-1, 1]) {
     box(231.624, 1.835, 86.679 + s * 3.15, 4.084, 0.254, 0.106, steel)

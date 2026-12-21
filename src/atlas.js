@@ -372,6 +372,7 @@ const placeAliases = {
   'biology-9000': ['Biology 9000', 'Shrum Biology 9000', 'SCB 9000', 'SSCB 9000'],
   'aq-halpern': ['Halpern to AQ', 'AQ Halpern entrance'],
   'rcb-terrace': ['Brown Hall terrace', 'RCB upper entrance'],
+  'asb-northeast': ['ASB east', 'ASB 9000 entrance', 'Applied Sciences northeast entrance'],
   'mbc-2000': ['MBC 2000 entrance', 'MBC parkade', 'Bookstore entrance'],
   scope: ['Science Courtyard', 'Science plaza'],
 }
@@ -611,7 +612,7 @@ export function atlas(indoors, outlines = [], sports = []) {
         key,
         id: 'point/' + key,
         title: door.title.replace(/\s*\/\s*/, ' · ') + ' entrance',
-        subtitle: door.subtitle ?? 'AQ 3000 concourse',
+        subtitle: door.subtitle ?? (door.level === 'AQ-03' ? 'AQ 3000 concourse' : indoors[door.level].name),
         aliases: guideName,
         entrance: true,
         // The marker sits in front of the doorway. Finish the walk within
