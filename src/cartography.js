@@ -4,6 +4,7 @@ import { groveTrees } from './terraces.js'
 import { transportLift } from './transport-lift.js'
 import { passagesAt } from './passages.js'
 import { inPolygon, clamp } from './space.js'
+import parking from './east-lot.json' with { type: 'json' }
 import { PI, TAU } from './kit.js'
 
 const paths = new WeakMap()
@@ -217,6 +218,8 @@ const features = [
   ['UniverCity', 458, 45, 'point/univercity', 0.69],
   ['Discovery Park', 426, 424, 'point/discovery-park', 0.69],
   ['Residence', -726, 2, 'point/housing', 0.69],
+  ['East Lot · Visitors', 370.4, 64, 'point/east-lot', 1.8],
+  ['East Lot · Permits', 371.1, 105.6, 'point/east-permit', 1.8],
   ['First Peoples’ Gathering House', 174, 26, 'building/FPGH', 2.2],
 ]
 function showCode(code, scale) {
@@ -227,6 +230,7 @@ function showCode(code, scale) {
 function showPoint(item, scale) {
   const { key, exterior, entrance } = item
   if (transportLift.stops.includes(item)) return scale >= 1.8 && item === transportLift.stops[0]
+  if (key === 'east-permit') return scale >= 1.25
   if (exterior || entrance || key === 'west-outbound') return scale >= 1.8
   if (['bay-1', 'bay-2', 'bay-3'].includes(key)) return scale >= 2.4
   if (scale >= 0.69 && ['univercity', 'housing', 'discovery-park'].includes(key)) return false
@@ -431,6 +435,8 @@ export function cartography(data, atlas, trees) {
   land.translate(1500, 640)
   land.fillStyle = '#e3e9d8'
   land.fillRect(-1500, -640, 2680, 1600)
+  fill(land, path(parking.visitor.rings), '#d2e0df')
+  fill(land, path(parking.permit.rings), '#d6d7d4')
   for (const [x, z, h, pine] of trees) {
     const [, width] = treeSize(x, z, h)
     if (!width) continue

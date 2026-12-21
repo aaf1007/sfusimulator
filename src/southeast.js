@@ -1,7 +1,6 @@
-import { PI, box, wall, cyl, sign, slab, seedFor, pick, rand } from './kit.js'
+import { PI, box, wall, cyl, sign, slab, seedFor } from './kit.js'
 import { entry } from './mall.js'
-import { block } from './space.js'
-import { parked } from './vehicles.js'
+import { block, terrain } from './space.js'
 import { wallPart, ramp } from './science-fabric.js'
 import { roofVent } from './north.js'
 import { bench, bin, lamp } from './garden.js'
@@ -93,23 +92,14 @@ function classrooms() {
   entry('SECB-100', 'SECB', 345.916, floor, mid, PI / 2, 1)
 }
 function lot() {
-  // Accessible bay off the east approach, and the short line of cars
-  // perpendicular to the classrooms along the Upper Bus Loop side.
-  const carColors = [0x303637, 0xe2e0cf, 0xa9b0af, 0x7f3132, 0x283945, 0x213239]
-  slab(352.657, -6.545, 141.865, 14.736, 30.678, 0x75726e, 'aggregate', 0.21)
-  for (let i = 0; i < 11; i++) {
-    const z = 127.836 + i * 2.794
-    box(349.978, -6.533, z, 5.333, 0.013, 0.081, chalk)
-    if (i === 10 || i === 3 || i === 5 || i === 6 || i === 9) continue
-    parked(350.155, -6.537, z + 1.403, PI * 0.5 + rand(-0.025, 0.019), pick(carColors), i % 3)
+  // The striped aisle beside the entrance is open pavement. Keep the
+  // posts at the edge of the landing clear of the approach from the lot.
+  for (const z of [142.481, 146.131]) {
+    cyl(347.931, floor + 0.422, z, 0.084, 0.086, 0.849, 0xcbad54)
+    block(347.931, floor + 0.422, z, 0.172, 0.849, 0.172)
   }
-  for (let z of [142.481, 146.131]) {
-    box(350.834, -6.519, z, 7.641, 0.018, 0.115, 0xd9bf56)
-    cyl(347.931, -6.051, z, 0.084, 0.086, 0.849, 0xcbad54)
-    block(347.931, -6.051, z, 0.172, 0.849, 0.172)
-  }
-  lamp(347.186, -6.501, 131.37, 4.484)
-  lamp(348.892, -6.543, 155.321, 4.429)
+  lamp(347.186, terrain(347.186, 131.37), 131.37, 4.484)
+  lamp(348.892, terrain(348.892, 155.321), 155.321, 4.429)
   // Small concrete retaining walls along the west pavement.
   for (let z of [134.05, 151.715]) {
     slab(306.846, -6.531, z, 3.747, 9.655, 0xbfb9af, 'tile', 0.378)

@@ -59,6 +59,16 @@ try {
       const check = (ok, message) => {
         if (!ok) issues.push([i, level, message])
       }
+      // The old raised car park stopped every approach to the east
+      // classroom door. Start on the far side of the striped aisle.
+      if (level === 'SECB-100' && x > 340) {
+        for (const offset of [-0.5, 0, 0.5]) {
+          game.go({ x: 365.7, z: z + offset, yaw })
+          for (let j = 0; j < 225 && p.hint?.target !== door; j++)
+            game.update(1 / 30, 0, { x: 0, z: 1, rise: 0, fast: false })
+          check(p.hint?.target === door, 'Cannot walk from East Lot')
+        }
+      }
       // A door can share its coordinates with an unrelated terrace.
       const top = space.footing(x, z)
       if (top > y + 1.5) {

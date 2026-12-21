@@ -694,8 +694,9 @@ const shadeMat = new T.MeshBasicMaterial({
 })
 mats.shade = shadeMat
 const flat = new T.PlaneGeometry()
-export function spot(x, y, z, w, d, yaw = 0, pitch = 0) {
-  shape(flat, x, y + 0.014, z, w, d, 1, 0xffffff, 'shade', yaw, pitch - PI / 2)
+const groundPlane = flat.clone().rotateX(-PI / 2)
+export function spot(x, y, z, w, d, yaw = 0, pitch = 0, roll = 0) {
+  shape(groundPlane, x, y + 0.014, z, w, 1, d, 0xffffff, 'shade', yaw, pitch, roll)
 }
 export function stair(
   x,

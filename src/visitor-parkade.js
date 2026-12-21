@@ -79,7 +79,9 @@ function parkingRows() {
         if (occupied.includes(i)) {
           const color = pick([0x583d42, 0xc2cdca, 0x27425e, 0x313a43, 0xb33722, 0xa2a59f])
           const facing = (i % 3 ? side : -side) * (row > 10 ? -1 : 1)
-          parked(x, y, z, facing > 0 ? 0 : PI, color, i % 7 === 3 ? 2 : i % 2, facing * Math.atan(grade))
+          parked(x, y, z, facing > 0 ? 0 : PI, color, i % 7 === 3 ? 2 : i % 2, {
+            bank: facing * Math.atan(grade),
+          })
         }
       }
     }
