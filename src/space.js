@@ -304,6 +304,9 @@ export function overheadHeight(x, feet, z, radius) {
 // Keep the hard limit for the lens and for line-of-sight tests.
 const cameraReachPerMetre = 3.2
 const pullInSpeed = 20
+// Whether a velocity carries a sample away from the faces it lies outside.
+const recedes = (q, u, v, side, end, vx, vz) =>
+  (side > 0 && u * (vx * q.c - vz * q.s) > 0) || (end > 0 && v * (vx * q.s + vz * q.c) > 0)
 function wallClearance(x, y, z, below, gap, riding, sweep = null) {
   // Over low walls the top edge matters more than the sides. Keep
   // the vertical margin short even at the far end of the camera arm.
@@ -342,9 +345,9 @@ function wallClearance(x, y, z, below, gap, riding, sweep = null) {
         // already moving away from. Keep the margin for turning.
         let edge = Math.max(rise, horizontal)
         if (sweep && spread > sweep.turn && horizontal > 0 && edge < gap) {
-          const { vx, vz } = sweep.actor
           const receding =
-            (side > 0 && u * (vx * q.c - vz * q.s) > 0) || (end > 0 && v * (vx * q.s + vz * q.c) > 0)
+            recedes(q, u, v, side, end, sweep.actor.vx, sweep.actor.vz) &&
+            recedes(q, u, v, side, end, sweep.vx, sweep.vz)
           if (receding) edge = Math.max(rise, horizontal * (spread / sweep.turn))
         }
         if (edge <= 0) return 0
@@ -360,16 +363,17 @@ export function cameraDistance(
   dir,
   length,
   belowLimit = 0.44,
-  { riding = false, stairs = 0, following = null, dt = 0 } = {},
+  { riding = false, stairs = 0, following = null, dt = 0, turn = 0 } = {},
 ) {
-  const sweep = following && { actor: following, turn: 0, spread: 0 }
+  const sweep = following && { actor: following, vx: 0, vz: 0, turn: 0, spread: 0 }
   let strafe = 0
   let shortest = 0.05
   if (following) {
     // On the first frames of a sprint, velocity leads smoothed ground
     // speed. Start pulling in early, but ignore a stick held into a wall.
-    const side = Math.abs(dir.z * following.vx - dir.x * following.vz)
-    strafe = Math.min(following.speed * 5, side + Math.max(0, side - following.speed))
+    const side = dir.z * following.vx - dir.x * following.vz
+    const ahead = Math.max(0, Math.abs(side) - following.speed)
+    strafe = Math.sign(side) * Math.min(following.speed * 5, Math.abs(side) + ahead)
     if (dt) shortest = Math.max(shortest, following.distance - pullInSpeed * dt)
   }
   let limit = length
@@ -388,7 +392,14 @@ export function cameraDistance(
       // Turns sweep the far end faster. Also leave room for an abrupt
       // sidestep beside a post near the player, even from rest.
       sweep.turn = t / (length + 2.6)
-      const motion = Math.max(sweep.turn, strafe / pullInSpeed)
+      // A turn swings each sample across at its own speed. The turn may
+      // stop at any moment, so also keep the margin for the sidestep alone.
+      const swing = turn * t
+      const across = strafe + swing * (dir.x * dir.x + dir.z * dir.z)
+      const lateral = Math.max(Math.abs(strafe), Math.abs(across))
+      sweep.vx = following.vx + dir.z * swing
+      sweep.vz = following.vz - dir.x * swing
+      const motion = Math.max(sweep.turn, lateral / pullInSpeed)
       sweep.spread = Math.max(motion, Math.min(t / 3, 0.24))
       const width = (limit - end) * sweep.spread
       const gap = wallClearance(x, y, z, below, width, false, sweep)
