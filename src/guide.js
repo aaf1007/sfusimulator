@@ -326,6 +326,13 @@ function liftTrip(g, p, target, walk) {
   return { from: board.stop, to: leave.stop, path: board.line, metres: board.metres + leave.metres }
 }
 
+// A player in the corridor or on the other side of a partition can be
+// within a step of the pin. Service desks use a stop on the visitor side.
+function reachedArea(p, { area, x, z }) {
+  if (inPolygon(x, z, area.p) && !inPolygon(p.x, p.z, area.p)) return false
+  return !crossesWall(p, x, z, 0.06)
+}
+
 export function guidance(game, atlas, outside) {
   const { p } = game,
     markers = trail()
@@ -556,7 +563,10 @@ export function guidance(game, atlas, outside) {
       p.plan || flying || Math.abs(p.y - (target.y ?? floorAt(target.x, target.z))) < levelTolerance
     const radius = pin.arrivalRadius ?? (p.plan ? 1.85 : 3.05)
     // The plan changes partway up a flight. Wait for the actual landing.
-    if (sameWing && reach && !pin.room && direct < radius && !currentFlight(p))
+    if (
+      sameWing && reach && !pin.room && direct < radius &&
+      !currentFlight(p) && (!pin.area || reachedArea(p, target))
+    )
       return { arrived: true }
     let next = [target.x, target.z],
       metres = direct
