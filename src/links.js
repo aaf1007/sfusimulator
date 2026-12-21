@@ -1,3 +1,4 @@
+import { classroomWest } from './southeast.js'
 import { cores } from './arcades.js'
 import { centralParkade } from './central-parkade.js'
 import { parkadeBay } from './underpasses.js'
@@ -81,7 +82,7 @@ function departments() {
   entry('SCP-03', 'Shrum • Physics', 68.19, 2.08, 73.96, PI, 2)
   entry('SCB-03', 'Biology  /  8000', 7.02, 2.08, 66.61, PI, 1)
   address('SCC-02', 'Shrum • Chemistry', -78.8, 110.4, -PI / 2)
-  entry('SECB-100', 'SECB', 307.992, -6.433, 144.204, -PI / 2, 1)
+  classroomWest()
   address('SSB-03', 'South Sciences Building', -58.7, 224.86, 0)
   address('TASC1-7000', 'Technology and Science  1', 218.1, 184.574, PI, 2, -9.155)
   address('TASC2-7000', 'Technology and Science  2', 108.22, 178.918, PI, 2, -10.705)

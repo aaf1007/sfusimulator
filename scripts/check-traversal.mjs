@@ -423,6 +423,23 @@ try {
       if (!p.grounded || blocked() || p.y - space.supportHeight(p.x, p.z, p.y, 0.06) > 0.06)
         issues.push({ cause: 'parapet landing', x, z, at: [p.x, p.y, p.z] })
     }
+    // A jump onto the side of a short handrail can catch the body
+    // while both shoes are still over the pavement. Release mid-jump.
+    for (const [x, z, angle, release] of [
+      [345.83, 144.68, 9, 0.39],
+      [345.83, 144.68, 15, 0.3],
+      [306.98, 135.8, 22, 0.51],
+      [306.98, 135.8, 22, 0.21],
+      [346.34, 143.54, 13, 0.1],
+    ]) {
+      for (const hz of [24, 60, 120]) {
+        game.go({ x, z, yaw: (angle * Math.PI) / 12 })
+        game.jump()
+        for (let i = 0; i < hz * 2; i++) tick(i < Math.round(hz * release) ? 1 : 0, true, 1 / hz)
+        if (!p.grounded || blocked() || p.y - space.supportHeight(p.x, p.z, p.y, 0.06) > 0.06)
+          issues.push({ cause: 'SECB guard landing', x, z, hz, at: [p.x, p.y, p.z] })
+      }
+    }
     // Step off the west side of the RCB 6100 staircase and double back.
     // The landing must support both feet beside the lowest tread.
     for (const hz of [24, 60]) {
@@ -805,6 +822,7 @@ try {
       [97.584, 2.179, -19.569], // Strand Hall ribbon
       [-178.342, -5.08, -18.689], // Library vestibule
       [308.08, -6.433, 142.02], // Science entrance glazing
+      [307.65, -6.334, 141.96], // Recessed west door, with body clearance
       [558.2, 16, -195.9], // Water tower
       [123.88, 2.22, 23.55], // Observatory
       [-283.143, -11.758, 8.891], // Rotunda stair abutment
@@ -1395,7 +1413,7 @@ try {
       [-178.342, -14.875, -5.08, -2.494, 0],
       [-10.388, 65.076, 2.08, 5.33, 1.412],
       [97.18, -19.569, 2.179, 5.322, Math.PI],
-      [307.65, 141.96, -6.433, -2.962, -0.12],
+      [307.32, 141.96, -6.334, -2.962, -0.12],
     ]) {
       for (const mode of ['first', 'third']) {
         p.groundView = mode

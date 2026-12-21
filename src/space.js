@@ -259,7 +259,10 @@ function ledgeContact({ x, z, y }, radius) {
 // Settle a glancing landing at walking speed. The motor checks the step
 // against the surrounding walls, just as it does for a manual step.
 export function ledgeStep(p, radius, dt) {
-  if (p.y - footing(p.x, p.z, p.y) <= maxStepDown) return
+  const drop = p.y - footing(p.x, p.z, p.y)
+  // Walking off a low wall is allowed. Only pull the heels onto its
+  // edge after the player stops, so a running jump can still clear it.
+  if (drop <= footClearance || (drop <= maxStepDown && (p.vx || p.vz))) return
   const edge = ledgeContact(p, radius)
   if (!edge) return
   const scale = Math.min(1, (dt * 2) / Math.hypot(edge.dx, edge.dz))

@@ -88,7 +88,8 @@ export function outdoorInteraction(p) {
   for (const a of entrances) {
     if (Math.abs(p.y - a.y) > 1.52) continue
     const d = drag(p, a.x, a.z)
-    if (d < range) {
+    // A raised porch can be within reach from the wrong side of a rail.
+    if (d < range && (!a.onLanding || a.onLanding(p))) {
       range = d
       hint = { type: 'door', text: 'Enter ' + a.title.split(/\s+\//)[0], target: a }
     }
@@ -193,6 +194,7 @@ export function explorer({ camera, atlas, data, walking, setFloor, outfit, setti
         t !== 'roof' &&
         t !== 'bridge' &&
         t !== 'grandstand' &&
+        id !== '1084905106' && // SECB has solid walls inset from the roof above the porch.
         id !== '87234462' &&
         id !== '87234465' &&
         id !== '32526868' &&
@@ -389,7 +391,9 @@ export function explorer({ camera, atlas, data, walking, setFloor, outfit, setti
     // the door if the path stays clear of rails and drops.
     const target = place.start && !clearWalk(place.start, place.x, place.z) ? place.start : place
     const [x, z] = nearby(target.x, target.z, place.y)
-    locate(x, z, place.yaw, -0.17, p.groundView, footing(x, z, place.y))
+    // Turn along the walkway where the landing faces a guard.
+    const yaw = (door || place.door || place.start)?.exitYaw ?? place.yaw
+    locate(x, z, yaw, -0.17, p.groundView, footing(x, z, place.y))
     p.arrival = 0.3
   }
   function go(item, fromDoor = null, guide = null) {
@@ -1060,7 +1064,12 @@ export function explorer({ camera, atlas, data, walking, setFloor, outfit, setti
       }
       if (p.grounded && !p.plan) {
         const balance = ledgeStep(p, radius, sub)
-        if (balance) move(balance.x, balance.z, radius)
+        if (balance && !move(balance.x, balance.z, radius)) {
+          // A higher section of a sloping rail can block the diagonal.
+          // Settle across the rail even if we cannot step along it.
+          if (balance.x !== p.x) move(balance.x, p.z, radius)
+          if (balance.z !== p.z) move(p.x, balance.z, radius)
+        }
       }
       jump = Math.max(0, jump - sub)
     }

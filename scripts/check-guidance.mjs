@@ -31,6 +31,10 @@ try {
       ['Clinic stairhead', { x: 188.45, z: -64.91, y: 3.124 }],
       ['ASB north bay', { x: 243, z: 75.64 }],
       ['ASB east walk', { x: 248, z: 86.69 }],
+      ['Classroom aisle', { x: 365.7, z: 144.2 }],
+      ['North stalls', { x: 349.34, z: 130.9 }],
+      ['West pavement', { x: 296.83, z: 137.88 }],
+      ['Classroom steps', { x: 306.9, z: 131.4 }],
       ['Science Road', { x: 298.02, z: 195.55, y: -10.43 }],
       ['South Sciences stairs', { x: -126.55, z: 230.2 }],
       ['South Sciences road', { x: -58.7, z: 232 }],
@@ -383,6 +387,10 @@ try {
       test('Inside rain garden', 'BLU-100/9920', { hz, fast: true })
     }
     for (const hz of [24, 60]) {
+      test('Classroom aisle', 'SECB-100/1010', { hz, door: [346.17, 142.27], limit: 70 })
+      test('North stalls', 'SECB-100/1014', { hz, fast: true, door: [346.17, 142.27], limit: 35 })
+      test('West pavement', 'SECB-100/1014', { hz, door: [306.51, 142.27], limit: 65 })
+      test('Classroom steps', 'SECB-100/1011', { hz, fast: true, door: [306.51, 142.27], limit: 43 })
       test('South Sciences stairs', 'point/south-sciences-west', { hz, limit: 37 })
       test('South Sciences stairs', 'SSB-02/6176', { hz, limit: 90, door: [-115.05, 205.36] })
       test('South Sciences stairs', 'SSB-03/7121', { hz, fast: true, limit: 125, door: [-115.05, 205.36] })

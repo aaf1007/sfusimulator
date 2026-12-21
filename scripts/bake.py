@@ -161,12 +161,11 @@ shelf(264,-68,304,8,exchange,12)
 shelf(252,-48,260,-16,np.interp(X,[252,260],[4.57,4.10])-.87*np.clip((-Z-36)/20,0,1),4)
 shelf(244,-12,272,4,promenade-.079,4)
 shelf(244,8,264,32,4.63+.57*np.clip((Z-8)/12,0,1),16)
-# Modular teaching block and the two adjacent approaches.
-shelf(304,125,349,158,-6.712,4)
-# The eastern entry opens onto the striped end of East Lot. Keep the
-# landing nearly flush and blend into the surveyed grade between aisles.
-shelf(344,128,352,152,-6.46-.02*np.maximum(0,X-348),8)
-shelf(304,137,313,151,-6.549,5)
+# Keep the ground beneath the SECB porches at parking grade. The
+# walkable landings, stairs and incline are separate surfaces.
+shelf(304,128,332,156,np.interp(Z,[128,136,144,156],[-6.96,-7.11,-7.2,-7.2]),6)
+shelf(300,136,300,140,-6.4,4)
+shelf(336,128,356,156,np.interp(Z,[128,136,144,152,156],[-7.08,-7.23,-7.38,-7.30,-7.21]),8)
 # Keep the uphill lawn clear of the ASB bike rack. Cut the bank back
 # from the lower walk and the last step by the north doors.
 shelf(208,64,220,64,2.06,4)
