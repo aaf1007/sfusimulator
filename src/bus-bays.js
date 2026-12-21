@@ -20,8 +20,8 @@ export const busBays = [
     stop: '53096',
     route: 'R5  N35',
     subtitle: 'R5 · Burrard Station, N35 · Downtown',
-    pole: [274.2, -24.1],
-    approach: [274.2, -21.84],
+    pole: [274.86, -24.1],
+    approach: [274.86, -21.84],
     link: 'west',
   },
   {
@@ -30,8 +30,8 @@ export const busBays = [
     stop: '52807',
     route: '143',
     subtitle: '143 · Burquitlam Station',
-    pole: [282.28, -17.62],
-    approach: [282.28, -15.37],
+    pole: [282.87, -17.62],
+    approach: [282.87, -15.37],
     link: 'west',
   },
   {

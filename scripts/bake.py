@@ -71,7 +71,6 @@ shelf(-312,-24,-256,24,-13.4,6)
 shelf(-45,-84,50,-72,-3.86,5)
 shelf(70,-12,113,12,.84,3)
 shelf(111,-51,265,55,2.12,4)
-shelf(280,-74,306,-4,3.07,7)
 shelf(130,-67,247,-53,2.12,8)
 # Follow the three terraces on the approach to the science blocks.
 shelf(72,31,100,72,1.926,3)
@@ -152,6 +151,16 @@ shelf(148,-60,176,-56,4.2,4)
 shelf(180,-60,192,-32,4.19-1.17*np.clip((X-176-(Z+52)*.55)/16,0,1),4)
 shelf(196,-56,252,-32,3.057+1.51*np.clip((Z+60)/28,0,1),8)
 shelf(188,-64,192,-64,3.017,4)
+# SFU Exchange. Hold the loading lanes level across the wheel tracks.
+# The grade falls north toward Blusson and rises again onto East Walk.
+exchange=np.interp(Z,[-68,-56,-48,-40,-16,-12,-8,0,8],
+                     [3.06,3.72,3.83,3.92,3.92,3.97,3.99,4.01,4.54])
+shelf(264,-68,304,8,exchange,12)
+# Tie the west platform into the pavement beside the theatre. Keep
+# the terrain below the last slab and match its edge on University High.
+shelf(252,-48,260,-16,np.interp(X,[252,260],[4.57,4.10])-.87*np.clip((-Z-36)/20,0,1),4)
+shelf(244,-12,272,4,promenade-.079,4)
+shelf(244,8,264,32,4.63+.57*np.clip((Z-8)/12,0,1),16)
 # Modular teaching block and the two adjacent approaches.
 shelf(304,125,349,158,-6.712,4)
 # The eastern entry opens onto the striped end of East Lot. Keep the

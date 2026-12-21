@@ -107,10 +107,10 @@ export function street(items) {
   // Cross the mouths of the loading lanes into the exchange, keeping
   // the paint on the ground as it climbs toward East Campus Road.
   const lines = [
-    [278.65, -43.18, PI / 2, 30.2],
-    [268.9, -12.42, PI / 2 + 0.43, 9.7],
-    [277.68, -12, PI / 2, 7.92],
-    [285.67, -12, PI / 2, 7.92],
+    [276.56, -42.6, PI / 2 + 0.017, 27.92],
+    [270.59, -7.3, -0.538, 14.2],
+    [282.56, -6.34, 0.011, 14.13],
+    [290.48, -6.31, 0.011, 14.17],
     // Gaglardi Way. The northern pair sits below the deck, beyond the
     // street furniture pass that checks only the upper walking surface.
     [-298.97, -16.49, PI / 2 - 0.044, 6.7],

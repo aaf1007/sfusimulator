@@ -73,7 +73,7 @@ try {
       { level: 'Rotunda upper', x: -280, y: -6, z: 15.1 },
       { level: 'Rotunda north landing', x: -281.03, y: -13.4, z: -19.21 },
       { level: 'Rotunda south landing', x: -276, y: -13.4, z: 19.422 },
-      { level: 'transit bay', x: 263.7, y: 2.12, z: -19.7 },
+      { level: 'transit bay', x: 263.7, y: 4.15, z: -19.7 },
     ]) {
       const { x, y, z, level } = a
       // For a door under a terrace, connect to the grid outside the

@@ -148,6 +148,19 @@ try {
         }
       }
     }
+    // Cross both kerb ramps on each Exchange platform without
+    // steering off the narrow strip beside the shelter and stop pole.
+    for (const x of [264.18, 275.41, 283.37, 291.42]) {
+      for (const northbound of [true, false]) {
+        game.go({ x, z: northbound ? -10 : -46, yaw: northbound ? 0 : Math.PI })
+        ensure(game.mount(2), 'Could not skate onto an Exchange platform')
+        const direction = northbound ? -1 : 1
+        const end = northbound ? -44 : -10
+        for (let i = 0; i < 540 && (end - p.z) * direction > 0; i++) step(1, { z: 1 })
+        ensure((end - p.z) * direction <= 0 && Math.abs(x - p.x) < 0.4, 'Wheel caught on an Exchange platform')
+        game.mount(0)
+      }
+    }
     // Approach Applied Sciences both along the surveyed diagonal
     // from East Lot and straight down the centre of the entrance walk.
     for (const [z, yaw] of [
