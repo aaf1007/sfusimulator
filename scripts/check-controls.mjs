@@ -238,8 +238,40 @@ try {
     }
     await phone.keyboard.press('KeyF')
     await phone.waitForFunction(() => qa.game.p.mode !== 'fly')
+
+    // Lift the action thumb before the stick. Chromium can omit the
+    // compatibility click when the action was the first finger down.
+    await phone.evaluate(() => {
+      const door = qa.entrances.find((d) => d.level === 'SECB-100' && d.x > 340)
+      qa.game.go({ x: door.x, y: door.y, z: door.z, yaw: door.yaw })
+    })
+    for (const firstAction of [true, false]) {
+      await phone.waitForFunction(
+        (type) => qa.ui.active() && qa.game.p.hint?.type === type && !document.querySelector('.interact').hidden,
+        firstAction ? 'door' : 'exit',
+        { timeout: 5000 },
+      )
+      const action = await center('.interact', 2)
+      if (firstAction) {
+        await dispatch('touchStart', [action])
+        await dispatch('touchMove', [{ ...action, x: width / 2, y: height / 2 }])
+        await dispatch('touchEnd', [])
+        await dispatch('touchStart', [action])
+        await dispatch('touchCancel', [])
+        assert.equal(await phone.evaluate(() => qa.ui.active() && !qa.game.p.level), true)
+      }
+      await dispatch('touchStart', [firstAction ? action : stick])
+      await dispatch('touchStart', [stick, action])
+      await dispatch('touchEnd', [action])
+      await phone.waitForFunction(
+        (level) => qa.ui.active() && qa.game.p.level === level,
+        firstAction ? 'SECB-100' : null,
+        { timeout: 5000 },
+      )
+      await dispatch('touchEnd', [])
+    }
   }
-  console.log('Second-finger pause, stick handoff and simultaneous flight controls passed in both orientations')
+  console.log('Two-thumb entry, exit, pause, stick handoff and flight controls passed in both orientations')
 
   await phone.locator('.locator[data-act=map]').tap()
   for (const [width, height] of [

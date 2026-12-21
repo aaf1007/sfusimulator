@@ -460,14 +460,30 @@ export function interfaceUI({
         return false
     }
   }
-  // Only the primary touch gets a synthetic click. Allow another finger to
-  // open the pause menu and choose an action while the first holds the stick.
+  // Touching the stick after pressing Interact can suppress the native
+  // click. Handle the action thumb's release in either order, exactly once.
+  const touchAction = 'ontouchend' in hint
+  if (touchAction) {
+    hint.addEventListener('touchend', (event) => {
+      event.preventDefault()
+      if (!active()) return
+      for (const { clientX, clientY } of event.changedTouches) {
+        if (hint.contains(document.elementFromPoint(clientX, clientY))) {
+          hint.click()
+          return
+        }
+      }
+    })
+  }
+  // A second thumb can still open the menu and choose an action while
+  // the first holds the stick, even on pointer-only touchscreens.
   document.addEventListener('pointerup', (event) => {
     if (event.pointerType !== 'touch' || event.isPrimary) return
     const button = event.target.closest(
       '#hud button[data-act], .tools button[data-act], .pause button[data-act], .dismiss',
     )
-    if (!button || !button.contains(document.elementFromPoint(event.clientX, event.clientY))) return
+    if (!button || (touchAction && button === hint)) return
+    if (!button.contains(document.elementFromPoint(event.clientX, event.clientY))) return
     event.preventDefault()
     button.click()
   })
