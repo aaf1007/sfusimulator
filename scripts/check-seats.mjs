@@ -53,6 +53,11 @@ try {
       for (const r of zone.rooms) {
         const seats = I.studentSeats.filter((s) => s.room === r)
         const name = [id, r.id].join('/')
+        if (r.usable && seats.length) {
+          const [x, , z] = I.visitRoom(r)
+          const gap = Math.min(...seats.map((s) => Math.hypot(x - s.x, z - s.z)))
+          if (gap < 0.5) bad.push([name, 'arrived against a chair', gap])
+        }
         const expected = walkUpSeats.get(name)
         if (expected && seats.length !== expected) bad.push([name, 'seat count', seats.length, expected])
         if (r.b === 'AQ' && ['5030', '5037'].includes(r.id)) {
