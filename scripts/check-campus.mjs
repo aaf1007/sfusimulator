@@ -248,10 +248,40 @@ try {
       [-74.175, -66.33, -74.175, -82.149],
       ...approaches,
       [0, -66.846, 0, -109.2],
-      [0, -97.49, -18.907, -97.49],
+      // From the court, the east flight, landing and narrow flight descend
+      // to the red-level lane. It stays below the blue gallery as far as
+      // the Images Theatre entrance.
+      ...along([
+        [0, -92.682],
+        [-6.29, -92.682],
+        [-6.29, -97.6],
+      ]),
+      ...along([
+        [-6.29, -97.6],
+        [-6.29, -99.6],
+        [-19.6, -99.6],
+        [-19.6, -97.216],
+      ]).map((line) => [...line, undefined, -3.9]),
+      [-19.6, -97.216, -20.3, -97.216],
       [-19.22, -97.49, -19.22, -89.32],
-      [-7.176, -106.302, 8.01, -106.302],
-      [8.01, -106.302, 8.01, -96.751],
+      // Only the east end of the blue gallery opens onto the court.
+      ...along([
+        [-7.52, -104],
+        [-7.52, -99.644],
+        [-20.5, -99.644],
+      ]),
+      // The lab's west wall bounds the court. Its roof is the Education
+      // terrace, with stairs from the court and to the AQ parapet.
+      [-7.176, -106.302, 7.5, -106.302],
+      [7.5, -106.302, 7.5, -96.751],
+      ...along([
+        [0, -91],
+        [12, -91],
+        [12, -97.924],
+        [17.5, -97.924],
+      ]),
+      [9.6, -106.5, 9.6, -93.6],
+      [12, -91, 12, -68.6],
       [3.88, -107.744, 3.88, -138.969],
       [-86.959, -63.519, -79.257, -63.519],
       [-79.711, -63.519, -79.711, -22.451],
