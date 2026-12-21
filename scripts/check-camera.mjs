@@ -1,5 +1,6 @@
-// Follow camera at posts and piers: turning while sprinting sideways,
-// uneven mouse turns, standing still and the framing of a meeting.
+// Follow camera at posts and piers: sprinting or walking sideways from
+// rest while turning, uneven mouse turns, standing still, arrivals and the
+// framing of a meeting.
 import assert from 'node:assert/strict'
 import { launch, site } from './browser.mjs'
 
@@ -39,40 +40,33 @@ try {
       ['red gallery', -6.31, -99.7, 0, -6.33],
       ['blue gallery', -13, -99.62, 0, -3.51],
     ]
-    // Turn while sprinting sideways. A pillar passed mid-turn must not
-    // throw the arm back out, and once the sprint is under way the
-    // arm must not jump in either. A sprint started from rest right
-    // beside a post, or stopped dead by a wall, can still need a cut.
+    // Sprint or walk sideways from rest, turning or not, at steady and
+    // uneven frame rates. A pillar passed mid-turn must not throw the arm
+    // back out, and no frame may jump it in either: not the first steps
+    // beside a post, nor a dead stop against a wall.
     let sprints = 0
-    for (const [name, x, z, yaw, y] of spots)
-      for (const hz of [20, 24, 60])
-        for (const zoom of [4.21, 7.76])
-          for (const turn of [-Math.PI, -Math.PI / 2, Math.PI / 2, Math.PI])
-            for (const side of [-1, 1]) {
-              place(x, y, z, yaw, zoom)
-              const dt = 1 / hz
-              const frames = []
-              for (let i = 0; i < hz * 3; i++) {
-                const previous = p.distance
-                p.yaw += turn * dt
-                step(dt, side, 0, true)
-                frames.push({ change: p.distance - previous, speed: Math.hypot(p.vx, p.vz) })
-                if (lens()) issues.push({ cause: 'lens in wall', name, hz, zoom, turn, side, i })
+    for (const fast of [true, false])
+      for (const [name, x, z, yaw, y] of spots)
+        for (const hz of [20, 24, 60, 0])
+          for (const zoom of [4.21, 7.76])
+            for (const turn of [-Math.PI, -Math.PI / 2, 0, Math.PI / 2, Math.PI])
+              for (const side of [-1, 1]) {
+                place(x, y, z, yaw, zoom)
+                let t = 0
+                for (let i = 0; t < 3 - 1e-8; i++) {
+                  const dt = 1 / (hz || [60, 30, 20, 24][i % 4])
+                  const previous = p.distance
+                  p.yaw += turn * dt
+                  step(dt, side, 0, fast)
+                  const change = p.distance - previous
+                  const where = { name, fast, hz, zoom, turn, side, i, change }
+                  if (lens()) issues.push({ cause: 'lens in wall', ...where })
+                  if (change > 1) issues.push({ cause: 'arm released too fast', ...where })
+                  if (-change > 1) issues.push({ cause: 'arm pulled in too fast', ...where })
+                  t += dt
+                }
+                sprints++
               }
-              // Frames near a sudden stop against a wall are exempt.
-              const span = Math.ceil(0.25 * hz)
-              const stopped = frames.map((f, i) =>
-                frames.slice(Math.max(0, i - span), i).some((g) => f.speed < 0.5 * g.speed),
-              )
-              const nearStop = (i) => stopped.slice(Math.max(0, i - span), i + span + 1).some(Boolean)
-              for (const [i, { change }] of frames.entries()) {
-                const where = { name, hz, zoom, turn, side, i, change }
-                if (change > 1) issues.push({ cause: 'arm released too fast', ...where })
-                if (-change > 1 && i * dt >= 0.2 && !nearStop(i))
-                  issues.push({ cause: 'arm pulled in too fast', ...where })
-              }
-              sprints++
-            }
     // Hold still after uneven mouse turns and a flick. The arm settles
     // and then stays put, without breathing in and out.
     for (const [name, x, z, yaw, y] of spots)
@@ -95,6 +89,20 @@ try {
             if (drift > 0.002)
               issues.push({ cause: 'arm moves while standing', name, hz, zoom, look, drift })
           }
+    // An arrival settles the camera. It must not move once frames resume.
+    for (const [name, x, z, yaw, y] of spots)
+      for (const zoom of [4.21, 7.76]) {
+        p.groundView = 'third'
+        p.zoom = zoom
+        game.go({ x, y, z, yaw, pitch: -0.17 })
+        const settled = p.distance
+        let drift = 0
+        for (let i = 0; i < 60; i++) {
+          step(1 / 60)
+          drift = Math.max(drift, Math.abs(p.distance - settled))
+        }
+        if (drift > 0.01) issues.push({ cause: 'arrival view drifts', name, zoom, settled, drift })
+      }
     // A meeting chooses its view with a settled camera. The same view
     // must hold, with face and name on screen, once the frames resume.
     const V = camera.position.constructor
@@ -125,7 +133,7 @@ try {
     return { sprints, meetings, issues }
   })
   console.log({ sprints, meetings, failures: issues.length })
-  assert.equal(sprints, 288)
+  assert.equal(sprints, 960)
   assert.equal(meetings, 24)
   assert.deepEqual(errors, [])
   assert.deepEqual(issues.slice(0, 6), [])

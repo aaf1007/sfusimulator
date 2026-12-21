@@ -400,15 +400,20 @@ export function cameraDistance(
       sweep.vx = following.vx + dir.z * swing
       sweep.vz = following.vz - dir.x * swing
       const motion = Math.max(sweep.turn, lateral / pullInSpeed)
-      sweep.spread = Math.max(motion, Math.min(t / 3, 0.24))
+      // A sprint from rest is still gaining speed while a short arm pulls
+      // in, so it needs less room there. A long arm needs room for about
+      // sprinting speed against the pull-in speed.
+      sweep.spread = Math.max(motion, Math.min(t / 1.2, 0.4, 0.15 * (limit - end)))
       const width = (limit - end) * sweep.spread
       const gap = wallClearance(x, y, z, below, width, false, sweep)
       // Only rate-limit the approach. Actual obstructions always stop
       // the lens immediately, including floors and ceilings below.
       if (gap === 0) return Math.max(0.05, end)
       if (gap < width) {
-        // Extra room for a possible sidestep should never force a close-up.
-        const approach = Math.max(4, end + gap / sweep.spread)
+        // Room for a sidestep from rest can bring the camera in, but never
+        // into a close-up. Settled and steady frames keep the same room,
+        // so a view chosen with a settled camera holds once frames resume.
+        const approach = Math.max(1.3, end + gap / sweep.spread)
         const reach = Math.min(approach, end + gap / motion)
         limit = Math.min(limit, Math.max(shortest, reach))
       }
