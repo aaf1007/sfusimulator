@@ -37,6 +37,10 @@ try {
     tick(0)
     tick()
     check(ui.active() && p.grounded, 'play from slot 1 without jumping')
+    const key = () => document.querySelector('.interact kbd').innerText
+    const help = document.querySelector('.instructions')
+    check(help.innerText.toLowerCase().includes('left stick'), 'controller hints from the first button')
+    check(key() === 'X', 'interact key after controller start')
     tick(0, false)
     tick(9)
     tick()
@@ -97,6 +101,35 @@ try {
     check(!p.grounded, 'jump')
     tick(0, false)
     game.go({ x: 154.8, z: -57.94, yaw: -Math.PI / 2 })
+    tick()
+    tick()
+    const keyboard = () => {
+      const key = { code: 'ArrowRight', bubbles: true }
+      document.body.dispatchEvent(new KeyboardEvent('keydown', key))
+      document.body.dispatchEvent(new KeyboardEvent('keyup', key))
+    }
+    check(!document.querySelector('.interact').hidden && key() === 'X', 'controller bench prompt')
+    keyboard()
+    pad.axes[0] = 0.1
+    tick()
+    check(key() === 'E', 'keyboard takes over despite idle stick drift')
+    pad.axes[0] = 0
+    tick(3)
+    tick(3, false)
+    check(key() === 'X', 'controller button restores the same prompt')
+    pad.connected = false
+    tick()
+    check(key() === 'X', 'second connected controller keeps the prompt')
+    other.connected = false
+    tick()
+    check(key() === 'E', 'disconnect restores keyboard help')
+    pad.connected = true
+    tick()
+    check(key() === 'E', 'idle reconnect does not take over')
+    pad.axes[2] = 0.4
+    tick()
+    pad.axes[2] = 0
+    check(key() === 'X', 'right stick restores controller help')
     for (const alreadyMoving of [true, false]) {
       tick()
       check(p.hint?.type === 'seat', 'maple bench in reach')

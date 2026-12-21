@@ -509,6 +509,12 @@ body:not(.playing) .open-menu,
   height: 22px;
   width: 22px;
 }
+#hud[data-input='pad'] .interact kbd {
+  background: #2359b6;
+  color: white;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
 .interact i svg {
   width: 15px;
   height: 15px;
@@ -622,7 +628,7 @@ body:not(.playing) .open-menu,
   .tools {
     right: max(14px, env(safe-area-inset-right));
   }
-  .interact kbd {
+  #hud:not([data-input='pad']) .interact kbd {
     display: none !important;
   }
   .locator {

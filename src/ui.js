@@ -730,8 +730,14 @@ export function interfaceUI({
     const q = waypoint()
     chart.radar(p, q)
   }
+  function inputDevice(method) {
+    hud.dataset.input = method
+    hint.querySelector('kbd').textContent = method === 'pad' ? 'X' : 'E'
+    lesson.input(method)
+  }
   return {
     active,
+    inputDevice,
     tutorial: lesson,
     games: hub,
     tick: hub.tick,
