@@ -62,6 +62,14 @@ try {
       ['Visitor drive', { id: 'road', title: 'Visitor drive', x: -478.48, z: -19.29, y: -13.485 }],
       ['Covered walk', { id: 'bridge', title: 'Covered walk', x: -486.9, z: -26.6, y: -9.35 }],
       ['Service lane', { id: 'lane', title: 'Service lane', x: -486.9, z: -26.6, y: -13.6 }],
+      ['G2 trackside', { id: 'g2-track', title: 'G2 trackside', x: -419.3, z: 85, y: -19.334 }],
+      ['G2 side flight', { id: 'g2-flight', title: 'G2 side flight', x: -421.79, z: 77.5, y: -18.64 }],
+      ...[
+        ['G2 stair foot', -421.79, 75.92, -19.287],
+        ['G2 side landing', -424.5, 80.45, -17.813],
+        ['G2 lookout deck', -419.3, 75.5, -15.251],
+        ['G2 lookout doors', -419.3, 75.5, -19.28],
+      ].map(([title, x, z, y]) => [title, { id: title, title, x, z, y, arrivalRadius: 0.48 }]),
     ])
     const guide = guidance(game, atlas, window.qa.walking),
       results = []
@@ -365,6 +373,19 @@ try {
         test(from, 'point/balcony', { hz, fast: true })
         test('point/balcony', from, { hz, fast: true })
       }
+    }
+    // The G2 side flight meets the stadium passage below the lookout deck.
+    // Round the foot of the stringer at field level, not via the G1 flight.
+    const lowerTurn = (p) => Math.abs(p.x + 421) < 0.45 && Math.abs(p.z - 75.75) < 0.35 && p.y < -19
+    for (const hz of [24, 60]) {
+      const options = { hz, fast: hz === 24, checkpoint: lowerTurn }
+      test('G2 stair foot', 'point/grandstand', { ...options, limit: 34 })
+      test('G2 side flight', 'point/grandstand', { ...options, limit: 35 })
+      test('G2 trackside', 'G2 stair foot', { ...options, limit: 13 })
+      test('G2 trackside', 'G2 side landing', { ...options, limit: 20 })
+      test('G2 side landing', 'G2 trackside', { ...options, limit: 18 })
+      test('G2 lookout doors', 'G2 lookout deck', { ...options, limit: 57 })
+      test('G2 lookout deck', 'G2 lookout doors', { ...options, limit: 57 })
     }
     // Approach lounges from the corridor and exhibits from around a partition.
     // At staffed desks the visitor stop must still work outside the counter.
