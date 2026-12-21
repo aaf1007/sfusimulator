@@ -145,6 +145,8 @@ try {
       ['AQ 2000', 'floor/AQ-02'],
       ['RCB 9000', 'floor/RCB-09'],
       ['AQ 2000 entrance', 'point/aq-halpern'],
+      ['ASB northeast', 'point/asb-northeast'],
+      ['ASB 9000 entrance', 'point/asb-northeast'],
       ['AQ Halpern', 'point/aq-halpern'],
       ['Halpern to AQ', 'point/aq-halpern'],
       ['RCB 9000 entrance', 'point/rcb-terrace'],
@@ -358,9 +360,12 @@ try {
           'biology-9000': 'Shrum Science Centre',
           'aq-halpern': 'Academic Quadrangle',
           'rcb-terrace': 'Robert C. Brown Hall',
+          'asb-northeast': 'Applied Sciences Building',
           'mbc-2000': 'Maggie Benston Centre',
         }[scene.key]
         check('door location', scene.title, game.place()[0], site)
+        if (scene.key === 'asb-northeast')
+          check('ASB entrance card', scene.title, scene.subtitle, 'Northeast doors · Applied Sciences Building')
         check('door prompt', scene.title, p.hint?.target?.guideName, scene.aliases)
         check('door marker', scene.title, hit(scene.x, scene.z, 3)?.id, scene.id)
         // The first-person arrival needs to show the sign above the doorway.

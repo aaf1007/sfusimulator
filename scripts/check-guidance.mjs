@@ -22,6 +22,8 @@ try {
       ['Strand court', { x: 77.6, z: -53.12, y: -2.851 }],
       ['Above Saywell west', { x: 75.52, z: -66.82, y: 2.083 }],
       ['Clinic stairhead', { x: 188.45, z: -64.91, y: 3.124 }],
+      ['ASB north bay', { x: 243, z: 75.64 }],
+      ['ASB east walk', { x: 248, z: 86.69 }],
       ['Science Road', { x: 298.02, z: 195.55, y: -10.43 }],
       ['South Sciences stairs', { x: -126.55, z: 230.2 }],
       ['South Sciences road', { x: -58.7, z: 232 }],
@@ -311,6 +313,8 @@ try {
       test('South Sciences stairs', 'SSB-02/6176', { hz, limit: 90, door: [-115.05, 205.36] })
       test('South Sciences stairs', 'SSB-03/7121', { hz, fast: true, limit: 125, door: [-115.05, 205.36] })
       test('South Sciences road', 'SSB-02', { hz, limit: 54, door: [-58.7, 226.34] })
+      test('ASB north bay', 'ASB-09/9700', { hz, door: [231.798, 75.64] })
+      test('ASB east walk', 'ASB-09/9700', { hz, fast: true, door: [231.798, 86.69] })
       test('Science Road', 'point/tasc-1-east', { hz, limit: 13 })
       test('Science Road', 'TASC1-7000/7006', { hz, fast: true, door: [289.44, 195.44] })
       test('South sidewalk', 'point/tasc-2-south', { hz, fast: true, limit: 27 })
