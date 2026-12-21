@@ -138,6 +138,50 @@ try {
     tick(0)
     check(!p.grounded, 'jump')
     tick(0, false)
+    // A controller can be moving on one stick when the other pad
+    // takes over. A new input on the unused stick should take it back.
+    game.go({ x: -132, z: 0, yaw: 0 })
+    pad.axes[0] = -0.8
+    tick()
+    other.axes[0] = 0.8
+    tick()
+    const straight = p.yaw
+    pad.axes[2] = 0.7
+    tick()
+    check(p.yaw < straight, 'fresh camera input while the same pad is already walking')
+    pad.axes[2] = 0
+    tick()
+    const directionKey = (type, code) =>
+      document.body.dispatchEvent(new KeyboardEvent(type, { code, bubbles: true }))
+    directionKey('keydown', 'KeyD')
+    for (let i = 0; i < 6; i++) tick()
+    check(p.vx > 2 && key() === 'E', 'WASD overrides contrary stick movement')
+    directionKey('keyup', 'KeyD')
+    for (let i = 0; i < 6; i++) tick()
+    check(p.vx < -1.5 && key() === 'X', 'releasing the keyboard returns control to the stick')
+    pad.connected = false
+    tick()
+    pad.axes[2] = 0.7
+    pad.connected = true
+    const still = p.yaw
+    for (let i = 0; i < 14; i++) tick()
+    check(p.yaw === still && Math.abs(p.vx) < 0.05, 'reconnecting with both sticks held stays still')
+    pad.axes[2] = 0
+    tick()
+    pad.axes[2] = 0.7
+    tick()
+    check(p.yaw < still && Math.abs(p.vx) < 0.05, 'one stick can resume while the other stays disarmed')
+    const turned = p.yaw
+    directionKey('keydown', 'ArrowLeft')
+    tick()
+    check(p.yaw > turned, 'arrow keys override the camera stick')
+    directionKey('keyup', 'ArrowLeft')
+    const keyed = p.yaw
+    tick()
+    check(key() === 'X' && p.yaw < keyed, 'camera stick resumes on key release')
+    pad.axes.fill(0)
+    other.axes.fill(0)
+    tick()
     game.go({ x: 154.8, z: -57.94, yaw: -Math.PI / 2 })
     tick()
     tick()
@@ -185,6 +229,21 @@ try {
       check(!p.seat, 'stand on the next push')
       pad.axes[1] = 0
     }
+    ui.act('fly')
+    for (const [button, code, sign] of [
+      [0, 'KeyZ', 1],
+      [1, 'Space', -1],
+    ]) {
+      tick(button)
+      directionKey('keydown', code)
+      for (let i = 0; i < 8; i++) tick()
+      check(p.mode === 'fly' && sign * p.vy < -1, code + ' overrides a held flight button')
+      directionKey('keyup', code)
+      for (let i = 0; i < 8; i++) tick()
+      check(sign * p.vy > 1, 'controller altitude resumes after releasing ' + code)
+      tick(button, false)
+    }
+    ui.act('fly')
     // Start the keyboard checks at rest, after the controller checks.
     game.go(qa.atlas.scenes[0])
     return checks
