@@ -129,10 +129,14 @@ export function mountExit(exit, coordinates) {
   const frame = 0x354049,
     edge = 0x59636a,
     metal = 0xc0bfb4
-  part(0, 1.198, 0.081, width + 0.135, 2.396, 0.085, frame)
+  // A door in a glazed wall uses the continuous view behind the frame.
+  // A separate pane competes with it for the single camera on phones.
+  if (!exit.door.foyer.glazed) {
+    part(0, 1.198, 0.081, width + 0.135, 2.396, 0.085, frame)
+    exitWindow(exit, point, leaves)
+  }
   part(0, 0.012, 0.145, width + 0.024, 0.024, 0.275, metal)
   part(0, 2.329, 0.132, width + 0.138, 0.172, 0.163, edge)
-  exitWindow(exit, point, leaves)
   for (let i = 0; i <= leaves; i++) {
     const u = leaf * i - radius
     part(u, 1.134, 0.141, 0.097, 2.246, 0.115, frame)

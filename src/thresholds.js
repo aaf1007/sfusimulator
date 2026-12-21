@@ -121,7 +121,7 @@ function destination({ level, x, z, gallery }) {
     case 'SWH-100':
       return [141.9, -109.39, 0]
     case 'BLU-100':
-      return z < -125 ? [243.91, -133.29, 3.53] : [240.59, z + 1.38, 3.73]
+      return [243.91, -133.29, 3.53]
     case 'RCB-06':
       return z < -140 ? [-80.91, -144.74, -Math.PI / 2] : [-77.79, -120.35, -Math.PI / 2]
     case 'RCB-07':

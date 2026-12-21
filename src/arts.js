@@ -485,8 +485,17 @@ export function arts(water) {
   entry('SWH-200', 'Saywell Hall', 193.246, lobby, -77.82, PI / 2, 2)
   entry('SWH-100', 'Saywell Hall', 142.886, lowest, -109.62, PI / 2, 2)
   entry('BLU-200', 'Blusson Hall', 254.991, lobby, -73.31, PI / 2, 2)
-  for (const z of [-103.26, -110.57, -97.02])
-    entry('BLU-100', 'Blusson Hall', gardenFacade - 0.489, lowest, z, -PI / 2, 1)
+  // The centre pair lines up with survey door 139 in the atrium plan.
+  // Fit the other two pairs between the timber posts on that same wall.
+  for (const [z, insideZ] of [
+    [-103.26, -104.43],
+    [-110.57, -110.93],
+    [-97.02, -98.19],
+  ]) {
+    const door = entry('BLU-100', 'Blusson Hall', gardenFacade - 0.489, lowest, z, -PI / 2, 1)
+    door.foyer = { x: 239.71, z: insideZ, label: 'Rain garden', glazed: true }
+    door.landing = [241.15, insideZ, -PI / 2]
+  }
   entry('BLU-100', 'Blusson Hall', 242.39, lowest, -136.531, PI, 2)
   const northDoor = entry('SWH-100', 'Saywell Hall  /  North', 139.7, lowest, -136.32, PI, 2)
   northDoor.guideName = 'Saywell north'

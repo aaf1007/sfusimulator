@@ -135,7 +135,16 @@ try {
         // A second exit on the far wall can be outside the render range.
         const pane = scene
           .getObjectsByProperty('name', 'View outside')
-          .find(({ position }) => Math.hypot(position.x - face.x, position.z - face.z) < 0.2)
+          .find(({ position, geometry, rotation }) => {
+            if (!door.foyer.glazed) return Math.hypot(position.x - face.x, position.z - face.z) < 0.2
+            const dx = position.x - face.x,
+              dz = position.z - face.z
+            return (
+              Math.abs(rotation.y - face.yaw) < 0.001 &&
+              Math.abs(dx * Math.sin(face.yaw) + dz * Math.cos(face.yaw)) < 0.2 &&
+              Math.hypot(dx, dz) + face.radius < geometry.parameters.width / 2
+            )
+          })
         check(pane?.material.map?.isRenderTargetTexture, 'Missing exterior through the glass')
       }
       if (p.hint?.type === 'exit') game.act()
@@ -183,6 +192,31 @@ try {
         game.update(1 / hz, 0, { x: 0, z: 1, rise: 0, fast: false })
       }
       return gap() < 0.19
+    }
+    // Walk along the atrium instead of immediately retracing the entry.
+    // A return shortcut by itself cannot serve the other garden doors.
+    const garden = entrances.filter((d) => d.level === 'BLU-100' && d.z > -120)
+    if (garden.length !== 3) issues.push(['BLU', 'Missing garden doors', garden.length])
+    for (const from of garden) {
+      for (const to of garden) {
+        if (to === from) continue
+        game.go({ x: from.x, y: from.y, z: from.z, yaw: from.yaw })
+        update(0.02)
+        game.act()
+        if (!to.foyer || p.level !== to.level || !walkTo(to.landing[0], to.landing[1])) {
+          issues.push(['BLU', 'Blocked atrium', from.z, to.z])
+          continue
+        }
+        p.yaw = to.yaw + Math.PI
+        update(0.02)
+        if (p.hint?.type !== 'exit' || p.hint.target !== to) {
+          issues.push(['BLU', 'Wrong garden exit', from.z, to.z])
+          continue
+        }
+        game.act()
+        if (p.plan || Math.hypot(p.x - to.x, p.z - to.z) > 0.15 || !forwardFromExit())
+          issues.push(['BLU', 'Wrong garden landing', from.z, to.z, p.x, p.z])
+      }
     }
     // Follow the path across the service lane and under the portico.
     // A second set of posts used to block the first turn at the eaves.

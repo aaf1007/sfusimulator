@@ -49,6 +49,7 @@ export function commonWindow(
   h = 2.54,
   frame = 0x454b49,
   lights = 0,
+  doors = [],
 ) {
   const { point, part } = F
   const [u, v] = point(0, 0.123)
@@ -62,15 +63,24 @@ export function commonWindow(
   part(0, center + h * 0.32, 0.169, length, 0.044, 0.069, frame)
   for (let i = 0; i <= n; i++) {
     const shift = (i / n - 0.5) * length
-    part(shift, center, 0.174, 0.067, h + 0.087, 0.131, frame)
-    part(shift - 0.019, center, 0.243, 0.021, h + 0.08, 0.016, 0x949085)
+    const [px, pz] = point(shift, 0.123)
+    const doorway = doors.some((d) => Math.hypot(d.x - px, d.z - pz) < d.radius + 0.06)
+    const trim = doorway ? 2.38 - bottom : 0
+    part(shift, center + trim / 2, 0.174, 0.067, h + 0.087 - trim, 0.131, frame)
+    part(shift - 0.019, center + trim / 2, 0.243, 0.021, h + 0.08 - trim, 0.016, 0x949085)
   }
   for (let i = 0; i < n; i++) {
     const [a, b] = point(length * ((i + 0.5) / n - 0.5), 0.24)
     addLight(a, b, 2.23, 5.57, 1.81, yaw, 2)
     addLight(a, b, 1.82, 3.43, 1.73, yaw)
   }
-  publicWindows.push({ u, v, center, h, panel, n, window: [x, z, yaw, length, clearance, elevation] })
+  const pane = { u, v, center, h, panel, n, window: [x, z, yaw, length, clearance, elevation] }
+  if (doors.length) {
+    const { outside, x, z } = doors[0]
+    panel.name = 'View outside'
+    pane.outside = { x: outside.x + u - x, z: outside.z + v - z }
+  }
+  publicWindows.push(pane)
 }
 // Project the window corners into homogeneous clip space. Clipping before
 // division handles the cases where the player is right against a pane, or
