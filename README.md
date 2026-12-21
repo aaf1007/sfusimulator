@@ -4,7 +4,7 @@ Explore Simon Fraser University’s Burnaby campus in a 3D browser game built wi
 
 [Quick start](#quick-start) · [Controls](#controls) · [Walk with friends](FRIENDS.md) · [Campus data](DATA.md) · [Developer guide](docs/development.md)
 
-https://github.com/user-attachments/assets/439c1b09-4a77-4b26-b0bf-83ba7fe1ba2e
+![SFU Simulator poster showing an avatar in a red jacket beside the reflecting pond in the Academic Quadrangle](docs/images/sfu-simulator-poster.webp)
 
 ## Quick start
 
