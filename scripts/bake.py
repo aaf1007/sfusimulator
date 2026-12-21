@@ -163,6 +163,22 @@ shelf(284,-84,292,-84,np.interp(X,[284,288,292],[2.55,3.13,3.07]),4)
 # Tie the west platform into the pavement beside the theatre. Keep
 # the terrain below the last slab and match its edge on University High.
 shelf(252,-48,260,-16,np.interp(X,[252,260],[4.57,4.10])-.87*np.clip((-Z-36)/20,0,1),4)
+# SFU Exchange north service lane and the unmarked crossing from Bay 1.
+# Hold the lower grade at the retaining wall. The narrow sidewalk above
+# it runs diagonally between grid points and has its own walking surface.
+lane_x=[248,256,260,264,268,272,276,280,284,288,292,300]
+# Keep both wheel tracks at the rear of the articulated bus level.
+for z,profile in [
+ (-68,[3.02,3.03,3.05,3.06,3.06,3.06,3.06,3.35,3.44,3.46,3.36,3.14]),
+ (-64,[3.41,3.58,3.47,3.48,3.44,3.43,3.46,3.5,3.63,3.57,3.43,3.24]),
+ (-60,[3.90,3.68,3.56,3.53,3.55,3.58,3.76,3.72,3.70,3.63,3.53,3.35]),
+ (-56,[3.96,3.70,3.67,3.77,3.91,3.83,3.82,3.79,3.74,3.66,3.59,3.46]),
+ (-52,[4.07,3.90,3.94,3.98,3.86,3.84,3.83,3.80,3.76,3.71,3.64,3.53]),
+ (-48,[4.24,4.11,4.09,3.89,3.86,3.85,3.85,3.82,3.79,3.74,3.69,3.56]),
+ (-44,[4.40,4.32,4.14,3.90,3.86,3.87,3.85,3.82,3.79,3.75,3.71,3.62]),
+ (-40,[4.54,4.51,4.22,3.92,3.92,3.92,3.92,3.92,3.79,3.78,3.76,3.67]),
+]:
+ shelf(248,z,300,z,np.interp(X,lane_x,profile),4)
 shelf(244,-12,272,4,promenade-.079,4)
 shelf(244,8,264,32,4.63+.57*np.clip((Z-8)/12,0,1),16)
 # Keep the ground beneath the SECB porches at parking grade. The
