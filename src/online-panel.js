@@ -364,7 +364,9 @@ export function onlinePanel(node, service, { close, meet, play, open }) {
         'friends',
       )
       b.setAttribute('aria-expanded', String(player.id === selected))
-      add(b, 'small', '', actor ? view.here(actor.pose) : 'Joining')
+      const match = state.round
+      const hiding = match?.kind === 'hide' && match.chasing && match.peer === player.id
+      add(b, 'small', '', actor ? view.here(actor.pose) : hiding ? 'Hiding' : 'Joining')
       b.insertAdjacentHTML('beforeend', icon('next'))
       if (selected === player.id) playerActions(player)
     }

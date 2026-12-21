@@ -277,6 +277,10 @@ try {
   await b.wait(() => net.frames.at(-1)?.peers.length === 1)
   assert.ok(await b.el('#world').isHidden())
   assert.equal(await a.el('#world').isVisible(), true)
+  await b.click('.match-banner')
+  const hider = b.el('.campus-person').filter({ hasText: aa })
+  await hider.getByText('Hiding', { exact: true }).waitFor()
+  await b.click('.dismiss')
   assert.equal(bystander.roster.length, 2)
   assert.ok(!bystander.messages.some((m) => m.type === 'round' || m.type === 'result'))
   // Close only the socket while its owner is hiding. The hosted client

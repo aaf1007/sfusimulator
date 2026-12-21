@@ -22,6 +22,13 @@ const publicPlayer = (p) => ({
 })
 const reasons = ['Harassment', 'Unsafe chat', 'Inappropriate board', 'Disruptive play', 'Other']
 
+// A throw carries the thrower's position. Check the round clock for each
+// packet, since acceptance, release and cancellation can fall between ticks.
+function hiddenRunner(viewer, now) {
+  const { round } = viewer
+  return round?.kind === 'hide' && round.chaser === viewer && now < round.release ? round.runner : null
+}
+
 export class Walk {
   constructor({ release, report }) {
     this.release = release
@@ -271,7 +278,7 @@ export class Walk {
     )
       return
     for (const q of this.players.values()) {
-      if (q !== p && q.canSee(p) && nearby(q.pose, p.pose, 45))
+      if (q !== p && q.canSee(p) && hiddenRunner(q, now) !== p && nearby(q.pose, p.pose, 45))
         q.send({
           type: 'throw',
           kind: m.kind,
@@ -290,8 +297,7 @@ export class Walk {
       if (p.invite) expireInvitation(p, now)
       if (p.round?.chaser === p) tickRound(p.round, now)
       // Visibility may change at the release time even if nobody moves.
-      const hiding = p.round?.chaser === p && p.round.kind === 'hide' && now < p.round.release
-      const hidden = hiding ? p.round.runner : null
+      const hidden = hiddenRunner(p, now)
       if (hidden !== p.hidden) {
         p.hidden = hidden
         this.dirty = true

@@ -118,6 +118,38 @@ test('Seekers get no hider position until the round opens, timeout goes to the h
   walk.tick(end)
   assert.equal(a.last('result').winner, b.id)
 })
+for (const kind of ['snow', 'ball']) {
+  test(`${kind} throws hide the runner's position from the seeker until release`, () => {
+    const { a, b, c, start, walk } = campus()
+    const { release } = start('hide')
+    const shot = { type: 'throw', kind, velocity: [1, 2, 10] }
+    // Throws can arrive before the next movement broadcast, at either end of the hold.
+    b.send(shot, 201)
+    assert.equal(a.last('throw'), undefined)
+    assert.deepEqual(c.last('throw').origin, [1, 1.55, 0])
+    walk.tick(300)
+    c.send(shot, 400)
+    assert.equal(a.last('throw').id, c.id)
+    a.move(at(0), release - 800)
+    b.move(at(8), release - 800)
+    b.send(shot, release - 600)
+    assert.equal(a.last('throw').id, c.id)
+    assert.deepEqual(c.last('throw').origin, [8, 1.55, 0])
+    b.send(shot, release)
+    assert.equal(a.last('throw').id, b.id)
+    assert.deepEqual(a.last('throw').origin, [8, 1.55, 0])
+  })
+}
+
+test('Ending hide and seek before release immediately restores throws', () => {
+  const { a, b, start, walk } = campus()
+  const { invitation } = start('hide')
+  walk.tick(300)
+  a.send({ type: 'cancel', invitation }, 400)
+  b.send({ type: 'throw', kind: 'snow', velocity: [1, 2, 10] }, 401)
+  assert.equal(a.last('throw').id, b.id)
+})
+
 for (const reason of ['flight', 'ride', 'teleport', 'disconnect', 'blocked', 'indoors']) {
   test(reason + ' ends a chase without a winner', () => {
     const { a, b, start, walk } = campus()
