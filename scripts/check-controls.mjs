@@ -108,7 +108,18 @@ try {
     pad.axes.fill(0)
     tick()
     check(Math.abs(p.yaw - original) < 1e-6, 'held stick cannot recapture a released camera')
+    pad.connected = false
+    tick()
+    tick()
+    check(Math.abs(p.yaw - original) < 1e-6, 'disconnect does not wake another held stick')
     other.axes.fill(0)
+    tick()
+    other.axes[2] = 0.63
+    tick()
+    check(p.yaw !== original, 'fresh movement takes over after disconnect')
+    other.axes.fill(0)
+    pad.connected = true
+    tick()
     other.buttons[9].pressed = true
     tick()
     check(ui.paused(), 'second controller opens the map')
