@@ -416,6 +416,8 @@ function classroom(r, F, high, look) {
     if (arranged || h - l < 2.21) continue
     // Leave a continuous aisle behind the single row in shallow AQ labs.
     if (lab && d < 2) v = 0.61
+    // The rear columns in Chemistry narrow the aisle behind the last bench.
+    if (r.b === 'SCC' && r.id === 'C9058') v -= 0.24
     if (small && !lab) {
       if (clear((l + h) * 0.5, v, Math.min(2.31, (h - l) * 0.46)))
         desk(F, (l + h) * 0.5, v, Math.min(2.31, (h - l) * 0.46), 0, false, 0xa87848, r)

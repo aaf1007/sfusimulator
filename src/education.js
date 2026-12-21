@@ -112,7 +112,8 @@ export function educationComputers(room, F, coordinates, chairs) {
   bank(9.881, -98.08, PI / 2, 5, 0.983)
   bank(12.986, -93.454, PI, 4, 1.027)
   bank(15.998, -91.681, PI / 2, 2, 0.878)
-  bank(20.773, -94.806, -PI / 2, 9, 0.921)
+  // Leave space to turn between the last two workstations at the corner.
+  bank(20.773, -95.59, -PI / 2, 9, 0.86)
   bank(18.733, -90.409, PI, 5, 0.867)
   const work = coordinates(15.134, -97.383, 0),
     { part } = work
