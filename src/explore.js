@@ -1153,6 +1153,7 @@ export function explorer({ camera, atlas, data, walking, setFloor, outfit, setti
       viewDir.set(Math.sin(orbit) * Math.cos(pitch), -Math.sin(pitch), Math.cos(orbit) * Math.cos(pitch))
       const d = cameraDistance(focus, viewDir, indoor?.reach ?? p.zoom, 0.44, {
         stairs: indoor?.proximity,
+        dt,
         following: p.plan ? null : p,
       })
       p.distance = Math.min(d, ease(p.distance, d, 10, dt))

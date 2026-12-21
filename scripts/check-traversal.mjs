@@ -169,12 +169,15 @@ try {
     // Turn beside the balcony column and the Blusson pier, then sprint
     // sideways past a second pier. The camera must get close to the
     // player at each obstruction and clear it again without a hard cut.
-    for (const hz of [24, 60]) {
+    for (const hz of [20, 24, 60]) {
       const dt = 1 / hz
-      for (const { x, z, y, yaw, run, railing } of [
+      for (const { x, z, y, yaw, run, railing, recovery = 3.9 } of [
         { x: -163, z: 14.5, y: -2.688, yaw: Math.PI, railing: 15.966 },
         { x: 274.7, z: -69, y: 3.12, yaw: 0 },
-        { x: 259, z: -70, y: 3.12, yaw: 0, run: true },
+        { x: 259, z: -70, y: 3.12, yaw: 0, run: 1 },
+        // Start beside the pier under the blue gallery. The next post
+        // limits how far back the camera can swing between the two.
+        { x: -6.31, z: -99.7, y: -6.33, yaw: 0, run: -1, recovery: 2.4 },
       ]) {
         game.go({ x, y, z, yaw, pitch: -0.17 })
         if (railing != null) {
@@ -187,13 +190,13 @@ try {
         let pull = 0
         for (let i = 0; i < hz * (run ? 1.5 : 4); i++) {
           const previous = p.distance
-          if (run) game.update(dt, 0, { x: 1, z: 0, rise: 0, fast: true })
+          if (run) game.update(dt, 0, { x: run, z: 0, rise: 0, fast: true })
           else {
             p.yaw -= (Math.PI / 2) * dt
             tick(0, false, dt)
           }
           if (p.distance <= 0.68) near = true
-          if (near && p.distance > 3.9 && game.model.root.visible) clear = true
+          if (near && p.distance > recovery && game.model.root.visible) clear = true
           pull = Math.max(pull, previous - p.distance)
           const eye = camera.position
           if (space.solid(eye.x, eye.y - 0.08, eye.z, 0.08, 0.16, eye.y)) {
