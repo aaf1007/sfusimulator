@@ -407,7 +407,7 @@ export function challenges({
     )
       return true
     if (['map', 'room'].includes(name) && ['guess', 'room'].includes(run.id)) return true
-    if (name === 'interact' && !cue() && ['bus', 'levels'].includes(p.hint?.type)) return true
+    if (name === 'interact' && !cue() && ['bus', 'levels', 'exit'].includes(p.hint?.type)) return true
     if (name === 'interact' && (!run.started || (!cue() && !classroom.has(run.id)))) return true
     if (['go', 'mark', 'run'].includes(name)) return true
     if (name === 'weather' && run.id === 'snow') return true
