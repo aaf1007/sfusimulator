@@ -58,6 +58,10 @@ for kind,width,nodes,name,oneway in paths:
 
 # Public forecourts and the short approaches between the OSM paths and door thresholds.
 aprons=[
+    # The spur to TASC 2 bends around the tree beside the glass doors.
+    ((142.8,190),(142.8,194),1.84),
+    ((143.36,191.48),(147.09,192.79),1.29),
+    ((147.09,192.79),(149.91,193.28),1.17),
     # Continuous sidewalks under the Rotunda, including both portals.
     ((-299.46,-14),(-299.46,14),6.15),
     ((-259.1,-14),(-259.1,14),6.15),

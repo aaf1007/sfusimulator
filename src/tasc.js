@@ -296,6 +296,38 @@ function eastCourt() {
   door.subtitle = 'East court · Technology and Science Complex 1'
 }
 
+// The east end of the TASC 2 corridor projects towards the curved
+// walk between the buildings. Its glass roof sits below the sunshades.
+function eastVestibule() {
+  const y = -9.77,
+    z = 191.39
+  const door = entry('TASC2-7000', 'TASC 2  /  7000', 143.63, y, z, PI / 2, 1)
+  door.landing = [139.96, 192.29, PI / 2]
+  door.guideName = 'TASC 2 east'
+  door.foyer = { x: 141.73, z: 192.3, label: 'East walk' }
+  door.subtitle = 'East walk · Technology and Science Complex 2'
+
+  slab(142.835, y, z, 2.495, 4.99, ash, 'tile', 0.39)
+  wall(142.57, y + 1.818, z, 1.61, 3.654, 4.61, glass, 'glass')
+  for (const side of [-1, 1]) {
+    const end = z + side * 2.362
+    wall(143.56, y + 1.72, z + side * 1.774, 0.135, 3.48, 1.19, glass, 'glass')
+    wall(142.7, y + 1.72, end, 1.886, 3.48, 0.149, glass, 'glass')
+    for (const x of [142.642, 143.624]) {
+      box(x, y + 1.731, end, 0.144, 3.556, 0.179, metal)
+    }
+    for (const h of [0.16, 2.327, 3.491]) {
+      box(143.62, y + h, z + side * 1.752, 0.164, 0.123, 1.242, metal)
+      box(142.706, y + h, end, 1.937, 0.125, 0.189, metal)
+    }
+  }
+  box(142.904, y + 3.672, z, 2.76, 0.099, 5.133, 0x829a9d, 'skylight')
+  for (const x of [141.931, 143.01, 144.244])
+    box(x, y + 3.689, z, 0.109, 0.176, 5.247, white)
+  for (let i = -2; i <= 2; i++)
+    box(142.904, y + 3.683, z + i * 1.272, 2.754, 0.153, 0.103, white)
+}
+
 // The glass roof marks the lower south entrance. The approach from
 // the east curves around the stair, keeping both routes open.
 function southCourt() {
@@ -333,4 +365,5 @@ export function technology() {
   tascTwo()
   eastCourt()
   southCourt()
+  eastVestibule()
 }

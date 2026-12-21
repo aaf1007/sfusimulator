@@ -167,6 +167,10 @@ shelf(292,192,292,200,-12.58,4)
 shelf(296,192,296,200,-10.61,4)
 shelf(300,200,300,200,-10.73,4)
 shelf(288,204,292,204,-11.91,4)
+# The small east vestibule meets the curved walk under the trees.
+shelf(140,188,144,192,-9.8,4)
+shelf(144,196,144,196,-9.99,4)
+shelf(148,192,148,192,-9.94,4)
 # At TASC 2 the south walk stays level to the east of the stairs.
 shelf(52,228,64,232,-14.69,4)
 shelf(52,236,60,236,-14.88,4)

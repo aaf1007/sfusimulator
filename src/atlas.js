@@ -377,6 +377,7 @@ const placeAliases = {
   'rcb-terrace': ['Brown Hall terrace', 'RCB upper entrance'],
   'east-lot': ['East Lot', 'East Parking', 'East Parking Lot', 'East Lot visitor parking', 'East visitor lot'],
   'east-permit': ['East Lot permit parking', 'East permit lot', 'East permits'],
+  'tasc-2-east': ['TASC 2 east door', 'TASC2 east entrance', 'Technology and Science Complex 2 east'],
   'asb-northeast': ['ASB east', 'ASB 9000 entrance', 'Applied Sciences northeast entrance'],
   'mbc-2000': ['MBC 2000 entrance', 'MBC parkade', 'Bookstore entrance'],
   scope: ['Science Courtyard', 'Science plaza'],
