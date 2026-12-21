@@ -175,6 +175,10 @@ export function sharedWalk({ game, atlas, camera, prefs }) {
     const start = enabled ? 'Join walk' : 'Play'
     if (title.textContent !== start) title.textContent = start
   }
+  function removePlayer(slot) {
+    players.get(slot)?.dispose()
+    players.delete(slot)
+  }
   function remove() {
     received.clear()
     ack = lastLocal = undefined
@@ -219,11 +223,7 @@ export function sharedWalk({ game, atlas, camera, prefs }) {
       actor.revision = state.revision
       actor.sample(v, now)
     }
-    for (const [slot, actor] of players)
-      if (!seen.has(slot)) {
-        actor.dispose()
-        players.delete(slot)
-      }
+    for (const slot of players.keys()) if (!seen.has(slot)) removePlayer(slot)
   }
   function ping(data, signal) {
     return fetch('/walk', {
@@ -501,6 +501,7 @@ export function sharedWalk({ game, atlas, camera, prefs }) {
       separate,
       drawPlayers,
       remove,
+      removePlayer,
       near,
       players,
       here,

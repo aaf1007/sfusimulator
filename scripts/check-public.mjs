@@ -319,15 +319,29 @@ try {
   await a.click('.dismiss')
   await b.choose(aa)
   await b.button('Hide & seek')
+  // The round can arrive before the first frame that omits the hider.
+  await b.page.evaluate(() => {
+    net.delayed = []
+  })
   await a.see('.match-banner', 'invited')
   await a.click('.match-banner')
   await a.button('Accept')
   await b.el('body.seeking').waitFor()
-  await b.wait(() => net.frames.at(-1)?.peers.length === 1)
+  await b.wait(() => net.delayed.length > 0)
   assert.ok(await b.el('#world').isHidden())
   assert.equal(await a.el('#world').isVisible(), true)
   await b.click('.match-banner')
   const hider = b.el('.campus-person').filter({ hasText: aa })
+  await hider.getByText('Hiding', { exact: true }).waitFor({ timeout: 3000 })
+  await b.page.evaluate(() => {
+    for (const event of net.delayed) net.socket.onmessage(event)
+    delete net.delayed
+  })
+  await b.page.waitForFunction(
+    () => document.querySelectorAll('.companion').length === 1,
+    null,
+    { timeout: 3000 },
+  )
   await hider.getByText('Hiding', { exact: true }).waitFor()
   await b.click('.dismiss')
   assert.equal(bystander.roster.length, 2)

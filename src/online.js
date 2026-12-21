@@ -138,6 +138,10 @@ export function onlineCampus(view) {
       lastPacket = now
     }
   }
+  function hiderSlot() {
+    if (state.round?.kind === 'hide' && state.round.chasing)
+      return state.roster.find((q) => q.id === state.round.peer)?.slot
+  }
   function receive(m) {
     lastResponse = performance.now()
     switch (m.type) {
@@ -216,6 +220,10 @@ export function onlineCampus(view) {
         state.result = state.challenge = null
         p.competing = p.held = true
         state.round = { ...m, offset: m.now - performance.now() }
+        // The Campus list can reopen before the next movement frame.
+        // Drop the last visible pose as soon as the head start begins.
+        const slot = hiderSlot()
+        if (slot !== undefined) view.removePlayer(slot)
         boundary = gardenBoundary(gardenLimit)
         p.vx = p.vz = 0
         // The last walking sample can be a third of a second behind.
@@ -390,12 +398,7 @@ export function onlineCampus(view) {
     chaseHud(now)
     sendPose(now)
     board.update(now)
-    view.drawPlayers(
-      t,
-      state.round?.kind === 'hide' && state.round.chasing
-        ? state.roster.find((q) => q.id === state.round.peer)?.slot
-        : undefined,
-    )
+    view.drawPlayers(t, hiderSlot())
   }
   function wave(emote = 0) {
     p.wave = 1.72
