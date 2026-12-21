@@ -1,5 +1,4 @@
-import { PI, box, wall, cyl, sign, spot, metal, layer, slab, polygon, guardrail } from './kit.js'
-import { ramp } from './science-fabric.js'
+import { PI, box, wall, cyl, sign, spot, metal, layer, slab, polygon, guardrail, surfaceMesh } from './kit.js'
 import { busBays } from './bus-bays.js'
 import { block, floorAt, terrain, inPolygon, walkSurface } from './space.js'
 import { bench, bin, lamp } from './garden.js'
@@ -130,7 +129,7 @@ function bay({ key, pole: [x, z], approach, number, route, stop, link }) {
 }
 // The 4 m terrain grid carries the road under the wheels. Each island
 // sits one kerb above it and drops to the crossings at both ends.
-function loadingIsland(x, width, y) {
+function loadingIsland(x, width, y, ramps) {
   const north = -38.4,
     south = -16.6,
     run = 2,
@@ -138,11 +137,81 @@ function loadingIsland(x, width, y) {
   const length = south - north
   const centre = (north + south) / 2
   slab(x, y, centre, width, length, concrete)
-  ramp(x, north - run / 2, width, run, terrain(x, north - run), y, false, concrete)
-  ramp(x, south + run / 2, width, run, y, terrain(x, south + run), false, concrete)
+  kerbRamp(x, width, north - run, north, y, ramps)
+  kerbRamp(x, width, south + run, south, y, ramps)
   for (const side of [-1, 1])
     box(x + side * (width / 2 - 0.075), y, centre, 0.15, 0.018, length, 0xaca69b, 'stone')
   box(x + width / 2 - 0.21, y + 0.004, centre, 0.087, 0.01, length, 0xe2b657, 'plain')
+}
+// The road is cambered across the wider islands, so the foot of each
+// ramp follows the road along its whole width instead of the level
+// under the centre line. Columns fall on every fold of the terrain
+// along the foot, and the surface drawn is the surface walked.
+function kerbRamp(x, width, foot, head, y, { pos, idx }) {
+  const west = x - width / 2,
+    east = x + width / 2,
+    rows = 4,
+    thick = 0.334
+  const b = ((foot + 640) / 4) % 1
+  const xs = [west, east]
+  for (let n = Math.floor((west + 1500) / 4); n <= Math.ceil((east + 1500) / 4); n++)
+    for (const u of [n, n + 1 - b]) {
+      const v = u * 4 - 1500
+      if (v > west + 0.01 && v < east - 0.01) xs.push(v)
+    }
+  for (let i = 1; i < Math.ceil(width / 0.25); i++) xs.push(west + (width * i) / Math.ceil(width / 0.25))
+  xs.sort((a, c) => a - c)
+  const columns = xs.filter((v, i) => i === 0 || v - xs[i - 1] > 0.01)
+  const fold = (u, v) => {
+    const t = Math.min(1, Math.max(0, (v - foot) / (head - foot))),
+      low = terrain(u, foot)
+    return low + (y - low) * t
+  }
+  // Two triangles per cell, so the footing reads the triangle below it.
+  const height = (u, v) => {
+    const k = columns.findIndex((c) => c >= u),
+      i = k < 0 ? columns.length - 1 : Math.max(1, k)
+    const t = Math.min(rows, Math.max(0, ((v - foot) / (head - foot)) * rows)),
+      j = Math.min(rows - 1, Math.floor(t))
+    const x0 = columns[i - 1],
+      x1 = columns[i],
+      s = Math.min(1, Math.max(0, (u - x0) / (x1 - x0))),
+      r = t - j
+    const z0 = foot + ((head - foot) * j) / rows,
+      z1 = foot + ((head - foot) * (j + 1)) / rows
+    const a = fold(x0, z0),
+      c = fold(x1, z1)
+    return s >= r
+      ? a + (fold(x1, z0) - a) * s + (c - fold(x1, z0)) * r
+      : a + (fold(x0, z1) - a) * r + (c - fold(x0, z1)) * s
+  }
+  walkSurface(x, (foot + head) / 2, width, Math.abs(head - foot), height)
+  const base = pos.length / 3
+  for (const u of columns)
+    for (let j = 0; j <= rows; j++) {
+      const v = foot + ((head - foot) * j) / rows
+      pos.push(u, fold(u, v), v)
+    }
+  const up = head > foot
+  for (let i = 0; i + 1 < columns.length; i++)
+    for (let j = 0; j < rows; j++) {
+      const a = base + i * (rows + 1) + j,
+        c = a + rows + 1
+      idx.push(...(up ? [a, a + 1, c + 1, a, c + 1, c] : [a, c + 1, a + 1, a, c, c + 1]))
+    }
+  // Side faces drop below the road under the kerb on each edge.
+  for (const u of [west, east]) {
+    const start = pos.length / 3
+    for (let j = 0; j <= rows; j++) {
+      const v = foot + ((head - foot) * j) / rows,
+        h = fold(u, v)
+      pos.push(u, h, v, u, h - thick, v)
+    }
+    for (let j = 0; j < rows; j++) {
+      const a = start + 2 * j
+      idx.push(a, a + 1, a + 2, a + 2, a + 1, a + 3)
+    }
+  }
 }
 function shelter(x, z) {
   const y = floorAt(x, z)
@@ -219,10 +288,12 @@ export function transit() {
   exchangeWalk()
   bus(267, -26.74, 0.005)
   bus(277.55, -31.55, 0.012, true)
-  loadingIsland(262.5, 4.95, 4.15)
-  loadingIsland(274.38, 2.84, 4.08)
-  loadingIsland(282.37, 2.88, 4.08)
-  loadingIsland(290.39, 2.83, 4.07)
+  const ramps = { pos: [], idx: [] }
+  loadingIsland(262.5, 4.95, 4.15, ramps)
+  loadingIsland(274.38, 2.84, 4.08, ramps)
+  loadingIsland(282.37, 2.88, 4.08, ramps)
+  loadingIsland(290.39, 2.83, 4.07, ramps)
+  surfaceMesh(ramps.pos, ramps.idx, 0xcac5bc, 'tile')
   for (const platform of busBays) bay(platform)
   // Leave a continuous path along the kerb from either end of each island.
   shelter(261.95, -28.03)
