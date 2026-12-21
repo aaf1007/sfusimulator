@@ -535,7 +535,8 @@ export function atlas(indoors, interiors, outlines = [], sports = []) {
         if (r.id === '2810') aliases += ' Q Support QW'
         if (r.id === '2820') aliases += ' Statistics Workshop stats STAT'
       }
-      if (b === 'RCB' && r.id === '7200') aliases += ' Images Theatre IMAGTH'
+      const images = b === 'RCB' && r.id === '7200'
+      if (images) aliases += ' Images Theater'
       if (r.annex) aliases += ' ' + b + r.annex + ' ' + r.annex
       if (r.feature?.startsWith('Indigenous')) aliases += ' ISC Indigenous students'
       if (['SCB', 'SCC', 'SCK', 'SCP', 'ETA'].includes(b))
@@ -550,7 +551,7 @@ export function atlas(indoors, interiors, outlines = [], sports = []) {
       if (r.type === 'single')
         aliases += ' Bennett library individual study private study carrel quiet study'
       if (r.type === 'group') aliases += ' Bennett library group study'
-      const title = roomName(r)
+      const title = images ? 'Images Theatre (' + roomName(r) + ')' : roomName(r)
       const shrum = shrumConcourse(level, r.mid[1], r)
       let item = {
         kind: 'room',
@@ -563,7 +564,7 @@ export function atlas(indoors, interiors, outlines = [], sports = []) {
             ? 'Family Auditorium'
             : (r.feature || roomTypes[r.type]) +
               ' · ' +
-              (shrum ? 'Shrum 9000 · ' + r.id : r.sims[1] !== r.id ? r.id : floor),
+              (shrum ? 'Shrum 9000 · ' + r.id : !images && r.sims[1] !== r.id ? r.id : floor),
         room: r,
         x: r.mid[0],
         z: r.mid[1],
