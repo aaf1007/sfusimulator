@@ -6,7 +6,7 @@ import { addLight, indoorUniforms, irradiance } from './illumination.js'
 import * as T from 'three'
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js'
 import earcut from 'earcut'
-import { block, floor, overhang, lowCeiling, walkSurface, railBarrier } from './space.js'
+import { block, floor, floorAt, overhang, lowCeiling, walkSurface, railBarrier } from './space.js'
 
 export const TAU = Math.PI * 2,
   PI = Math.PI
@@ -585,6 +585,24 @@ export function handrail(a, b, radius, color = metal) {
   beam(a, b, radius, color)
   railBarrier(a, b, 2 * radius)
 }
+export function guardrail(points, color, cap = metal) {
+  for (let j = 1; j < points.length; j++) {
+    const [x, y, z] = points[j - 1]
+    const [u, end, v] = points[j]
+    const n = Math.ceil(Math.hypot(u - x, v - z) / 1.45)
+    for (let i = j === 1 ? 0 : 1; i <= n; i++) {
+      const t = i / n
+      const a = x + (u - x) * t,
+        b = z + (v - z) * t
+      // The ground can dip below a straight run of fence.
+      const base = y + (end - y) * t
+      const height = 1.08 + Math.max(0, base - floorAt(a, b))
+      cyl(a, base + 1.06 - height / 2, b, 0.033, 0.033, height, color)
+    }
+    handrail([x, y + 1.06, z], [u, end + 1.06, v], 0.04, cap)
+    for (const rise of [0.19, 0.48, 0.77]) beam([x, y + rise, z], [u, end + rise, v], 0.024, color)
+  }
+}
 export function blob(x, y, z, w, h, d, c, m = 'leaf', detail = 0, yaw = 0, pitch = 0, roll = 0) {
   if (!geos['b' + detail]) {
     const g = new T.IcosahedronGeometry(1, detail)
@@ -611,7 +629,7 @@ export function polygon(rings, y, c, m = 'plain', height = 0) {
     holes.push(count)
   }
   const idx = earcut(coords.flat(), holes, 2),
-    pos = coords.flatMap(([x, z]) => [x, y, z])
+    pos = coords.flatMap(([x, z]) => [x, typeof y === 'function' ? y(x, z) : y, z])
   if (height) {
     let i = 0
     for (const ring of rings) {
@@ -619,7 +637,9 @@ export function polygon(rings, y, c, m = 'plain', height = 0) {
         const [x, z] = ring[k],
           [a, b] = ring[(k + 1) % ring.length],
           j = pos.length / 3
-        pos.push(x, y, z, a, y, b, x, y - height, z, a, y - height, b)
+        const start = pos[3 * (i + k) + 1],
+          end = pos[3 * (i + ((k + 1) % ring.length)) + 1]
+        pos.push(x, start, z, a, end, b, x, start - height, z, a, end - height, b)
         idx.push(j, j + 1, j + 2, j + 2, j + 1, j + 3)
       }
       i += ring.length

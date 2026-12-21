@@ -292,6 +292,26 @@ try {
       check('goal clearance', x, space.solid(x, y, z, space.outdoorRadius), false)
       check('goal net', x, space.solid(x + sign * 0.28, y, z + sign * 1.16, 0.15), true)
     }
+    // The path bends between two rails before the crossing. The road
+    // below it and the portico beyond must both remain reachable.
+    for (const [x, z] of [
+      [264.7, -56.91],
+      [261.9, -48.28],
+      [265, -63.36],
+    ]) {
+      check('Exchange rail', [x, z], space.solid(x, space.floorAt(x, z), z, 0.12), true)
+    }
+    for (const [x, z, y] of [
+      [260.95, -49.36, 4.11],
+      [265.16, -56.48, 4.08],
+      [286.44, -66.66, 3.59],
+      [259.86, -57.59, 3.6],
+      [281.21, -72.62, 3.22],
+    ]) {
+      const floor = space.floorAt(x, z)
+      check('Exchange walk', [x, z], space.solid(x, floor, z, space.outdoorRadius), false)
+      check('Exchange grade', [x, z], Math.abs(floor - y) < 0.1, true)
+    }
     // The Blusson roof corners are over open pavement. Its two piers
     // sit farther in, leaving the crossing and east sidewalk clear.
     for (const [x, z] of [[259.88, -69.17], [274.89, -69.22]]) {

@@ -1,4 +1,4 @@
-import { PI, box, wall, cyl, sign, slab, stair, beam, handrail, seedFor } from './kit.js'
+import { PI, box, wall, cyl, sign, slab, stair, guardrail, seedFor } from './kit.js'
 import { entry } from './mall.js'
 import { terrain } from './space.js'
 import { wallPart, ramp } from './science-fabric.js'
@@ -108,13 +108,14 @@ export function classroomWest() {
 }
 
 function guard(x, z, u, v, y = floor, end = y) {
-  const n = Math.ceil(Math.hypot(u - x, v - z) / 1.45)
-  for (let i = 0; i <= n; i++) {
-    const t = i / n
-    cyl(x + (u - x) * t, y + (end - y) * t + 0.52, z + (v - z) * t, 0.033, 0.033, 1.08, silver)
-  }
-  handrail([x, y + 1.06, z], [u, end + 1.06, v], 0.04, metal)
-  for (const rise of [0.19, 0.48, 0.77]) beam([x, y + rise, z], [u, end + rise, v], 0.024, silver)
+  guardrail(
+    [
+      [x, y, z],
+      [u, end, v],
+    ],
+    silver,
+    metal,
+  )
 }
 
 function eastLanding() {

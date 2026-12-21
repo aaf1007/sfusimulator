@@ -1,7 +1,7 @@
-import { PI, box, wall, cyl, sign, spot, metal, layer, slab } from './kit.js'
+import { PI, box, wall, cyl, sign, spot, metal, layer, slab, polygon, guardrail } from './kit.js'
 import { ramp } from './science-fabric.js'
 import { busBays } from './bus-bays.js'
-import { block, floorAt, terrain } from './space.js'
+import { block, floorAt, terrain, inPolygon, walkSurface } from './space.js'
 import { bench, bin, lamp } from './garden.js'
 
 const ink = 0x19242e,
@@ -163,8 +163,60 @@ function shelter(x, z) {
   box(x + 0.09, y + 3.01, z, 2.01, 0.19, 5.78, ink, 'plain')
   box(x + 0.09, y + 2.9, z, 0.33, 0.062, 4.31, 0xffedc4, 'lit')
 }
+// The walk from Bay 1 turns along the top of the low retaining wall.
+// Leave the crossing to Blusson open immediately west of the bend.
+function exchangeWalk() {
+  const road = [
+    [260.64, -54.9],
+    [285.22, -67.07],
+    [289.92, -68.97],
+  ]
+  const bays = [
+    [267.09, -56.06],
+    [264.24, -54.42],
+    [262.84, -52.83],
+    [262.22, -50.66],
+    [261.9, -48.28],
+    [262.11, -45.97],
+    [262.78, -43.18],
+  ]
+  const walk = [
+    [
+      ...road,
+      [290.52, -67.3],
+      [286.18, -65.22],
+      ...bays,
+      [260.4, -43.18],
+      [259.86, -48.28],
+      [260.38, -53.1],
+    ],
+  ]
+  const top = (x, z) => 4.1 - (x - 264.5) * 0.027 - (z + 56.9) * 0.006
+  polygon(walk, top, 0xd2cabc, 'tile', 0.62)
+  walkSurface(275, -56, 32, 27, (x, z) => (inPolygon(x, z, walk) ? top(x, z) : -Infinity))
+  const post = ([x, z]) => [x, top(x, z), z]
+  guardrail(road.map(post), slate, ink)
+  guardrail(bays.map(post), slate, ink)
+
+  // The opposite rail follows the service lane around the portico.
+  const north = [
+    [263.58, -63.33],
+    [266.91, -63.39],
+    [282.09, -70.81],
+    [283.27, -72.52],
+    [286.45, -73.93],
+    [292.9, -80.59],
+    [293.94, -85.02],
+  ]
+  guardrail(
+    north.map(([x, z]) => [x, floorAt(x, z), z]),
+    slate,
+    ink,
+  )
+}
 export function transit() {
   layer('out')
+  exchangeWalk()
   bus(267, -26.74, 0.005)
   bus(277.55, -31.55, 0.012, true)
   loadingIsland(262.5, 4.95, 4.15)
