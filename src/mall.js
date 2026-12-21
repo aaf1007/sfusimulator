@@ -57,6 +57,7 @@ const transomSigns = new Set([
   'SCC-03',
   'SECB-100',
   'SH-01',
+  'SH-02',
   'SWH-100',
   'TASC1-7000',
   'TASC2-6000',
@@ -104,7 +105,7 @@ export function entry(level, title, x, y, z, yaw = 0, count = 2) {
       '#272729',
       '#f9f3e9',
     )
-  const badgeWidth = level === 'TASC2-6000' || level === 'SH-01' ? 0.31 : 0.58
+  const badgeWidth = level === 'TASC2-6000' || level?.startsWith('SH-') ? 0.31 : 0.58
   const badge = W / 2 + 0.16 + badgeWidth / 2
   wall(x + cw * badge, y + 1.67, z - sw * badge, badgeWidth, badgeWidth * 1.1, 0.19, red, 'plain', yaw)
   sign(

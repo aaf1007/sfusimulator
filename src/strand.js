@@ -127,7 +127,12 @@ function frontEntry() {
   }
   box(x, 5.746, -13.118, 8.063, 0.322, 2.121, cream, 'aggregate')
   box(x, 5.619, -12.016, 8.16, 0.141, 0.281, rail, 'plain')
-  entry('SH-01', 'Strand Hall', x, atGrade, z + 0.074, 0, 3)
+  // The main vestibule opens into corridor 200 by the public lounge.
+  const door = entry('SH-02', 'Strand Hall  /  2000', x, atGrade, z + 0.074, 0, 3)
+  door.landing = [147.49, -20.23, 0]
+  door.guideName = 'Strand Hall south'
+  door.foyer = { x: 147.49, z: -18.51, label: 'East walk', width: 2.73 }
+  door.subtitle = 'South doors · East walk'
 }
 export function strand() {
   seedFor('Strand Hall')
@@ -167,5 +172,10 @@ export function strand() {
 }
 // Register the north entry after the original university-wide directory.
 export function strandNorth() {
-  entry('SH-01', 'Strand Hall', 146.35, 2.142, -50.381, PI, 2)
+  // Corridor 1049 turns immediately behind the north doors.
+  const door = entry('SH-01', 'Strand Hall  /  1000', 146.35, 2.142, -50.381, PI, 2)
+  door.landing = [145.12, -49.07, PI - 0.071]
+  door.guideName = 'Strand Hall north'
+  door.foyer = { x: 145.93, z: -49.83, label: 'Saywell walk', width: 2.73 }
+  door.subtitle = 'North doors · Saywell walk'
 }
