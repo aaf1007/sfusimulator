@@ -33,6 +33,7 @@ try {
       ['ASB east walk', { x: 248, z: 86.69 }],
       ['Classroom aisle', { x: 365.7, z: 144.2 }],
       ['North stalls', { x: 349.34, z: 130.9 }],
+      ['Below SECB rail', { x: 347.3, z: 142.27 }],
       ['West pavement', { x: 296.83, z: 137.88 }],
       ['Classroom steps', { x: 306.9, z: 131.4 }],
       ['Science Road', { x: 298.02, z: 195.55, y: -10.43 }],
@@ -387,6 +388,11 @@ try {
       test('Inside rain garden', 'BLU-100/9920', { hz, fast: true })
     }
     for (const hz of [24, 60]) {
+      // A pin just across the guard is only a metre away in plan.
+      // Arrive after reaching the landing where the door can open.
+      test('Below SECB rail', 'point/secb-east', { hz, limit: 24 })
+      test('Classroom aisle', 'point/secb-east', { hz, fast: true, limit: 39 })
+      test('West pavement', 'point/secb-west', { hz, limit: 18 })
       test('Classroom aisle', 'SECB-100/1010', { hz, door: [346.17, 142.27], limit: 70 })
       test('North stalls', 'SECB-100/1014', { hz, fast: true, door: [346.17, 142.27], limit: 35 })
       test('West pavement', 'SECB-100/1014', { hz, door: [306.51, 142.27], limit: 65 })

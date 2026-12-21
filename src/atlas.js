@@ -386,6 +386,8 @@ const placeAliases = {
   'tasc-2-east': ['TASC 2 east door', 'TASC2 east entrance', 'Technology and Science Complex 2 east'],
   'asb-northeast': ['ASB east', 'ASB 9000 entrance', 'Applied Sciences northeast entrance'],
   'mbc-2000': ['MBC 2000 entrance', 'MBC parkade', 'Bookstore entrance'],
+  'secb-east': ['SECB East Lot', 'South East Classroom Block east'],
+  'secb-west': ['SECB Science Road', 'South East Classroom Block west'],
   scope: ['Science Courtyard', 'Science plaza'],
 }
 const playingFields = {
@@ -619,6 +621,10 @@ export function atlas(indoors, outlines = [], sports = []) {
     .map((door) => {
       const { x, y, z, yaw, guideName } = door
       const key = guideName.toLowerCase().replaceAll(' ', '-')
+      // Step back to see the sign unless that would put the visitor
+      // outside a raised landing, on the far side of its guard.
+      const approach = { x: x + 1.16 * Math.sin(yaw), y, z: z + 1.16 * Math.cos(yaw) }
+      const useLanding = door.onLanding && !door.onLanding(approach)
       return {
         kind: 'point',
         key,
@@ -626,16 +632,13 @@ export function atlas(indoors, outlines = [], sports = []) {
         title: door.title.replace(/\s*\/\s*/, ' · ') + ' entrance',
         subtitle: door.subtitle ?? (door.level === 'AQ-03' ? 'AQ 3000 concourse' : indoors[door.level].name),
         aliases: guideName,
-        entrance: true,
+        entrance: door,
         // The marker sits in front of the doorway. Finish the walk within
         // reach of the Enter prompt, including approaches along the wall.
         arrivalRadius: 1.5,
-        // Leave room to read the transom in first person, with the door still in reach.
-        x: x + 1.16 * Math.sin(yaw),
-        y,
-        z: z + 1.16 * Math.cos(yaw),
+        ...(useLanding ? { x, y, z } : approach),
         yaw,
-        pitch: 0.262,
+        pitch: useLanding ? 0.377 : 0.262,
         thirdPitch: -0.082,
       }
     })
