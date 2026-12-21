@@ -220,17 +220,23 @@ export function furniture(room, coordinates, chairs) {
     }
   } else if (family === 'u') {
     const deep = room.b === 'AQ' && room.id === '5020'
-    const span = Math.min(w - 1.427, count * 0.67 + 1.1),
-      back = d * 0.5 - (deep ? 1.286 : 0.972)
+    // The end rooms in West Mall have a narrow bay beside the board.
+    // Centre the horseshoe on the walls and leave an aisle on both sides.
+    const narrow = room.b === 'WMC' && (room.id === '2533' || room.id === '3531')
+    const centre = narrow ? -0.12 : 0
+    const depth = narrow ? 0.5 : 0.56
+    const span = narrow ? 4.04 : Math.min(w - 1.427, count * 0.67 + 1.1)
+    const back = d * 0.5 - (deep ? 1.286 : 0.972)
     const width = Math.min(Math.max(d - 2.33, Math.min(0.513 * side, d - 1.572)), side * 0.66)
     const half = Math.max(0.6, (span - 0.51) * 0.5)
-    table(0, back, 0, count, span)
+    const sideCentre = back - depth / 2 - 0.007 - width * 0.5
+    table(centre, back, 0, count, span, 1, depth)
     for (const q of [-1, 1])
-      table(q * half, back - 0.287 - width * 0.5, (q * PI) / 2, side, width - 0.016)
+      table(centre + q * half, sideCentre, (q * PI) / 2, side, width - 0.016, 1, depth)
     for (let k = 0; k < extra; k++) {
       const v = back - 1.28 - (k + 0.29) * Math.min(1.21, width / (extra + 0.31))
-      if (v >= -d / 2 + 1.22)
-        table(0, v, 0, island, Math.min(island * 0.618, Math.max(1.48, span - 1.825)))
+      const length = narrow ? 1.66 : Math.min(island * 0.618, Math.max(1.48, span - 1.825))
+      if (v >= -d / 2 + 1.22) table(centre, v, 0, island, length, 1, depth)
     }
   } else if (family === 'conference') {
     const length = Math.min(d - 2.16, count * 0.68),

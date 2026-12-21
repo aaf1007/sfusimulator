@@ -14,6 +14,19 @@ try {
     const { component, nearest, position } = await import('/src/navigation.js')
     const { social } = await import('/src/flights.js')
     const { indoors, space } = window.qa
+    // These rooms have had desks or chairs cut off by the adjacent row.
+    // Opening an aisle must preserve every place, including the lectern.
+    const walkUpSeats = new Map([
+      ['AQ-03/3144', 23],
+      ['AQ-06/6001.1', 2],
+      ['AQ-06/6090', 7],
+      ['LIB-05/5046', 1],
+      ['RCB-07/5118', 31],
+      ['RCB-07/5120', 31],
+      ['RCB-07/5125', 25],
+      ['WMC-02/2533', 21],
+      ['WMC-03/3531', 18],
+    ])
     const rooms = [],
       bad = [],
       failed = [],
@@ -37,6 +50,8 @@ try {
       for (const r of zone.rooms) {
         const seats = I.studentSeats.filter((s) => s.room === r)
         const name = [id, r.id].join('/')
+        const expected = walkUpSeats.get(name)
+        if (expected && seats.length !== expected) bad.push([name, 'seat count', seats.length, expected])
         if (r.b === 'AQ' && ['5030', '5037'].includes(r.id)) {
           const total = r.id === '5030' ? 37 : 64
           if (seats.length !== total) bad.push([name, 'tablet and teaching seats', seats.length, total])
@@ -82,7 +97,7 @@ try {
           if (cell && !reason) reachable++
           // A chair in reach of a wall can be in a different aisle from the
           // door. Check that a walk from the door can offer this exact seat.
-          if (['AQ-03/3144', 'AQ-06/6001.1', 'AQ-06/6090', 'LIB-05/5046'].includes(name)) {
+          if (expected) {
             const approach = nearest(grid, x, z, s.desk ? 1.053 : 1.68, part, (i) => canSelect(s, i))
             if (!part || !approach) bad.push([name, j, 'seat cut off from the door'])
           }
