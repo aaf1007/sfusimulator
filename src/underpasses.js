@@ -51,10 +51,19 @@ export const underpasses = [
   { start: -6.5, end: 6.5, xs: [-577.5, -577, -576.5], ceiling: -7.4 },
   { start: -8, end: -20, xs: [-281.5, -279.5, -277.5, -275.5], ceiling: -9 },
   { start: 8, end: 19.5, xs: [-281.5, -279.5, -277.5, -275.5], ceiling: -10.6 },
-  { start: -12, end: -19.5, xs: [-104, -100, -96.5], ceiling: -4.1 },
+  // The two western openings stop short of the wall behind the north walk.
+  { start: -12, end: -18.5, xs: [-127.5, -124], ceiling: -4.1 },
+  { start: -12, end: -19.5, xs: [-120, -116, -112.5, -109, -104, -100, -96.5], ceiling: -4.1 },
+  // The service drive continues below the elevated AQ–Saywell walk.
+  { start: -68.5, end: -65.5, xs: [107, 109.5, 111.5, 114.5, 117.5, 119.5], ceiling: 0.4 },
   // Leave room for the front wheel beside the long bench at the south end.
   { start: 61, end: 67, xs: [-90.5, -89.5, -88.5, -87.5, -87, -85, -84], ceiling: -3 },
-  { start: 12, end: 18.5, xs: [-119, -115.5, -111.5, -108, -104, -100, -96.5], ceiling: -4.1 },
+  {
+    start: 12,
+    end: 18.5,
+    xs: [-127.5, -124, -119, -115.5, -111.5, -108, -104, -100, -96.5],
+    ceiling: -4.1,
+  },
   // Sidewalks through both Gaglardi Way tunnels pass below the Rotunda stairs.
   { start: -20.5, end: 19.5, xs: [-303.5, -295.5], ceiling: -11 },
   eastTunnel,
