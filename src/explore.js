@@ -44,7 +44,7 @@ import { levelName } from './atlas.js'
 import { entrances } from './mall.js'
 import { stops } from './transit.js'
 import { student, seatedEye, seatedTag } from './student.js'
-import { seesPlayer, studentInView, viewPastStudents } from './player-view.js'
+import { indoorOrbit, seesPlayer, stairOffset, studentInView, viewPastStudents } from './player-view.js'
 
 const north = -415,
   south = 735,
@@ -1097,7 +1097,9 @@ export function explorer({ camera, atlas, data, walking, setFloor, outfit, setti
     } else if (p.mode === 'fly') camera.position.set(p.x, p.y, p.z)
     else {
       camY = ease(camY, p.y, 20, dt)
-      focus.set(p.x, camY + followHeight + meetingLift, p.z)
+      const height = followHeight + meetingLift
+      const indoor = p.plan ? indoorOrbit(p, p.yaw + shoulder, height) : null
+      focus.set(p.x, camY + height + (indoor?.lift ?? 0), p.z)
       // Under a low roof, lower the camera before pulling it into the
       // backpack. Ease back to the player's chosen angle in open space.
       if (!p.plan) {
@@ -1108,10 +1110,15 @@ export function explorer({ camera, atlas, data, walking, setFloor, outfit, setti
       }
       const orbit = p.yaw + shoulder
       viewDir.set(Math.sin(orbit) * Math.cos(pitch), -Math.sin(pitch), Math.cos(orbit) * Math.cos(pitch))
-      const d = cameraDistance(focus, viewDir, p.zoom)
+      const d = cameraDistance(focus, viewDir, indoor?.reach ?? p.zoom, 0.44, {
+        stairs: indoor?.proximity,
+      })
       p.distance = Math.min(d, ease(p.distance, d, 10, dt))
       camera.position.copy(focus).addScaledVector(viewDir, p.distance)
-      if (p.plan) camera.position.y = Math.min(camera.position.y, Math.max(0, camY) + 2.85)
+      if (indoor?.proximity) {
+        const lift = stairOffset(indoor, p.distance)
+        pitch -= Math.atan2(lift * Math.cos(pitch), p.distance - lift * Math.sin(pitch))
+      }
     }
     model.root.visible = p.mode === 'third' && p.distance > 0.68
     camera.rotation.set(pitch, p.yaw, 0, 'YXZ')

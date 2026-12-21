@@ -701,7 +701,7 @@ export function atlas(indoors, outlines = [], sports = []) {
     const concourse = forExit && aim && shrumConcourse(level, aim.z, aim.room)
     // An indoor flight can save a long walk around these buildings.
     const compareFloors =
-      !forExit && (level.startsWith('MBC-') || level.startsWith('TASC2-') || level.startsWith('SSB-'))
+      !forExit && ['MBC-', 'TASC2-', 'SSB-', 'BLU-'].some((prefix) => level.startsWith(prefix))
     const onFloor = entries.filter((q) =>
       q.gallery ? !concourse && (level !== 'AQ-04' || q.gallery.south) : compareFloors || q.level === level,
     )

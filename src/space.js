@@ -295,7 +295,39 @@ export function overheadHeight(x, feet, z, radius) {
     }
   return ceiling
 }
-export function cameraDistance(origin, dir, length, belowLimit = 0.44) {
+// In a tight turn a column can cut across a long camera arm in one
+// frame. Shorten the arm progressively as its sightline approaches a wall.
+// Keep the hard limit for the lens and for line-of-sight tests.
+const cameraReachPerMetre = 3.2
+function wallClearance(x, y, z, below, gap) {
+  // Cell lists already extend a metre past every wall. A zoomed-out
+  // turn can bring a more distant post into view from the next cell.
+  const pad = Math.max(0, (gap + 0.13) * Math.SQRT2 - 1)
+  for (let i = Math.floor((x - pad) / 10); i <= Math.floor((x + pad) / 10); i++) {
+    for (let j = Math.floor((z - pad) / 10); j <= Math.floor((z + pad) / 10); j++) {
+      const walls = cells.get(i + j * 1024)?.walls
+      if (!walls) continue
+      for (const q of walls) {
+        const vertical = Math.max(y - below + footClearance - q.max, q.min - y - 0.12)
+        // Keep the view through glass clear down to the rail cap.
+        const rise = q.glassTop ? Math.max(vertical, y - 0.08 - q.glassTop(x, z)) : vertical
+        if (rise >= gap) continue
+        const a = x - q.x,
+          b = z - q.z
+        const side = Math.abs(a * q.c - b * q.s) - q.w - 0.13
+        if (side >= gap) continue
+        const edge = Math.max(rise, side, Math.abs(a * q.s + b * q.c) - q.d - 0.13)
+        if (edge >= gap) continue
+        if (edge <= 0) return 0
+        gap = edge
+      }
+    }
+  }
+  return gap
+}
+
+export function cameraDistance(origin, dir, length, belowLimit = 0.44, { stairs = 0 } = {}) {
+  let limit = length
   const steps = Math.ceil(length / 0.12)
   for (let i = 1; i <= steps; i++) {
     const t = Math.min(length, i * 0.12)
@@ -305,15 +337,26 @@ export function cameraDistance(origin, dir, length, belowLimit = 0.44) {
     // Keep a strip below the sightline clear of planter rims and rails.
     // Narrow it near the player so a low wall behind them still allows a view.
     const below = Math.min(belowLimit, 0.12 + t * 0.17)
+    if (stairs) {
+      const remaining = (limit - t + 0.22) / cameraReachPerMetre
+      if (remaining <= 0) return limit
+      const gap = wallClearance(x, y, z, below, remaining)
+      if (gap < remaining) {
+        const reach = t - 0.22 + gap * cameraReachPerMetre
+        // Blend out on the landing. The hard test below still stops the lens at the wall.
+        limit = Math.min(limit, Math.max(0.84, reach + (1 - stairs) * length))
+      }
+    }
     if (
       solid(x, y - below, z, 0.13, below + 0.12, y) ||
       y < floorAt(x, z, origin.y + 0.25) + 0.14 ||
       y + 0.14 >= ceilingAt(x, z, y - 0.14, 0.09, true)
     )
-      return Math.max(0.05, t - 0.22)
+      return Math.min(limit, Math.max(0.05, t - (stairs ? 0.12 : 0.22)))
   }
-  return length
+  return limit
 }
+
 // Plans are immutable. Bin long perimeter rings into two-metre strips,
 // then apply the same even-odd test to just the candidate edges. Keeping
 // both endpoints preserves the boundary convention at exact vertices.

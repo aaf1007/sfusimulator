@@ -3,6 +3,7 @@ import { atElevator } from './elevators.js'
 import { passagesAt } from './passages.js'
 import { mountPassages, mountExit } from './passage-doors.js'
 import { shaftsAt } from './stair-map.js'
+import { atriumCeiling, atriumEdge } from './blusson.js'
 import { cutLibrary } from './library-stairs.js'
 import { PI, TAU, box, cyl, polygon, metal, beam, blob, spot, rand } from './kit.js'
 import { inPolygon } from './space.js'
@@ -229,6 +230,7 @@ function covering(p, S) {
   const openings = shaftsAt(p.key)
   function cut(poly, ceiling = false) {
     if (library) return cutLibrary(poly)
+    if (p.code === 'BLU' && ceiling) poly = atriumCeiling(poly)
     if (!openings.length) return poly
     const holes = openings
       .filter((f) => f.corners.every(([x, z]) => inPolygon(x, z, poly)))
@@ -440,6 +442,7 @@ export function corridors(p, coordinates) {
   for (let chain of p.section?.walls || p.walls)
     for (let [x, z, len, a] of stretches(chain)) {
       if (p.key === 'TC-03' && Math.hypot(x + 278.25, z + 0.311) < 3.176) continue
+      if (code === 'BLU' && atriumEdge(x, z)) continue
       if (p.section && p.key === 'SUB-1000' && x > -105 && z > 89.51) {
         const along = Math.sin(a)
         if (Math.abs(along) < 0.61 && z < 98.53) continue
