@@ -165,6 +165,19 @@ try {
         game.mount(0)
       }
     }
+    // The road is cambered under the wider islands. Each kerb ramp meets
+    // it along its whole width, not only under the island's centre line.
+    for (const [x, width] of [
+      [262.5, 4.95],
+      [274.38, 2.84],
+      [282.37, 2.88],
+      [290.39, 2.83],
+    ])
+      for (let u = x - width / 2 + 0.1; u < x + width / 2 - 0.05; u += 0.2)
+        for (const foot of [-40.4, -14.6]) {
+          const step = Math.abs(space.floorAt(u, foot - 0.01) - space.floorAt(u, foot + 0.01))
+          ensure(step < 0.012, `Exchange kerb ramp stepped ${step.toFixed(3)} m at ${u.toFixed(2)}, ${foot}`)
+        }
     // Approach Applied Sciences both along the surveyed diagonal
     // from East Lot and straight down the centre of the entrance walk.
     for (const [z, yaw] of [
