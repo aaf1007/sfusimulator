@@ -857,6 +857,17 @@ export function visitRoom(r) {
           best = value
         }
       }
+    // Loose chairs leave the aisle walkable, but landing on one puts its
+    // back through the visitor. Stay in the same aisle with the board in view.
+    const seats = studentSeats.filter((s) => s.room === r)
+    const clearOfChairs = (x, z) => seats.every((s) => (s.x - x) ** 2 + (s.z - z) ** 2 >= 0.5 ** 2)
+    if (!clearOfChairs(px, pz)) {
+      const cell = nearest(walkGrid, px, pz, 3.4, portal, (i) => {
+        const [x, z] = position(walkGrid, i)
+        return clearOfChairs(x, z) && roomAt(x, z) === r && validSpot(x, z, 0.435) && clearView(x, z)
+      })
+      if (cell) [px, pz] = position(walkGrid, cell)
+    }
   }
   const horseshoe = r.type === 'theatre' && theatreLook(r).kind === 'horseshoe'
   if (horseshoe) {
