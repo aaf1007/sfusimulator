@@ -281,12 +281,14 @@ export function controls(canvas, game, settings, actions) {
       // A fresh input takes over. Keep sampling the other controllers
       // so a held stick or button cannot keep stealing control back.
       const fresh = pressed || (moving && !(same && prior.moving))
-      if (!selected || (fresh && !selected.fresh) || (index === activePad && fresh === selected.fresh)) {
+      if (!fresh && index !== activePad) continue
+      if (!selected || (fresh && (!selected.fresh || index === activePad))) {
         selected = { index, fresh, moving, axis, button: (i) => !!buttons[i], down }
       }
     }
     if (!selected) {
-      if (device === 'pad') useDevice(matchMedia('(pointer: coarse)').matches ? 'touch' : 'keys')
+      if (!samples.length && device === 'pad')
+        useDevice(matchMedia('(pointer: coarse)').matches ? 'touch' : 'keys')
       return
     }
     activePad = selected.index
