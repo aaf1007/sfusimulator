@@ -70,6 +70,12 @@ try {
       for (const query of [title, room.b + ' ' + room.id])
         check('room', query, atlas.search(query)[0]?.id, id)
     }
+    check(
+      'room',
+      'theatre name on directions',
+      atlas.search('RCB 7200')[0]?.title,
+      'Images Theatre (RCB 7200)',
+    )
     const aliases = [
       ['East Lot', 'point/east-lot'],
       ['East Parking Lot', 'point/east-lot'],
@@ -110,6 +116,9 @@ try {
       ['WMC fifth floor', 'floor/WMC-05'],
       ['AQ 3rd floor', 'floor/AQ-03'],
       ['RCB basement', 'floor/RCB-06'],
+      ['Images Theatre', 'room/RCB-07/RCB/7200'],
+      ['Images Theater', 'room/RCB-07/RCB/7200'],
+      ['IMAGTH', 'room/RCB-07/RCB/7200'],
       ['LDC 3', 'floor/LDC-03'],
       ['LDC 300', 'floor/LDC-03'],
       ['Lorne Davies Complex 300', 'floor/LDC-03'],
