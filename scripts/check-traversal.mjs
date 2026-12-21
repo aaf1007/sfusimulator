@@ -669,14 +669,18 @@ try {
       }
     }
     const { route, sample } = await import('/src/navigation.js')
-    // Walk each stadium entrance and each aisle both ways. These flights
-    // share a floor with the landing and two steps with each row of seats.
+    // Walk each stadium approach and each aisle both ways. The side
+    // flights rise south from field level to the walk in front of the
+    // wings. The passages end at doors below the lookouts, whose flights
+    // climb to the concourse. The aisles share two steps with each row.
     const stands = [
-      ...[-454.99, -419.73, -373.697, -342.29].map((x) => [x, 84, 80.35]),
-      [-419.73, 77.21, 66.5],
-      [-373.697, 77.21, 66.5],
+      [-455.5, 84, 72.95],
+      [-453.66, 80.45, 75.9],
+      [-421.79, 80.45, 76.1],
+      [-419.3, 84, 76],
+      [-373.5, 84, 76.5],
+      ...[-419.3, -373.5].map((x) => [x, 75.5, 63]),
       [-343.39, 84, 71.68],
-      [-454.99, 84, 72.95],
       ...[-452.26, -437.73, -423.2, -371.09, -358.27, -345.45].map((x) => [x, 80.45, 73.07]),
       ...[-416.22, -402.933, -389.067, -375.78].map((x) => [x, 80.45, 66.57]),
     ]
