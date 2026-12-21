@@ -18,8 +18,11 @@ try {
     // Opening an aisle must preserve every place, including the lectern.
     const walkUpSeats = new Map([
       ['AQ-03/3144', 23],
+      ['AQ-03/C9058', 28],
+      ['AQ-04/4135', 38],
       ['AQ-06/6001.1', 2],
       ['AQ-06/6090', 7],
+      ['EDB-02/8504', 32],
       ['LIB-05/5046', 1],
       ['RCB-07/5118', 31],
       ['RCB-07/5120', 31],
