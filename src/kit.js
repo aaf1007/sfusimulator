@@ -708,6 +708,10 @@ export function polygon(rings, y, c, m = 'plain', height = 0) {
       i += ring.length
     }
   }
+  return surfaceMesh(pos, idx, c, m)
+}
+
+export function surfaceMesh(pos, idx, c, m) {
   const material = mat(m).clone()
   material.onBeforeCompile = mat(m).onBeforeCompile
   material.customProgramCacheKey = mat(m).customProgramCacheKey

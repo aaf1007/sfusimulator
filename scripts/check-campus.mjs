@@ -138,7 +138,34 @@ try {
     // with the player's collision radius and max step height. A route
     // through the upper arcade must not hide an impassable lower court.
     const along = (points) => points.slice(1).map((end, i) => [...points[i], ...end])
+    // Check the landings as well as the climb. A continuous flight can
+    // still miss the porch by a metre or spill into the driveway.
+    for (const [x, z, expected] of [
+      [-126.55, 219.9, -17.53],
+      [-123, 216.67, -16.87],
+      [-120.1, 213.19, -16.22],
+      [-117, 205.36, -14.39],
+      [291.85, 195.71, -11.835],
+      [293.42, 195.71, -11.13],
+      [295, 195.71, -10.43],
+    ]) {
+      const y = floorAt(x, z)
+      if (Math.abs(y - expected) > 0.1) issues.push(['Stair height', x, z, expected, y])
+    }
     const segments = [
+      ...along([
+        [-126.55, 230.2],
+        [-126.55, 219.9],
+        [-123, 219.9],
+        [-123, 216.67],
+        [-120.1, 216.67],
+        [-120.1, 213.19],
+        [-116.97, 213.19],
+        [-116.97, 205.36],
+      ]),
+      [-126.56, 205.36, -114.51, 205.36],
+      ...[193.75, 195.71, 197.67].map((z) => [289.08, z, 301.38, z]),
+      [292.12, 202.9, 292.12, 195.36],
       [127.035, 39, 127.035, 48.98],
       [127.023, 48.98, 123.596, 48.98],
       [123.596, 48.98, 123.596, 63.588],

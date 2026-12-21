@@ -182,11 +182,19 @@ shelf(112,176,112,180,-10.84,4)
 shelf(156,200,160,204,-11.366,4)
 shelf(200,212,208,216,-12.052,4)
 shelf(216,184,221,187,-9.246,4)
+# The west walk at South Sciences runs along a shelf above the road.
+# Follow the four landings, leaving the actual treads to shrum.js.
+west_walk=np.interp(Z,[184,188,192,196,200,204,208,212,216,220],
+                      [-15.01,-15.1,-14.94,-14.79,-14.54,-14.42,-14.47,-16.38,-17.14,-17.76])
+shelf(-124,184,-112,220,west_walk-.14*np.clip((-X-120)/4,0,1),8)
+shelf(-128,212,-128,220,np.interp(Z,[212,216,220],[-16.63,-17.18,-17.86]),4)
+shelf(-128,224,-116,232,np.interp(Z,[224,228,232],[-19.22,-19.77,-19.96]),8)
 # The east TASC 1 doors sit in a small court below Science Road.
 # Keep the ground below the first tread and join the lane to the south.
 shelf(284,192,292,200,-11.96,4)
-shelf(292,192,292,200,-12.58,4)
-shelf(296,192,296,200,-10.61,4)
+shelf(296,192,296,196,-10.51,4)
+shelf(296,200,296,200,-10.92,4)
+shelf(300,196,300,196,-10.46,4)
 shelf(300,200,300,200,-10.73,4)
 shelf(288,204,292,204,-11.91,4)
 # The small east vestibule meets the curved walk under the trees.

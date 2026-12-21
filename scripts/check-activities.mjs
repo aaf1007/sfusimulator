@@ -129,22 +129,26 @@ try {
       ensure(p.x > x + 6.5, 'Board missed the exit past the bench at West Parkade')
       game.mount(0)
     }
-    // A turn toward the buses used to leave a wheel below the paving
-    // at the Applied Sciences rack and at two Exchange approaches.
-    for (const [x, z, body] of [
-      [213.56, 60.46, -1.195],
-      [275.51, 2.49, 0.853],
-      [275.53, 2.5, 0.324],
+    // Follow the wheel line through each seam in the pavement.
+    for (const [x, z, yaw, distance] of [
+      // Rack and Exchange turns
+      [213.56, 60.46, -1.195, 0.48],
+      [275.51, 2.49, 0.853, 0.48],
+      [275.53, 2.5, 0.324, 0.48],
+      // Sidewalks leading to the TASC 1 and South Sciences steps
+      [300.7, 194.3, Math.PI / 2, 4.9],
+      [300.7, 197.36, Math.PI / 2, 4.9],
+      [-116.25, 202, Math.PI, 4.8],
     ]) {
-      const y = space.floorAt(x, z)
       for (const ride of [1, 2]) {
-        const rider = { x, y, z, body, ride }
-        for (let i = 0; i <= 12; i++) {
-          const u = x - 0.04 * i * Math.sin(body)
-          const v = z - 0.04 * i * Math.cos(body)
-          const h = space.footing(u, v, rider.y)
-          ensure(rollsThrough(rider, u, h, v), 'Wheel caught on the way to the Exchange')
-          rider.y = h
+        const rider = { y: space.floorAt(x, z), body: yaw, ride }
+        for (let i = 0; i * 0.04 <= distance; i++) {
+          const d = i * 0.04
+          const u = x - d * Math.sin(yaw),
+            v = z - d * Math.cos(yaw)
+          const y = space.footing(u, v, rider.y)
+          ensure(rollsThrough(rider, u, y, v), `Wheel caught at ${u}, ${v} on ride ${ride}`)
+          rider.y = y
         }
       }
     }
