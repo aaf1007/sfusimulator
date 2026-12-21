@@ -13,6 +13,8 @@ import {
 } from './chase.js'
 
 const boardKey = (p) => (p?.level && p.room ? p.level + '/' + p.room : null)
+const canReadBoard = (viewer, board) =>
+  !viewer.blocked.has(board.packet.id) && !board.blocked.has(viewer.id)
 const publicPlayer = (p) => ({
   id: p.id,
   slot: p.slot,
@@ -95,6 +97,7 @@ export class Walk {
       private: grant.private,
       capacity,
     })
+    this.updateDrawings(p.id, p.blocked)
     this.roster()
     return p
   }
@@ -134,20 +137,47 @@ export class Walk {
       })
     this.dirty = true
   }
+  updateDrawings(id, blocked) {
+    for (const [key, board] of this.boards) {
+      if (board.packet.id !== id) continue
+      const previous = board.blocked
+      board.blocked = blocked
+      for (const viewer of this.players.values()) {
+        if (viewer.watching === key && previous.has(viewer.id) !== blocked.has(viewer.id))
+          this.snapshot(viewer, key)
+      }
+    }
+  }
+  async checkDrawings(viewer, blockedBy) {
+    // Both players may have been away when a block changed. Check only
+    // artists whose drawings outlived their seat, before opening the socket.
+    const artists = new Map()
+    for (const { packet, blocked } of this.boards.values()) {
+      if (!this.players.has(packet.id)) artists.set(packet.id, blocked)
+    }
+    if (!artists.size) return
+    const ids = [...artists.keys()]
+    const hidden = new Set(await blockedBy(ids))
+    if (this.players.get(viewer.id) !== viewer) return
+    // A concurrent block update or rejoin replaces the set. A late answer
+    // can only write to the old set in that case.
+    for (const [id, blocked] of artists) {
+      if (hidden.has(id)) blocked.add(viewer.id)
+      else blocked.delete(viewer.id)
+    }
+  }
   blocks(id, ids) {
+    const blocked = new Set(ids)
+    this.updateDrawings(id, blocked)
     const p = this.players.get(id)
     if (!p) return
-    p.blocked = new Set(ids)
-    for (const item of this.boards.values()) {
-      if (item.packet.id === id) item.blocked = p.blocked
-    }
+    const board = this.boards.get(p.watching)
+    const changed = board && p.blocked.has(board.packet.id) !== blocked.has(board.packet.id)
+    p.blocked = blocked
+    if (changed) this.snapshot(p, p.watching)
     if (p.round && (!p.canSee(p.round.runner) || !p.canSee(p.round.chaser)))
       finish(p.round, 'Round ended')
     if (p.invite && !p.invite.chaser.canSee(p.invite.runner)) clearInvitation(p.invite)
-    for (const other of this.players.values()) {
-      const board = this.boards.get(other.watching)
-      if (board && (board.packet.id === id || other === p)) this.snapshot(other, other.watching)
-    }
     this.roster()
   }
   receive(p, raw, now) {
@@ -254,12 +284,10 @@ export class Walk {
     // Keep the author's block list separate from the public drawing. It
     // applies even after they leave or another viewer opens this board.
     const board = this.boards.get(key)
-    const visible = board && !viewer.blocked.has(board.packet.id) && !board.blocked.has(viewer.id)
-    viewer.send(
-      visible
-        ? board.packet
-        : { type: 'board', key, revision: board?.packet.revision ?? null, strokes: [] },
-    )
+    if (!board) return viewer.send({ type: 'board', key, revision: null, strokes: [] })
+    if (!canReadBoard(viewer, board))
+      return viewer.send({ type: 'board', key, revision: null, unavailable: true, strokes: [] })
+    viewer.send(board.packet)
   }
   removeBoard(key) {
     this.boards.delete(key)
@@ -268,7 +296,6 @@ export class Walk {
   board(p, m, now) {
     const key = boardKey(p.pose)
     if (!key || m.key !== key) return
-    const previous = this.boards.get(key)?.packet
     if (m.type === 'watch') {
       if (!allow(p, 'watch', now, 250)) return
       p.watching = m.on ? key : null
@@ -277,7 +304,9 @@ export class Walk {
     }
     if (!p.member || p.watching !== key) return p.notice('Sign in and join the classroom board first.')
     if (!allow(p, 'board', now, 1000)) return p.notice('Wait a moment before sharing again.')
-    if ((previous?.revision ?? null) !== m.revision) {
+    const previous = this.boards.get(key)
+    if (previous && !canReadBoard(p, previous)) return this.snapshot(p, key)
+    if ((previous?.packet.revision ?? null) !== m.revision) {
       this.snapshot(p, key)
       return p.notice('Board changed. Reopen it before sharing.')
     }

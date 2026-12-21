@@ -113,7 +113,9 @@ export class Lobby extends DurableObject {
       const result = this.people.change(user, body.action, body.peer, now, body.room)
       if (!result.error && ['block', 'remove'].includes(body.action)) {
         const blocked = result.peers.filter((p) => p.kind === 'blocked').map((p) => p.id)
-        await this.forEachRoom(user.id, (room) => room.blocks(user.id, blocked))
+        // A shared board can still be on the other player's screen after
+        // its author has left this campus.
+        await this.forEachRoom(user.id, (room) => room.blocks(user.id, blocked), body.peer)
       }
       return result
     }
@@ -165,10 +167,14 @@ export class Lobby extends DurableObject {
       evidence,
     )
   }
-  forEachRoom(id, fn) {
+  blockedAuthors(viewer, ids) {
+    return this.people.blockedAuthors(viewer, ids)
+  }
+  forEachRoom(id, fn, peer = id) {
     const seats = this.query(
-      'SELECT room FROM seats WHERE player=? AND claimed=1 AND expires>?',
+      'SELECT DISTINCT room FROM seats WHERE player IN (?,?) AND claimed=1 AND expires>?',
       id,
+      peer,
       Date.now(),
     )
     return Promise.all(seats.map(({ room }) => fn(this.env.CAMPUSES.getByName(room))))

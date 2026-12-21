@@ -27,10 +27,10 @@ function idleHeartbeat(...players) {
 function campus() {
   const reports = []
   const walk = new Walk({ release: () => {}, report: (...r) => reports.push(r) })
-  function join(name, pose, { id = token(), now = 0 } = {}) {
+  function join(name, pose, { id = token(), now = 0, blocked = [] } = {}) {
     const events = []
     const user = walk.join(
-      { name, id, expires: Infinity },
+      { name, id, blocked, expires: Infinity },
       (m) => events.push(m),
       () => {},
       now,
@@ -780,3 +780,91 @@ test('Blocking removes a live drawing and prevents redisplay after the artist le
   assert.equal(c.last('board').revision, null)
   assert.deepEqual(c.last('board').strokes, [])
 })
+
+function sharedClassroom() {
+  const world = campus()
+  const { a, b, c } = world
+  const pose = { ...at(3), room: '3182', level: 'AQ-03' }
+  const key = 'AQ-03/3182'
+  const watch = { type: 'watch', key, on: true }
+  for (const player of [a, b, c]) {
+    player.move(pose, 200)
+    player.send(watch, 300)
+  }
+  const strokes = [{ points: [0.12, 0.4], colour: '#ff0000', size: 0.025 }]
+  const edit = { type: 'board', key, strokes, revision: null }
+  a.send(edit, 600)
+  const revision = b.last('board').revision
+  assert.ok(revision)
+  return { ...world, pose, watch, edit, revision }
+}
+
+for (const timing of ['away', 'back', 'replaced']) {
+  test('Drawings respect updated blocks when the artist is ' + timing, () => {
+    const { a, b, c, walk, join, pose, watch, edit, revision } = sharedClassroom()
+    if (timing !== 'replaced') walk.leave(a.user, 'disconnected')
+    if (timing === 'away') walk.blocks(a.id, [b.id])
+    else join('PlayerA', pose, { id: a.id, now: 1000, blocked: [b.id] })
+    const hidden = { type: 'board', key: watch.key, revision: null, unavailable: true, strokes: [] }
+    assert.deepEqual(b.last('board'), hidden)
+    b.send(watch, 1200)
+    assert.deepEqual(b.last('board'), hidden)
+    b.send({ ...edit, revision }, 1300)
+    b.send(edit, 2400)
+    assert.equal(walk.boards.get(watch.key).packet.revision, revision)
+    assert.equal(c.last('board').id, a.id)
+    assert.deepEqual(c.last('board').strokes, edit.strokes)
+    walk.blocks(a.id, [])
+    assert.equal(b.last('board').revision, revision)
+    b.send({ ...edit, revision }, 3500)
+    assert.equal(c.last('board').id, b.id)
+  })
+}
+
+test('An editor who blocks the artist cannot resubmit the hidden drawing', () => {
+  const { a, b, c, walk, edit, revision } = sharedClassroom()
+  walk.blocks(b.id, [a.id])
+  assert.equal(b.last('board').unavailable, true)
+  b.send({ ...edit, revision }, 1200)
+  assert.equal(c.last('board').id, a.id)
+  assert.equal(b.last('board').revision, null)
+  walk.blocks(b.id, [])
+  assert.equal(b.last('board').revision, revision)
+})
+
+test('Only drawings by departed artists need a directory check', async () => {
+  const { a, b, c, walk, watch } = sharedClassroom()
+  await walk.checkDrawings(b.user, () => assert.fail('Artist is still here'))
+  walk.leave(a.user, 'done')
+  await walk.checkDrawings(b.user, (artists) => {
+    assert.deepEqual(artists, [a.id])
+    return [a.id]
+  })
+  b.send(watch, 1300)
+  assert.equal(b.last('board').unavailable, true)
+  c.send(watch, 1300)
+  assert.equal(c.last('board').id, a.id)
+  await walk.checkDrawings(b.user, () => [])
+  b.send(watch, 1900)
+  assert.equal(b.last('board').id, a.id)
+})
+
+for (const event of ['block', 'artist rejoin', 'viewer replacement']) {
+  test('An earlier drawing lookup cannot undo a later ' + event, async () => {
+    const { a, b, walk, join, pose, watch } = sharedClassroom()
+    walk.leave(a.user, 'disconnected')
+    const lookup = Promise.withResolvers()
+    const pending = walk.checkDrawings(b.user, () => lookup.promise)
+    let viewer = b
+    if (event === 'block') walk.blocks(a.id, [b.id])
+    if (event === 'artist rejoin') join('PlayerA', pose, { id: a.id, blocked: [b.id], now: 1200 })
+    if (event === 'viewer replacement') {
+      viewer = join('PlayerB', pose, { id: b.id, now: 1200 })
+      await walk.checkDrawings(viewer.user, () => [a.id])
+    }
+    lookup.resolve([])
+    await pending
+    viewer.send(watch, 1600)
+    assert.equal(viewer.last('board').unavailable, true)
+  })
+}

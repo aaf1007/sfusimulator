@@ -80,3 +80,13 @@ test('Expired guest records and their edges are removed, registered profiles rem
   assert.equal(query('SELECT * FROM profiles WHERE id=?', a.id).length, 1)
   assert.equal(query('SELECT * FROM sessions').length, 0)
 })
+
+test('Drawing visibility checks only the requested authors in the right direction', () => {
+  const { people, a, b, c, now } = profiles()
+  people.change(a, 'block', c.id, now)
+  people.change(c, 'block', b.id, now)
+  assert.deepEqual(people.blockedAuthors(c.id, [a.id, b.id]), [a.id])
+  assert.deepEqual(people.blockedAuthors(c.id, [b.id]), [])
+  people.change(a, 'remove', c.id, now)
+  assert.deepEqual(people.blockedAuthors(c.id, [a.id, b.id]), [])
+})

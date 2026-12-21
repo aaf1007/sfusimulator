@@ -193,7 +193,10 @@ export function interfaceUI({
         meet,
       })
     } else if (name === 'board') {
-      visible = boardEditor(panel, p.room, close, audio, party?.board?.editor())
+      const share = party?.board?.editor(() => {
+        if (kind === 'board') close()
+      })
+      visible = boardEditor(panel, p.room, close, audio, share)
     } else if (name === 'seats') {
       visible = seatPicker(panel, game, close, audio)
     } else if (name === 'levels') {

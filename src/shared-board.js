@@ -8,11 +8,13 @@ export function sharedBoard(game, send, notify, canWrite) {
   const key = () => (p.room && p.level ? p.level + '/' + p.room.id : null)
   function leave() {
     if (!current) return
-    const { target, notes, local } = current
+    const { target, notes, local, closeEditor } = current
     send({ type: 'watch', key: current.key, on: false })
     if (target === boardIn(target.room)) setBoard(target, local.strokes, local.raised)
     else Object.assign(notes, local)
     current = null
+    // The editor has a separate working copy of the shared strokes.
+    closeEditor?.()
   }
   function watch() {
     const target = boardIn(p.room)
@@ -33,6 +35,11 @@ export function sharedBoard(game, send, notify, canWrite) {
   }
   function receive(m) {
     if (!current || current.key !== m.key || key() !== m.key) return
+    if (m.unavailable) {
+      leave()
+      notify('Shared drawing unavailable. Your personal board is back.')
+      return
+    }
     current.revision = m.revision
     current.received = true
     current.author = m.id
@@ -45,8 +52,9 @@ export function sharedBoard(game, send, notify, canWrite) {
           : 'Shared board ready · View only',
     )
   }
-  function editor() {
+  function editor(closeEditor) {
     if (!current?.received || key() !== current.key || !canWrite()) return null
+    if (closeEditor) current.closeEditor = closeEditor
     const source = current
     const revision = source.revision
     return (strokes, raised) => {

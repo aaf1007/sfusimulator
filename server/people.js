@@ -56,6 +56,13 @@ export class People {
     )
     return { id: user.id, name: user.name, peers }
   }
+  blockedAuthors(viewer, ids) {
+    return this.query(
+      "SELECT owner FROM edges WHERE kind='blocked' AND peer=? AND owner IN (SELECT value FROM json_each(?))",
+      viewer,
+      JSON.stringify(ids),
+    ).map((row) => row.owner)
+  }
   change(user, action, peer, now, room) {
     if (!validToken(peer) || peer === user.id) return failure('Unknown player.')
     const other = this.query('SELECT id,name FROM profiles WHERE id=?', peer)[0]

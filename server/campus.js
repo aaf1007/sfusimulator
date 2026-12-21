@@ -25,7 +25,7 @@ export class Campus extends DurableObject {
   kick(id) {
     this.walk.leave(this.walk.players.get(id), 'Session ended', 4003)
   }
-  fetch(request) {
+  async fetch(request) {
     const grant = JSON.parse(request.headers.get('X-Campus-Grant'))
     this.room = grant.room
     const [client, socket] = Object.values(new WebSocketPair())
@@ -47,6 +47,15 @@ export class Campus extends DurableObject {
       socket.addEventListener('close', leave)
       socket.addEventListener('error', leave)
       if (!this.timer) this.timer = setInterval(() => this.tick(), 100)
+      await this.walk.checkDrawings(p, (ids) =>
+        this.directory()
+          .blockedAuthors(p.id, ids)
+          .catch(() => {
+            // Keep the room playable while withholding unverified drawings.
+            console.warn('Unable to check classroom drawings')
+            return ids
+          }),
+      )
     }
     return new Response(null, {
       status: 101,
