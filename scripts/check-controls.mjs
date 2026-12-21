@@ -96,7 +96,25 @@ try {
     tick(0)
     check(!p.grounded, 'jump')
     tick(0, false)
-    // Start the keyboard checks at rest, after the controller jump.
+    game.go({ x: 154.8, z: -57.94, yaw: -Math.PI / 2 })
+    for (const alreadyMoving of [true, false]) {
+      tick()
+      check(p.hint?.type === 'seat', 'maple bench in reach')
+      pad.axes[1] = -0.5
+      if (alreadyMoving) tick()
+      const seat = p.hint.target
+      tick(2)
+      tick(2, false)
+      check(p.seat === seat, 'sit while the left stick is tilted')
+      pad.axes[1] = 0
+      tick()
+      check(p.seat === seat, 'stay seated on release')
+      pad.axes[1] = -0.5
+      tick()
+      check(!p.seat, 'stand on the next push')
+      pad.axes[1] = 0
+    }
+    // Start the keyboard checks at rest, after the controller checks.
     game.go(qa.atlas.scenes[0])
     return checks
   })
@@ -270,8 +288,28 @@ try {
       )
       await dispatch('touchEnd', [])
     }
+
+    // Releasing the action thumb while walking must leave the player seated.
+    await phone.evaluate(() => qa.game.go({ x: 154.8, z: -57.94, yaw: -Math.PI / 2 }))
+    const walk = { ...stick, y: stick.y - 22 }
+    await dispatch('touchStart', [stick])
+    await dispatch('touchMove', [walk])
+    await phone.waitForFunction(() => qa.game.p.speed > 0.1 && qa.game.p.hint?.type === 'seat')
+    const takeSeat = await center('.interact', 2)
+    await dispatch('touchStart', [walk, takeSeat])
+    await dispatch('touchEnd', [takeSeat])
+    await phone.waitForFunction(() => qa.game.p.hint?.type === 'stand', null, { timeout: 3000 })
+    await dispatch('touchEnd', [])
+    await phone.evaluate(
+      () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))),
+    )
+    assert.equal(await phone.evaluate(() => !!qa.game.p.seat), true)
+    await dispatch('touchStart', [stick])
+    await dispatch('touchMove', [walk])
+    await phone.waitForFunction(() => !qa.game.p.seat && qa.game.p.speed > 0.1, null, { timeout: 3000 })
+    await dispatch('touchEnd', [])
   }
-  console.log('Two-thumb entry, exit, pause, stick handoff and flight controls passed in both orientations')
+  console.log('Two-thumb seating, entry, exit, pause, stick handoff and flight passed in both orientations')
 
   await phone.locator('.locator[data-act=map]').tap()
   for (const [width, height] of [
