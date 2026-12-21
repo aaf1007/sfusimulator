@@ -102,10 +102,10 @@ A blocker stops someone from playing solo, exposes personal information or leave
 
 ## Operator runbook
 
-Share [sfusimulator.ca](https://sfusimulator.ca/) with players. Run the private moderation commands against the Worker's own HTTPS address so they remain available during custom domain changes. On a trusted machine, paste `MODERATOR_KEY` at the hidden prompt to keep it out of shell history.
+Share [sfusimulator.ca](https://sfusimulator.ca/) with players. Run the private moderation commands against the Worker's own workers.dev HTTPS address so they remain available during custom domain changes. Copy that address from **Workers & Pages → sfu-simulator → Domains** in Cloudflare. On a trusted machine, paste it at the first prompt, then paste `MODERATOR_KEY` at the hidden prompt to keep it out of shell history.
 
 ```sh
-export CAMPUS_SITE=https://sfu-simulator.antonflorendo7.workers.dev
+read -r CAMPUS_SITE && export CAMPUS_SITE
 read -rs MODERATOR_KEY && export MODERATOR_KEY
 ```
 

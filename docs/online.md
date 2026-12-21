@@ -35,9 +35,9 @@ Open `http://localhost:8792/`. Use separate browser profiles for separate player
 
 ### Automatic deployment
 
-[SFU Simulator on GitHub Actions](https://github.com/aaf1007/sfusimulator/actions/workflows/deploy.yml) checks pull requests targeting `main` without access to the production credentials. It installs the locked dependencies, runs the server tests, builds both editions, checks a temporary local Worker and runs a Wrangler dry run.
+The GitHub Actions [deployment workflow](../.github/workflows/deploy.yml) checks pull requests targeting `main` without access to the production credentials. It installs the locked dependencies, runs the server tests, builds both editions, checks a temporary local Worker and runs a Wrangler dry run.
 
-Each push to `main` in `aaf1007/sfusimulator`, including a merge, repeats those checks on the actual commit. Deployments run one at a time. Before publishing, the job checks that the commit is still the tip of `main`. It uploads the tested build to the existing `sfu-simulator` Worker and records the commit SHA in Cloudflare. It then checks that the game and feedback page serve the expected HTML and JavaScript and that the public room directory works.
+Each push to `main` in the upstream repository named in the workflow, including a merge, repeats those checks on the actual commit. Deployments run one at a time. Before publishing, the job checks that the commit is still the tip of `main`. It uploads the tested build to the existing `sfu-simulator` Worker and records the commit SHA in Cloudflare. It then checks that the game and feedback page serve the expected HTML and JavaScript and that the public room directory works.
 
 If a run fails before upload, the existing site stays live. A failed check **after** upload can mean the new version is already serving players. Inspect the Actions log and Cloudflare deployment history. Retry a transient failure on the current commit, or revert the faulty change on `main` to publish a fix. A code revert does not restore previous Durable Object data.
 
@@ -47,7 +47,7 @@ The GitHub `production` environment allows only the `main` branch. The publish s
 
 [sfusimulator.ca](https://sfusimulator.ca/) is the public address. The domain is attached to the existing `sfu-simulator` Worker in Cloudflare. The HTTP and `www` addresses redirect to the HTTPS root domain and preserve the path and query string. The [feedback form](https://sfusimulator.ca/feedback) works even on devices that cannot load the game.
 
-Players with a passkey or saved progress on the [original workers.dev address](https://sfu-simulator.antonflorendo7.workers.dev/) can keep using that address. Both addresses reach the same rooms. The game uses the hostname for passkeys, and the browser keeps cookies and local progress separate. Share one consistent address for new invitations.
+Players with a passkey or saved progress on the Worker's original workers.dev address can keep using that address. Both addresses reach the same rooms. The game uses the hostname for passkeys, and the browser keeps cookies and local progress separate. Share one consistent address for new invitations.
 
 ### Set up another hostname
 
