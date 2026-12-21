@@ -323,9 +323,12 @@ export function explorer({ camera, atlas, data, walking, setFloor, outfit, setti
     const pin = { ...item, x, z, offset, arrivalRadius: 0.48 }
     // Name the deck the grid picked before the player commits to travel.
     // Use exterior heights even when opening the campus map from a room.
+    const y = exteriorFloor(x, z)
     const top = exteriorFloor(x, z, Infinity, true)
-    if (top - exteriorFloor(x, z) > 1.25) {
+    if (top - y > 1.25) {
       pin.title = balconyAt({ x, y: top, z }) ? 'Below balcony' : 'Under footbridge'
+    } else if (exteriorFloor(x, z, y - headHeight, true) <= y - headHeight) {
+      pin.title = 'Upper level'
     }
     return pin
   }
