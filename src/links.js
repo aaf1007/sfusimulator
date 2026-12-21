@@ -87,8 +87,8 @@ function departments() {
   address('TASC2-7000', 'Technology and Science  2', 108.22, 178.918, PI, 2, -10.705)
   address('DIS1-2000', 'Discovery 1', 434, 469.13, PI)
   address('DAC-100', 'Diamond Alumni Centre', -60.94, -212.06, 0.33, 2, terrain(-60.46, -210.66))
-  entry('FPGH-1000', 'First Peoples’ Gathering House', 182.56, 2.18, 6.65, PI + 0.224, 2)
-  entry('GAM-1000', 'Gibson Art Museum', 202.16, 2.17, -23.1, 0, 2)
+  entry('FPGH-1000', 'First Peoples’ Gathering House', 182.56, 4.19, 6.65, PI + 0.224, 2)
+  entry('GAM-1000', 'Gibson Art Museum', 202.16, 4.57, -23.1, 0, 2)
 }
 export function links(indoors) {
   layer('out')

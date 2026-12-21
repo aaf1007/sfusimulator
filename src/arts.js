@@ -423,8 +423,9 @@ function approach() {
   slab(139.7, lowest, -136.93, 6.36, 2.18, concrete, 'tile')
   ramp(139.7, -139.18, 6.36, 2.32, -1.062, lowest, false, concrete)
   slab(242.23, lowest, -138.001, 8.881, 4.283, concrete, 'tile', 0.295)
-  lamp(135.26, 2.13, -63.365, 3.896)
-  for (const x of [190.336, 210.143, 224.427]) lamp(x, lobby, -63.365, 3.896)
+  lamp(135.26, 3.215, -65.902, 3.896)
+  lamp(192.404, lobby, -61.827, 3.896)
+  for (const x of [210.143, 224.427]) lamp(x, lobby, -63.365, 3.896)
 }
 export function arts(water) {
   seedFor('Arts and Social Sciences')

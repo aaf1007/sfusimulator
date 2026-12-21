@@ -1,4 +1,4 @@
-import { strand } from './strand.js'
+import { eastPaving, eastWalkHeight, strand } from './strand.js'
 import * as T from 'three'
 import {
   layer,
@@ -6,6 +6,7 @@ import {
   wall,
   beam, handrail,
   slab,
+  incline,
   stair,
   sign,
   cyl,
@@ -41,9 +42,11 @@ function local(x, y, z, a = 0) {
 function observatory() {
   const x = 123.88,
     z = 23.55,
-    y = 2.22
+    y = 2.973
   slab(120.1, y, 23.6, 25.4, 17.4, 0xbdbbb5, 'tile', 0.2)
-  slab(105, y, 14.64, 26.1, 4.64, 0xc6c4be, 'tile', 0.18)
+  incline(91.95, 94, 14.64, 2.19, 2.19, 4.64, 0xc6c4be, 'tile')
+  incline(94, 107.4, 14.64, 2.19, y, 4.64, 0xc6c4be, 'tile')
+  slab(112.73, y, 13.61, 10.66, 2.58, 0xc6c4be, 'tile')
   wall(116.04, y + 1.89, 24.73, 7.08, 3.9, 4.64, 0xa9a29a)
   box(116, y + 3.72, 24.66, 7.52, 0.38, 5, 0xd9d8d2)
   box(116, y + 3.96, 24.7, 7.1, 0.075, 4.66, 0x706f66)
@@ -93,7 +96,8 @@ function observatory() {
         angle - PI / 2,
       )
     }
-  sign('Trottier Observatory', 116, y + 3.08, 22.04, 5.7, 0.58, PI, '#30363d')
+  box(116, y + 3.08, 21.958, 5.758, 0.636, 0.092, 0x30363d, 'plain')
+  sign('Trottier Observatory', 116, y + 3.08, 21.902, 5.7, 0.58, PI, '#30363d')
   // Solar system markers embedded along the public plaza.
   box(121, y + 0.033, 17.72, 20.7, 0.035, 0.26, 0x575455, 'plain')
   for (let i = 0; i < 9; i++) {
@@ -173,24 +177,23 @@ function eastWalk() {
       box(x, h + 0.53, q * 10.46, 5.04, 0.13, 0.87, 0xdfd6c8)
     }
   }
-  slab(129.09, 2.19, -1.5, 54.2, 24.88, 0xb6b3a8, 'tile', 0.42)
-  // The grade rises into the Exchange east of the flat concrete walk.
-  slab(214.075, 2.19, -3.51, 115.85, 11.29, 0xc1bcb0, 'tile', 0.22)
-  slab(135, 2.174, -12.6, 61, 5.3, 0xb9af9f, 'tile', 0.26)
+  eastPaving(102, 156.16, -1.5, 24.88, 0xb6b3a8)
+  eastPaving(156.16, 272, -3.51, 11.29, 0xc1bcb0)
   strand()
   for (let i = 0; i < 10; i++) {
     const x = 98 + i * 16.55
     for (let s of [-1, 1]) {
-      const z = -3.6 + 4.3 * s
+      const z = -3.6 + 4.3 * s,
+        y = eastWalkHeight(x)
       if (!(s === -1 && x < 164 && x > 122)) {
-        cyl(x, 4.7, z, 0.064, 0.1, 5.1, metal)
-        cyl(x, 7.29, z, 0.4, 0.2, 0.47, 0xf5e8d3, 'lit')
-        cyl(x, 7.61, z, 0.2, 0.46, 0.26, 0x363839)
-        block(x, 3.25, z, 0.24, 2, 0.24)
+        cyl(x, y + 2.51, z, 0.064, 0.1, 5.1, metal)
+        cyl(x, y + 5.1, z, 0.4, 0.2, 0.47, 0xf5e8d3, 'lit')
+        cyl(x, y + 5.42, z, 0.2, 0.46, 0.26, 0x363839)
+        block(x, y + 1.06, z, 0.24, 2, 0.24)
         if (!(i % 2)) {
-          box(x + 0.48, 5.62, z, 0.83, 1.76, 0.032, red, 'plain')
+          box(x + 0.48, y + 3.43, z, 0.83, 1.76, 0.032, red, 'plain')
           for (let a of [0, PI])
-            sign('SFU', x + 0.48, 5.91, z + Math.cos(a) * 0.025, 0.75, 0.48, a, '#bf0729')
+            sign('SFU', x + 0.48, y + 3.72, z + Math.cos(a) * 0.025, 0.75, 0.48, a, '#bf0729')
         }
       }
     }
@@ -204,9 +207,13 @@ function eastWalk() {
     [239, 1],
     [253, -1],
   ]) {
-    let z = -3.6 + s * 4.1
-    bench(x, 2.2, z, s > 0 ? PI : 0, 4.8, true)
-    bin(x + 3.17, 2.2, z + 0.207)
+    const z = s > 0 ? 1.05 : -7.7
+    // A level concrete base supports both ends on the uphill stretches.
+    const y = eastWalkHeight(x)
+    if (eastWalkHeight(x - 2.4) !== eastWalkHeight(x + 2.4))
+      box(x, y - 0.086, z, 4.735, 0.203, 0.626, grey, 'aggregate')
+    bench(x, y, z, s > 0 ? PI : 0, 4.8, true)
+    bin(x + 3.17, eastWalkHeight(x + 3.17), z + 0.207)
   }
   for (let [x, z] of [
     [179, -22],
@@ -220,7 +227,7 @@ function eastWalk() {
     [218, 39],
     [241, 33],
     [86, -24],
-    [134, -60],
+    [132.7, -61.54],
   ])
     deciduous(x, terrain(x, z), z, rand(7.7, 12.8))
 }
@@ -228,17 +235,17 @@ function gatheringHouse() {
   const x = 174.28,
     z = 21.54,
     a = 0.224,
-    p = local(x, 2.13, z, a)
+    p = local(x, 4.13, z, a)
   // Timber-clad hall set obliquely to the mall. The large roof pitches to the west.
-  wall(x, 6.5, z, 26.88, 8.92, 24.11, 0xa0663b, 'plain', a)
-  wall(175.35, 4.88, 38.73, 28.6, 6.25, 12.05, 0x9b5225, 'plain', a)
-  box(175.35, 8.26, 38.73, 29.38, 0.64, 12.92, 0x453f40, 'plain', a)
+  wall(x, 8.5, z, 26.88, 8.92, 24.11, 0xa0663b, 'plain', a)
+  wall(175.35, 6.88, 38.73, 28.6, 6.25, 12.05, 0x9b5225, 'plain', a)
+  box(175.35, 10.26, 38.73, 29.38, 0.64, 12.92, 0x453f40, 'plain', a)
   p(0, 9.7, 11.51, 26.81, 3.1, 0.45, 0x935323)
   p(0, 10.89, 0, 31.2, 0.78, 29.3, 0x444651, 'plain', 0, 0, -0.084)
   p(0, 10.48, 0, 31.02, 0.13, 29.12, 0xbd723a, 'plain', 0, 0, -0.084)
   p(0, 11.31, 0, 31.12, 0.124, 29.27, 0xd5d9d7, 'plain', 0, 0, -0.084)
   // The vertical timber screens stand in front of the recessed glazing.
-  block(x - 12.4 * Math.sin(a), 7.6, z - 12.4 * Math.cos(a), 26.72, 11, 0.8, a)
+  block(x - 12.4 * Math.sin(a), 9.6, z - 12.4 * Math.cos(a), 26.72, 11, 0.8, a)
   p(0, 5.89, -12.16, 26.72, 11.2, 0.34, 0x254055, 'glass')
   for (let i = 0; i < 20; i++) {
     let u = -13.02 + i * 1.37,
@@ -267,7 +274,7 @@ function gatheringHouse() {
       mid = first + span / 2
     block(
       x + u * Math.cos(a) + mid * Math.sin(a),
-      7.05,
+      9.05,
       z - u * Math.sin(a) + mid * Math.cos(a),
       0.5,
       9.6,
@@ -289,13 +296,13 @@ function gatheringHouse() {
       p(13.65 * q, 4.92, v, 0.21, 9.6, 0.071, black)
     }
   }
-  wall(x - 12.9 * Math.sin(a), 2.38, z - 12.9 * Math.cos(a), 26.96, 0.52, 0.73, grey, 'stone', a)
-  slab(174.1, 2.19, 4, 33.31, 5.22, 0xbbad9a)
+  wall(x - 12.9 * Math.sin(a), 4.38, z - 12.9 * Math.cos(a), 26.96, 0.52, 0.73, grey, 'stone', a)
+  slab(174.1, 4.19, 4, 33.31, 5.22, 0xbbad9a)
   for (let q of [1, -1])
     for (let j = 0; j < 6; j++)
       blob(
         174 + q * (q < 0 ? rand(6, 12) : rand(12, 15)),
-        2.66,
+        4.66,
         5 + j * 0.53,
         0.74,
         0.7,
@@ -307,7 +314,6 @@ function gatheringHouse() {
       )
 }
 function gibson() {
-  const x = 226
   // Staggered galleries face the pedestrian promenade.
   for (let [u, v, d, w, a] of [
     [198.5, -24.07, 17.61, 6.7, 0],
@@ -315,10 +321,10 @@ function gibson() {
     [233.48, -15.33, 16.98, 9.05, 0.41],
     [248.08, -18.61, 14.12, 6.3, 0],
   ]) {
-    const p = local(u, 2.14, v, a)
+    const p = local(u, 4.6, v, a)
     block(
       u + 0.225 * Math.sin(a),
-      2.14 + w * 0.45,
+      4.6 + w * 0.45,
       v + 0.225 * Math.cos(a),
       d + 0.13,
       w * 0.923,
@@ -334,9 +340,9 @@ function gibson() {
     }
     for (let j = 0; j < d; j += 2) p(j - d / 2, w * 0.43, 0.32, 0.124, w * 0.871, 0.75, 0x8e8b81)
   }
-  slab(225.3, 2.165, -13.21, 64.7, 11.2, 0xc9bfb0)
-  wall(234.5, 2.97, -10.14, 9.51, 1.71, 0.33, grey)
-  sign('Gibson Art Museum', 234.5, 3.12, -9.96, 8.62, 0.83, 0, null, '#26292e', '500')
+  slab(225.3, 4.625, -13.21, 64.7, 11.2, 0xc9bfb0)
+  wall(234.5, 5.43, -10.14, 9.51, 1.71, 0.33, grey)
+  sign('Gibson Art Museum', 234.5, 5.58, -9.96, 8.62, 0.83, 0, null, '#26292e', '500')
 }
 function blusson() {
   // Low roof canopy, glass curtain wall, cedar soffit and living wall at the bus loop.
@@ -347,7 +353,7 @@ function blusson() {
   }
   for (let t of [255, 259.05, 268.17, 273]) wall(t, 7.13, -69.13, 0.63, 7.9, 0.63, pale)
   entry('BLU-200', 'Blusson Hall', 263.5, 3.12, -77.22, 0, 3)
-  entry('SWH-200', 'Saywell Hall', 141.3, 2.13, -67.64, 0, 2)
+  entry('SWH-200', 'Saywell Hall', 141.3, 3.215, -67.64, 0, 2)
   wall(263, 3.84, -66.39, 8.2, 1.62, 0.63, 0xd1d5d2)
   sign('Blusson Hall', 263, 3.99, -66.036, 7.33, 0.99, 0, null, '#1c3642', '500')
   for (let j = 0; j < 4; j++) {

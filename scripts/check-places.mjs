@@ -454,7 +454,7 @@ try {
     const garage = atlas.search('Central Parkade')[0]
     check('search', 'Central Parkade', garage?.id, 'point/central-parkade')
     check('map', 'Central Parkade', hit(-263, 1.5, 3)?.id, garage?.id)
-    check('place', 'Saywell upper path', atlas.place(104.76, -66.12, 2.11)[1], 'AQ walkway')
+    check('place', 'Saywell upper path', atlas.place(104.76, -66.12, 3.215)[1], 'AQ walkway')
     check('place', 'Saywell lower path', atlas.place(104.76, -66.12, -2.3)[1], 'Under the AQ walkway')
     check('place', 'Strand court', atlas.place(91, -65.49, -2.851)[0], 'Strand Hall court')
     check('place', 'Clinic steps', atlas.place(188.35, -63.48, 3.124)[1], 'Clinic stairs')

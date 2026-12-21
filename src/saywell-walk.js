@@ -9,7 +9,8 @@ const concrete = 0xbab7ad,
   pale = 0xd3d0c5,
   steel = 0x858c8a,
   dark = 0x3d4a4b
-const west = 2.13,
+const terrace = 4.246,
+  upper = 3.215,
   court = -2.851,
   garden = -0.886,
   east = 3.124
@@ -36,26 +37,95 @@ function glazing(left, right, z, y, end = y) {
 }
 
 function upperWalk() {
-  // Join the AQ paving without filling the light well underneath.
-  incline(72.305, 124.04, -66.974, 2.08, west, 2.39, pale)
-  glazing(72.24, 124.129, -65.868, 2.08, west)
+  // Rise beside the light well, then stay level above the service lane.
+  incline(72.305, 75.35, -66.974, 2.08, 2.08, 2.39, pale)
+  incline(75.35, 94.7, -66.974, 2.08, upper, 2.39, pale)
+  incline(94.7, 145.02, -66.974, upper, upper, 2.39, pale)
+  glazing(72.24, 75.35, -65.868, 2.08)
+  glazing(75.35, 94.7, -65.868, 2.08, upper)
+  glazing(94.7, 145.02, -65.868, upper)
   wall(72.59, 2.528, -68.08, 1.17, 1.084, 0.18, concrete, 'aggregate')
-  wall(124.138, 2.593, -64.493, 0.186, 1.197, 2.947, concrete, 'aggregate')
-  // At the Saywell entrance the walk widens into the plaza that leads
-  // across to Strand Hall. The rail resumes where the stairs open up.
-  slab(136.475, west, -65.573, 24.922, 5.182, concrete, 'tile', 0.54)
-  glazing(124.14, 131.82, -63.095, west)
-  // Carry the corner of the plaza out to the lawn. The terrain grid
-  // starts descending into the sunken garden before the retaining wall.
-  slab(146.417, west, -61.483, 5.054, 3.004, concrete, 'tile', 0.484)
-  wall(148.825, 0.436, -62.293, 0.323, 5.526, 1.567, concrete, 'aggregate')
-  wall(146.394, 0.169, -61.495, 4.962, 3.572, 3.09, concrete, 'aggregate')
-  slab(154.458, west, -67.016, 11.12, 2.296, pale, 'tile', 0.382)
-  incline(160, 186.46, -67.016, west, east, 2.296, pale)
-  glazing(148.912, 160, -65.94, west)
-  glazing(160, 186.46, -65.94, west, east)
+  incline(145.017, 186.46, -67.016, upper, east, 2.296, pale)
+  glazing(147.58, 186.46, -65.94, upper, east)
   slab(189.596, east, -64.836, 6.278, 6.656, concrete, 'tile', 0.449)
   slab(197.66, east, -63.274, 9.85, 0.585, concrete, 'tile', 0.449)
+  // Keep the planted ground accessible from the lower service road.
+  floor(136.61, -62.19, 24.7, 12.18, -3.61)
+}
+
+// At the tee the narrow link rises about a metre. Only the deck and
+// its supports bridge the planted hollow below the two walks.
+function strandLink() {
+  const x = 146.3,
+    width = 2.736,
+    start = -65.914,
+    foot = -63.555,
+    head = -61.691,
+    end = -56.054
+  slab(x, upper, (start + foot) / 2, width, foot - start, pale, 'tile', 0.332)
+  stair(x, (foot + head) / 2, upper, terrace, head - foot, width, 'z', 6, pale)
+  slab(x, terrace, (head + end) / 2, width, end - head, pale, 'tile', 0.362)
+  for (const [z, top] of [
+    [-65.991, upper - 0.225],
+    [-61.548, terrace - 0.23],
+    [-56.44, terrace - 0.23],
+  ])
+    wall(x, (top - 1.88) / 2, z, 1.8, top + 1.88, 0.301, concrete, 'aggregate')
+  for (const side of [-1, 1]) {
+    const u = x + side * 1.28
+    for (const [a, b, low, high, count] of [
+      [start, foot, upper, upper, 2],
+      [foot, head, upper, terrace, 2],
+      [head, end, terrace, terrace, 5],
+    ]) {
+      const mid = (low + high) / 2,
+        slope = Math.atan2(high - low, b - a)
+      box(
+        u,
+        mid + 0.049,
+        (a + b) / 2,
+        0.176,
+        0.437,
+        Math.hypot(b - a, high - low),
+        concrete,
+        'aggregate',
+        0,
+        -slope,
+      )
+      slopedBlock([u, low + 0.5, a], [u, high + 0.5, b], 0.194, 1.18)
+      for (const h of [0.646, 1.068]) handrail([u, low + h, a], [u, high + h, b], 0.036, dark)
+      for (let i = 0; i < count; i++) {
+        const z = a + ((b - a) * i) / count,
+          y = low + ((high - low) * i) / count
+        box(u, y + 0.624, z, 0.064, 0.895, 0.064, steel, 'plain')
+      }
+    }
+  }
+}
+
+function northTerrace() {
+  // The walk ends above the loading bay. The roof immediately west of
+  // the parapet is higher than the paving and has no pedestrian access.
+  slab(133.506, terrace, -52.872, 30.441, 6.538, concrete, 'tile', 0.403)
+  wall(133.506, 0.306, -52.856, 30.403, 7.361, 6.487, concrete, 'aggregate')
+  wall(114.853, 1.058, -52.118, 6.964, 7.738, 5.18, 0x8e8c81, 'aggregate')
+  box(114.853, 4.964, -52.118, 7.168, 0.19, 5.406, pale, 'stone')
+  wall(109.886, -1.263, -52.134, 2.977, 2.661, 5.148, concrete, 'aggregate')
+  for (let i = 0; i < 5; i++) {
+    const u = 112.021 + i * 1.402
+    box(u, 1.328, -54.73, 1.245, 2.519, 0.081, dark, 'plain')
+    for (let j = 0; j < 10; j++) box(u, 0.235 + j * 0.242, -54.797, 1.222, 0.082, 0.087, steel, 'trim')
+  }
+  for (const [x, z, w, d] of [
+    [118.435, -52.962, 0.28, 6.647],
+    [131.782, -56.111, 26.679, 0.318],
+    [148.168, -56.111, 1.317, 0.318],
+    [148.797, -58.877, 0.293, 5.788],
+  ]) {
+    wall(x, terrace + 0.458, z, w, 1.103, d, concrete, 'aggregate')
+    box(x, terrace + 1.016, z, w + 0.082, 0.098, d + 0.082, pale, 'stone')
+  }
+  wall(148.797, 1.234, -58.877, 0.32, 6.065, 5.788, concrete, 'aggregate')
 }
 
 function westDoor() {
@@ -92,9 +162,9 @@ function clinicSteps() {
     z = -64.842
   slab(163.52, garden, -65.93, 29.364, 4.6, concrete, 'tile', 0.295)
   wall(148.912, 0.464, z, 0.224, 3.594, 2.554, concrete, 'aggregate')
-  wall(148.912, 2.675, -64.463, 0.224, 1.113, 3.084, pale, 'aggregate')
+  wall(148.912, 1.148, -63.785, 0.258, 4.679, 4.249, pale, 'aggregate')
   for (const x of [152.4, 159.67, 166.94, 174.21, 178.18]) {
-    const top = west + Math.max(0, (x - 160) / (high - 160)) * (east - west) - 0.223
+    const top = east - 0.223
     wall(x, (top + garden) / 2, -66.078, 0.284, top - garden, 0.319, concrete, 'aggregate')
   }
   stair(mid, z, garden, east, high - low, 2.184, 'x', 24, concrete)
@@ -119,8 +189,14 @@ function clinicSteps() {
   hedge(165.435, -62.953, 32.731, 1.165, 0.687, 0.518, 0x647736)
   // Return the planter to the stair cheek at the upper landing. A
   // short open corner here lets walkers drop into the planting bed.
-  wall(167.488, 0.864, -61.688, 37.702, 4.801, 0.37, concrete, 'aggregate')
-  box(167.488, 3.274, -61.688, 37.737, 0.122, 0.418, pale, 'stone')
+  // The top follows the eastward fall of the lawn in short bays.
+  for (let i = 0; i < 10; i++) {
+    const width = 3.77,
+      x = 148.637 + (i + 0.5) * width,
+      top = terrain(x, -60) + 0.964
+    wall(x, (top - 1.57) / 2, -61.688, width, top + 1.57, 0.37, concrete, 'aggregate')
+    box(x, top, -61.688, width, 0.122, 0.418, pale, 'stone')
+  }
   wall(186.468, 1.64, -62.774, 0.342, 4.903, 2.231, concrete, 'aggregate')
   box(186.468, 4.106, -62.774, 0.393, 0.105, 2.28, pale, 'stone')
   for (let i = 0; i < 3; i++) {
@@ -153,6 +229,8 @@ function clinicSteps() {
 
 export function saywellWalk() {
   upperWalk()
+  strandLink()
+  northTerrace()
   westDoor()
   clinicSteps()
 }

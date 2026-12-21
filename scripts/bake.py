@@ -128,17 +128,30 @@ shelf(-88,-124,-83,-116,-8.693,3)
 shelf(-88,-116,-83,-108,-8.71+1.25*np.clip((Z+116)/8,0,1),3)
 shelf(40,-160,56,-136,-7.852,9)
 shelf(72,-124,84,-112,-4.214,5)
-# Rain garden, east mall and the sloping path between the two main entrances.
+# East Walk climbs from the AQ toward Strand Hall. Keep the 4 m nodes
+# under its paving, then blend the lawn into the science terraces.
+walk_x,walk_y=zip(*json.loads(Path('src/east-walk.json').read_text()))
+promenade=np.interp(X,walk_x,walk_y)
+shelf(100,-32,268,16,promenade-.079,12)
+# The observatory's marker strip is on a separate level pad.
+shelf(108,16,132,32,2.893,6)
+shelf(92,16,108,16,2.112+.774*np.clip((X-94)/14,0,1),4)
+shelf(156,16,240,36,promenade-.079,16)
+shelf(160,36,188,44,4.11,8)
+# Rain garden, service lane and clinic court. Use the lower returns in
+# the cuts and build the two elevated walks separately above them.
 shelf(120,-140,275,-84,-1.021,5)
-shelf(124,-72,192,-63,2.024+.993*np.clip((X-160)/32.832,0,1),5)
 shelf(192,-72,276,-60,3.017,7)
-# Preserve the service lane beyond the Strand light well and the sunken
-# clinic entrance. The upper sidewalk has a separate walking surface.
-shelf(92,-68,128,-48,-2.36+.004*(X-96)-.011*(Z+53)+4.29*np.clip((X-116)/14,0,1),5)
-shelf(148,-68,188,-64,-1.03+3.99*np.clip((X-180)/8,0,1),4)
-# Stay flush with the top landing on the other side of the stair wall.
-shelf(184,-60,188,-60,2.91,4)
-shelf(188,-64,192,-60,3.017,4)
+shelf(92,-68,120,-48,-2.36+.004*(X-96)-.011*(Z+53),5)
+shelf(120,-72,144,-56,-.96-1.18*np.clip((128-X)/8,0,1)+.93*np.clip((Z+68)/12,0,1),5)
+shelf(148,-72,188,-64,-1.03+3.99*np.clip((X-180)/8,0,1),4)
+# North terrace. The last strip above the clinic drops gently east
+# from Strand to the landing at the head of the long flight.
+shelf(120,-52,176,-32,4.158,4)
+shelf(148,-60,176,-56,4.2,4)
+shelf(180,-60,192,-32,4.19-1.17*np.clip((X-176-(Z+52)*.55)/16,0,1),4)
+shelf(196,-56,252,-32,3.057+1.51*np.clip((Z+60)/28,0,1),8)
+shelf(188,-64,192,-64,3.017,4)
 # Modular teaching block and the two adjacent approaches.
 shelf(304,125,349,158,-6.712,4)
 # The eastern entry opens onto the striped end of East Lot. Keep the

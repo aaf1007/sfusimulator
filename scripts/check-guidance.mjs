@@ -25,8 +25,8 @@ try {
       ['North Lot', { x: 148, z: -159.7, yaw: Math.PI }],
       ['Saywell courtyard', { x: 152, z: -108, yaw: Math.PI / 2 }],
       ['Strand court', { x: 77.6, z: -53.12, y: -2.851 }],
-      ['Strand north walk', { x: 146.3, z: -66, y: 2.13 }],
-      ['Strand south walk', { x: 147.72, z: -2, y: 2.19 }],
+      ['Strand north walk', { x: 146.3, z: -66, y: 3.215 }],
+      ['Strand south walk', { x: 147.72, z: -2, y: 4.19 }],
       ['Above Saywell west', { x: 75.52, z: -66.82, y: 2.083 }],
       ['Clinic stairhead', { x: 188.45, z: -64.91, y: 3.124 }],
       ['ASB north bay', { x: 243, z: 75.64 }],
@@ -55,7 +55,11 @@ try {
     ])
     const guide = guidance(game, atlas, window.qa.walking),
       results = []
-    const test = (from, to, { hz = 60, fast = false, rides = [], door, via, limit = Infinity } = {}) => {
+    const test = (
+      from,
+      to,
+      { hz = 60, fast = false, rides = [], door, via, checkpoint, limit = Infinity } = {},
+    ) => {
       const cadence = fast ? Math.ceil(hz * 0.046) : 1
       const find = (key) =>
         starts.get(key) ||
@@ -87,6 +91,7 @@ try {
       let taken = 0
       let last = [p.x, p.z],
         walkedFrames = 0,
+        passed = !checkpoint,
         status = 'timeout',
         distance = 0,
         step
@@ -158,6 +163,7 @@ try {
           v = p.z
         game.update(1 / hz, i / hz, { x: 0, z: 1, rise: 0, fast })
         distance += Math.hypot(p.x - u, p.z - v)
+        if (!passed && checkpoint(p)) passed = true
         if (p.level !== levels.at(-1)) levels.push(p.level)
         if (space.solid(p.x, p.y, p.z, 0.229) || !space.insidePlanBounds(p.x, p.z)) {
           status = 'collision'
@@ -173,6 +179,7 @@ try {
         }
       }
       if (status === 'arrived' && via && !levels.includes(via)) status = 'missed connection'
+      if (status === 'arrived' && !passed) status = 'missed checkpoint'
       if (status === 'arrived' && distance > limit) status = 'detour'
       if (status === 'arrived' && taken !== rides.length) status = 'missed elevator'
       if (status === 'arrived' && pin.entrance && p.hint?.target?.guideName !== pin.aliases)
@@ -273,10 +280,19 @@ try {
     }
     // Start directly beneath a dropped pin away from a marked tunnel.
     // A one-cell path would leave the player pointing straight upstairs.
-    for (const [site, x, z, y, limit] of [
+    for (const [site, x, z, y, limit, checkpoint] of [
       ['Freedom Square south', -125, 14.5, -6, 105],
       ['Freedom Square north', -113, -15.5, -6, 80],
-      ['Saywell walk', 111.5, -67, space.footing(111.5, -67, -2), 55],
+      // The upper deck no longer meets a grassy slope at the end of
+      // the service lane. Go round via the stair in the Strand court.
+      [
+        'Saywell walk',
+        111.5,
+        -67,
+        space.footing(111.5, -67, -2),
+        160,
+        (p) => Math.abs(p.x - 80.63) < 2.27 && Math.abs(p.z + 47) < 1 && Math.abs(p.y) < 1.1,
+      ],
       ['Strand court edge', 80, -41, -2.851, 35],
       ['Visitor bridge landing', -487, -20.5, -13.46, 165],
     ]) {
@@ -285,8 +301,8 @@ try {
       const pin = game.mapPin({ id: 'placed/' + x + '/' + z, title: 'Dropped pin', x, z })
       starts.set(below, { x, z, y, title: below })
       starts.set(above, pin)
-      test(below, above, { hz: 24, fast: true, limit })
-      test(above, below, { limit })
+      test(below, above, { hz: 24, fast: true, limit, checkpoint })
+      test(above, below, { limit, checkpoint })
     }
     // The island lift stays in the outdoor scene. Every ordered pair
     // needs a ride, even though the stops have identical map coordinates.
