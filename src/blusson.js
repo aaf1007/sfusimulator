@@ -1,5 +1,5 @@
 import { blussonStairs } from './flights.js'
-import { PI, beam, box, cyl } from './kit.js'
+import { PI, beam, box, cyl, polygon, sign } from './kit.js'
 import { block } from './space.js'
 import { commonWindow } from './windows.js'
 import { addLight } from './illumination.js'
@@ -107,7 +107,70 @@ function galleries(y0, y1, y2) {
   guard(242.28, upper.endZ, 242.28, -118.26, y2)
 }
 
-export function gardenAtrium(plan, coordinates) {
+// The photo taken from the Blusson entrance shows a round timber
+// ceiling over a horseshoe bench, open toward the garden stairs.
+function liftLobby(seats) {
+  const x = 248.22,
+    z = -73.5,
+    radius = 2.08,
+    depth = 0.58
+  const angle = (i) => (i * PI) / 36
+  const point = (r, i) => [x + r * Math.cos(angle(i)), z + r * Math.sin(angle(i))]
+  function arc(start, end, inner, outer, top, height, colour, material) {
+    const ring = []
+    for (let i = start; i <= end; i++) ring.push(point(outer, i))
+    for (let i = end; i >= start; i--) ring.push(point(inner, i))
+    polygon([ring], top, colour, material, height)
+  }
+  const inner = radius - depth / 2,
+    outer = radius + depth / 2
+  arc(1, 57, inner + 0.055, outer - 0.055, 0.118, 0.118, steel, 'inside')
+  arc(1, 57, inner, outer, 0.411, 0.327, concrete, 'cast')
+  arc(1, 57, inner + 0.017, outer - 0.017, 0.424, 0.016, steel, 'inside')
+  for (let i = 0; i < 4; i++) {
+    const r = inner + 0.016 + 0.137 * i
+    arc(1, 57, r, r + 0.133, 0.459, 0.038, i % 2 ? 0xc69861 : 0xcda271, 'oak')
+  }
+  for (let i = 2; i < 57; i += 2) {
+    const [u, v] = point(radius, i)
+    block(u, 0.226, v, 0.418, 0.452, depth, PI / 2 - angle(i))
+  }
+  const [postX, postZ] = point(radius, 23)
+  box(postX, 1.68, postZ, 0.443, 3.36, 0.458, 0xa6a49b, 'cast')
+  block(postX, 1.68, postZ, 0.443, 3.36, 0.458)
+  sign('Blusson Hall', postX + 0.225, 1.69, postZ, 0.415, 0.119, PI / 2, '#152942')
+  sign('10000', postX + 0.225, 1.507, postZ, 0.415, 0.248, PI / 2, '#152942')
+  for (const i of [3, 8, 13, 18, 28, 33, 38, 43, 48, 53]) {
+    const [u, v] = point(radius, i)
+    seats.push({ x: u, y: 1.18, z: v, angle: PI / 2 - angle(i), public: true })
+  }
+
+  const canopy = 2.69
+  cyl(x, 3.258, z, canopy, canopy, 0.139, 0xc39968, 'oak', 72)
+  cyl(x, 3.181, z, canopy - 0.048, canopy - 0.048, 0.018, 0x523926, 'inside', 72)
+  for (let i = -21; i <= 21; i++) {
+    const dz = 0.122 * i
+    const length = 2 * Math.sqrt((canopy - 0.045) ** 2 - dz ** 2)
+    box(x, 3.154, z + dz, length, 0.043, 0.109, i % 3 ? 0xbe9063 : 0xb5895a, 'oak')
+  }
+  for (const [dx, dz] of [
+    [-1.58, 1.02],
+    [0, 1.72],
+    [1.58, 1.02],
+    [-1.58, -1.02],
+    [0, -1.72],
+    [1.58, -1.02],
+    [0.57, 0],
+    [-0.57, 0],
+  ]) {
+    cyl(x + dx, 3.13, z + dz, 0.092, 0.092, 0.021, steel, 'inside', 16)
+    cyl(x + dx, 3.116, z + dz, 0.066, 0.066, 0.011, 0xffefd6, 'lit', 16)
+  }
+  addLight(x, z, 3.56, 3.56, 1.36)
+}
+
+export function gardenAtrium(plan, coordinates, seats) {
+  if (plan.key === lower.top) liftLobby(seats)
   const y1 = plan.key === lower.bottom ? lower.height : plan.key === upper.top ? -upper.height : 0
   const y0 = y1 - lower.height,
     y2 = y1 + upper.height
