@@ -55,6 +55,7 @@ export function onlineCampus(view) {
     lastResponse = 0
   let lastSample,
     withdrawn,
+    invitationTravel,
     boundary,
     spawning = false,
     waitingForFocus = false
@@ -94,6 +95,7 @@ export function onlineCampus(view) {
     banner.hidden = true
     view.remove()
     lastSample = withdrawn = null
+    invitationTravel = undefined
     spawning = false
     lastPacket = nextPose = 0
   }
@@ -120,11 +122,11 @@ export function onlineCampus(view) {
   function available(pose = view.pose()) {
     return !actions.busy() && inGarden(pose)
   }
-  function decline({ invitation, outgoing }) {
-    if (!outgoing) return send({ type: 'answer', invitation, accept: false })
+  function decline({ invitation, outgoing, accepting }) {
+    if (!outgoing && !accepting) return send({ type: 'answer', invitation, accept: false })
     if (!send({ type: 'cancel', invitation })) return false
-    // The other player may already have accepted. A late countdown
-    // for this invitation must not close a new activity or freeze input.
+    // An acceptance may already be on the wire in either direction.
+    // Keep the new activity even if its countdown arrives late.
     withdrawn = invitation
     return true
   }
@@ -210,6 +212,7 @@ export function onlineCampus(view) {
         // a delayed peer frame can move us after the solo game ends, or
         // look like fast travel just as a multiplayer round starts.
         spawning = false
+        invitationTravel = p.travel
         const outgoing = m.type === 'challengeSent'
         if (!available()) {
           decline({ invitation: m.invitation, outgoing })
@@ -226,9 +229,12 @@ export function onlineCampus(view) {
         state.challenge = null
         break
       case 'round': {
-        if (m.invitation && m.invitation === withdrawn) return
-        if (!available()) {
-          send({ type: 'cancel', invitation: m.invitation })
+        // The server clears the offer just before sending the countdown.
+        // A map jump or Meet in that gap can still end inside the garden.
+        const cancelled = m.invitation && m.invitation === withdrawn
+        if (cancelled || invitationTravel !== p.travel || !available()) {
+          if (!cancelled) send({ type: 'cancel', invitation: m.invitation })
+          notify((m.kind === 'hide' ? 'Hide & seek' : 'Tag') + ' with ' + m.name + ' cancelled.')
           return
         }
         actions.close()
@@ -389,7 +395,8 @@ export function onlineCampus(view) {
       if (now >= challenge.expires) {
         state.challenge = null
         update()
-      } else if (challenge.outgoing) text = 'Waiting for ' + challenge.name + ' ›'
+      } else if (challenge.accepting) text = 'Joining ' + challenge.name + '…'
+      else if (challenge.outgoing) text = 'Waiting for ' + challenge.name + ' ›'
       else
         text =
           challenge.name +

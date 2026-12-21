@@ -270,7 +270,10 @@ export function onlinePanel(node, service, { close, meet, play, open }) {
         if (!service.withdrawChallenge()) return message('Try again in a moment.')
         close()
       }
-      if (challenge.outgoing) {
+      if (challenge.accepting) {
+        hint(card, 'Waiting for the countdown…')
+        button(card, 'Cancel', decline)
+      } else if (challenge.outgoing) {
         hint(card, 'Waiting for ' + challenge.name + ' to accept.')
         button(card, 'Withdraw challenge', decline)
       } else {
@@ -281,7 +284,7 @@ export function onlinePanel(node, service, { close, meet, play, open }) {
             if (state.challenge !== challenge) return
             if (!send({ type: 'answer', invitation: challenge.invitation, accept: true, syncStart: true }))
               return message('Try again in a moment.')
-            state.challenge = null
+            state.challenge = { ...challenge, accepting: true }
             close()
           },
           'accent',

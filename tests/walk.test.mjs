@@ -56,6 +56,20 @@ function campus() {
   }
   return { a, b, c, start, walk, reports }
 }
+test('A duplicate acceptance during the countdown leaves the same round running', () => {
+  const { a, b, start } = campus()
+  const { invitation } = start()
+  const round = b.user.round
+  const count = b.events.length
+  b.send({ type: 'answer', accept: true, invitation }, 340)
+  assert.equal(b.events.length, count)
+  assert.equal(a.user.round, round)
+  assert.equal(b.user.round, round)
+  b.send({ type: 'answer', accept: true, invitation: token() }, 500)
+  assert.equal(b.last('notice').text, 'That challenge expired.')
+  assert.equal(b.user.round, round)
+})
+
 test('A tag cannot cross a wall, a level, an indoor doorway or a high ledge', () => {
   assert.ok(clearPath(at(0), at(1)))
   assert.ok(!clearPath(at(2.5, -23.5), at(3.5, -23.5)))

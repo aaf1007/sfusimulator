@@ -280,6 +280,7 @@ export function interfaceUI({
   }
   async function travel(fn, label) {
     if (transition) return
+    party?.withdrawChallenge?.()
     lesson.hide()
     const curtain = $('#curtain')
     curtain.classList.add('in')
@@ -329,7 +330,6 @@ export function interfaceUI({
     if (hub.blocks('go')) return toast('End the challenge before using fast travel.')
     if (!item || transition || roundBlocksTravel()) return
     visit([item.level], () => {
-      party?.withdrawChallenge?.()
       travel(() => {
         pin = null
         guide.reset()

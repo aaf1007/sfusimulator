@@ -184,8 +184,67 @@ async function delayedMeet(event) {
   }
 }
 
-// Delay delivery to the game while the socket observer records the real
-// acceptance. Starting a ride must withdraw the offer before any move.
+// Hold the actual socket messages in order, starting at either the end
+// of the offer or the start of the countdown. The observer still sees both.
+async function delayCountdown(page, firstPacket) {
+  await page.evaluate((type) => {
+    const { socket } = net
+    const receive = socket.onmessage
+    const pending = []
+    socket.onmessage = (event) => {
+      if (!pending.length && JSON.parse(event.data).type !== type) return receive.call(socket, event)
+      pending.push(event)
+    }
+    net.resume = () => {
+      socket.onmessage = receive
+      for (const event of pending) socket.onmessage(event)
+    }
+  }, firstPacket)
+}
+
+// The player accepts and then changes location before seeing a countdown.
+// A new starting position in the same garden must also cancel the game.
+async function travelAfterAccept(destination, firstPacket) {
+  const { page, click, button, el, see, wait } = await visitor(false)
+  const host = new Player()
+  const holds = []
+  try {
+    page.on('websocket', (socket) => {
+      socket.on('framesent', ({ payload }) => {
+        const message = JSON.parse(payload)
+        if (message.type === 'hold') holds.push(message)
+      })
+    })
+    await click('.online-start')
+    await button('Join public campus')
+    await see('.cloud-party', '1 / 8')
+    await host.enter({ mode: 'public' })
+    const peer = await page.evaluate(() => net.welcomes[0].id)
+    host.send({ type: 'challenge', kind: 'hide', peer })
+    await see('.match-banner', 'invited')
+    await click('.match-banner')
+    await delayCountdown(page, firstPacket)
+    await button('Accept')
+    await wait(() => net.rounds.length === 1)
+    if (firstPacket === 'challengeEnded') await see('.match-banner', 'Joining')
+    await click('.locator')
+    await el('#finder').fill(destination)
+    await el('[data-pick="0"]').waitFor()
+    await page.keyboard.press('Enter')
+    await see('#spot', destination)
+    await page.evaluate(() => net.resume())
+    await see('#message.visible', 'Hide & seek with ' + host.identity.name + ' cancelled.')
+    await wait(() => net.results.length === 1)
+    assert.deepEqual(await page.evaluate(() => net.results.map((m) => m.reason)), ['Round cancelled'])
+    assert.deepEqual(holds, [])
+    await el('.match-banner').waitFor({ state: 'hidden' })
+    await see('#spot', destination)
+  } finally {
+    host.leave()
+    await page.context().close()
+  }
+}
+
 async function rideDuringAcceptance() {
   const { page, click, button, see, el, wait, choose, game } = await visitor(false)
   const runner = new Player()
@@ -197,16 +256,7 @@ async function rideDuringAcceptance() {
     await choose(runner.identity.name)
     await button('Tag')
     await see('.match-banner', 'Waiting')
-    await page.evaluate(() => {
-      const { socket } = net
-      const receive = socket.onmessage
-      const pending = []
-      socket.onmessage = (event) => pending.push(event)
-      net.resume = () => {
-        socket.onmessage = receive
-        for (const event of pending) socket.onmessage(event)
-      }
-    })
+    await delayCountdown(page, 'challengeEnded')
     await acceptInvitation(runner)
     await wait(() => net.rounds.length === 1)
     await game('skate')
@@ -265,8 +315,6 @@ async function invitedAtSpawn() {
   }
 }
 
-// The first guest meets the runner on the garden walk by the west
-// bench of the Blue Pyramid. A stale sit action would cancel the chase.
 // A camera can see the avatar while its name is behind the controls
 // or inside a low ceiling. Test the actual tag on the visitor's screen.
 async function meetUnderCover() {
@@ -306,6 +354,8 @@ async function meetUnderCover() {
   }
 }
 
+// The first guest meets the runner on the garden walk by the west
+// bench of the Blue Pyramid. A stale sit action would cancel the chase.
 async function gardenBench() {
   const { page, click, button, see, el, wait, choose } = await visitor(false)
   const runner = new Player()
@@ -345,6 +395,8 @@ async function gardenBench() {
 try {
   await invitedAtSpawn()
   await rideDuringAcceptance()
+  await travelAfterAccept('AQ 3182', 'challengeEnded')
+  await travelAfterAccept('Blue Pyramid', 'round')
   await gardenBench()
   await meetUnderCover()
   for (const event of ['move', 'leave', 'change floor', 'round']) await delayedMeet(event)

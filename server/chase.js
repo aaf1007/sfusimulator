@@ -93,6 +93,8 @@ export function challenge(chaser, runner, { kind, syncStart }, now) {
 }
 
 export function answer(runner, { accept, invitation, syncStart }, now) {
+  // An identical retry during the countdown already has its answer.
+  if (accept === true && runner.round?.runner === runner && runner.round.invitation === invitation) return
   expireInvitation(runner, now)
   const invite = runner.invite
   // Even the same pair can have a new invitation by the time a reply
