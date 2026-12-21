@@ -9,6 +9,7 @@ import networkx as nx
 data=json.load(open('ref/sfu.json'))+json.load(open('ref/student.json'))
 public_levels=set('AQ-02 AQ-03 AQ-04 AQ-05 AQ-06 ASB-08 ASB-09 ASB-10 BLU-100 BLU-200 BLU-300 DAC-100 DC-1000 DC-200 DC-3000 DFA-01 DFA-02 DFA-03 DIS1-2000 DIS1-3000 EDB-01 EDB-02 EDB-03 FPGH-100 FPGH-1000 GAM-1000 HAL-01 LDC-0 LDC-00 LDC-01 LDC-02 LDC-03 LDC-04 LIB-01 LIB-02 LIB-03 LIB-04 LIB-05 LIB-06 LIB-07 MBC-00A MBC-00B MBC-01 MBC-02 MBC-03 MBC-04 RCB-06 RCB-07 RCB-08 RCB-09 SCB-01 SCB-02 SCB-03 SCC-01 SCC-02 SCC-03 SCK-02 SCK-03 SCP-03 SECB-100 SH-01 SH-02 SH-03 SSB-02 SSB-03 SUB-1000 SUB-2000 SUB-3000 SUB-4000 SUB-5000 SWH-100 SWH-200 TASC1-7000 TASC2-7000 TASC1-8000 TASC1-9000 TASC2-6000 TASC2-8000 TASC2-9000 SSB-01 SSB-04 SCK-01 SCK-05 SCP-01 SCP-02 TC-03 WMC-01 WMC-02 WMC-03 WMC-04 WMC-05'.split())
 venues={
+ 'SH-02':{'202':('Strand Hall lounge','SH 202 Strand Hall public lounge seating',[150.251,-21.303,-1.571,-.12])},
  'WMC-02':{'2800':('Math West','WMX WMC 2800 Math West Mathematics Community Zone tables TA study mathematical expressions',[-322.66,8.261,.116,-.031])},
  'TC-03':{'3000':('Rotunda study lounge','TC3000 3000 Transportation Centre Rotunda lounge study atrium',[-280.431,-8.861,-2.868,.082])},
  'LIB-05':{'5102':('Silent study · LIB 5102','LIB5102 5102 study silent library quiet desks',[-140.988,-36.332,.012,-.076])},
@@ -670,9 +671,13 @@ for zone,items in sorted(levels.items()):
    mark=[-107.733,43.04] if i=='3100' else [x,z]
    areas.append(dict(id=i,type=t,p=rings(max(parts(p),key=lambda k:k.area)),mid=mark,r=round(r,2),label=label,aliases=words,entry=entry))
    continue
-  if t in ['Public Lounge','Service desk','Welcome desk','Student Lounge','Gymnasium','Swimming Pool Areas','Library Stacks','Bookstore','Gallery, Display Room','Library Study Area','Public Study Area','Dining','Dance Studio','Public Seating'] and p.area>(40 if t=='Library Study Area' else 49):
-   if t=='Public Lounge' and zone!='TC-03':
-    lounge.append([t,x,z,round(r,1)]);continue
+  # A named lounge can be smaller than the general area cutoff. Keep
+  # the existing sofas and use the visitor side of the table for its pin.
+  if t=='Public Lounge' and zone!='TC-03':
+   if r>.9 or p.area>49:lounge.append([t,x,z,round(r,1)])
+   if i in venues.get(zone,{}):
+    areas.append(dict(id=i,type=t,p=rings(max(parts(p),key=lambda k:k.area)),mid=[x,z],r=round(r,2)))
+  elif t in ['Public Lounge','Service desk','Welcome desk','Student Lounge','Gymnasium','Swimming Pool Areas','Library Stacks','Bookstore','Gallery, Display Room','Library Study Area','Public Study Area','Dining','Dance Studio','Public Seating'] and p.area>(40 if t=='Library Study Area' else 49):
    areas.append(dict(id=i,type=t,p=rings(max(parts(p),key=lambda k:k.area)),mid=[x,z],r=round(r,2),box=rectangle(p)))
   elif r>.9:lounge.append([t,x,z,round(r,1)])
  out[zone]={'code':building,'key':zone,'name':meta[zone][0],'level':meta[zone][1],'rooms':rooms,'halls':[rings(p) for p in regions],'walls':walls,'spawn':center(regions[0]),'lounges':lounge,'areas':areas,'access':stairs}
@@ -725,6 +730,9 @@ out['TC-RF']={'code':'TC','key':'TC-RF','name':'Transportation Centre','level':'
      r=5.163,box=[-278.209,11.37,22.4,10.47],entry=[-280.726,11.556,-1.343,-.081],
      aliases='TC rooftop terrace patio roof rotunda transportation centre SFU seating outdoor red umbrellas')]}
 out['HAL-01']['spawn']=[-91.151,-63.522]
+# The broadest point on 1000 is by the far west lift. The public
+# entrance from the Saywell walk opens at the turn in corridor 1049.
+out['SH-01']['spawn']=[144.97,-47.91]
 from cascade import cut_cascade
 cut_cascade(out)
 print('levels',len(out),'rooms',sum(len(k['rooms']) for k in out.values()))

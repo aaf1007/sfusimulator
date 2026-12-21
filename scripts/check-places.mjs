@@ -127,6 +127,12 @@ try {
       ['Blusson', 'building/BLU'],
       ['Education', 'building/EDB'],
       ['Strand', 'building/SH'],
+      ['SH 202', 'area/SH-02/202'],
+      ['Strand Hall lounge', 'area/SH-02/202'],
+      ['Strand Hall north', 'point/strand-hall-north'],
+      ['Strand Hall south', 'point/strand-hall-south'],
+      ['Strand Hall 1000 entrance', 'point/strand-hall-north'],
+      ['Strand Hall 2000 entrance', 'point/strand-hall-south'],
       ['Transportation', 'building/TC'],
       ['MBC 2000', 'floor/MBC-02'],
       ['MBC 2000 entrance', 'point/mbc-2000'],
@@ -357,6 +363,8 @@ try {
       check('third-person arrival', scene.title, p.mode === 'third' && game.model.root.visible, true)
       if (scene.entrance) {
         const site = {
+          'strand-hall-north': 'Strand Hall',
+          'strand-hall-south': 'Strand Hall',
           'saywell-north': 'Saywell Hall',
           'saywell-west': 'Saywell Hall',
           'south-sciences-west': 'South Sciences Building',
@@ -390,10 +398,14 @@ try {
       check('collision', scene.title, space.solid(p.x, p.y, p.z, 0.264), false)
     }
     // Both entrances have a sign on the glazed panel above the door.
-    for (const door of window.qa.entrances.filter((d) => d.level === 'SH-01')) {
+    const strand = window.qa.entrances.filter((d) => d.level.startsWith('SH-'))
+    check('entrances', 'Strand Hall', strand.length, 2)
+    for (const door of strand) {
       const { x, y, z, yaw } = door
+      const level = z < -35 ? 'SH-01' : 'SH-02'
+      check('Strand entrance floor', z, door.level, level)
       game.go({ x: x + 2 * Math.sin(yaw), z: z + 2 * Math.cos(yaw), yaw })
-      window.qa.ui.mark(atlas.index.get('floor/SH-01'))
+      window.qa.ui.mark(atlas.index.get('floor/' + level))
       const flag = window.qa.scene.getObjectByName('Walking destination')
       check(
         'door pin',

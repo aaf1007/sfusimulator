@@ -24,6 +24,8 @@ try {
       ['North Lot', { x: 148, z: -159.7, yaw: Math.PI }],
       ['Saywell courtyard', { x: 152, z: -108, yaw: Math.PI / 2 }],
       ['Strand court', { x: 77.6, z: -53.12, y: -2.851 }],
+      ['Strand north walk', { x: 146.3, z: -66, y: 2.13 }],
+      ['Strand south walk', { x: 147.72, z: -2, y: 2.19 }],
       ['Above Saywell west', { x: 75.52, z: -66.82, y: 2.083 }],
       ['Clinic stairhead', { x: 188.45, z: -64.91, y: 3.124 }],
       ['ASB north bay', { x: 243, z: 75.64 }],
@@ -332,6 +334,11 @@ try {
       test('North Lot', 'SWH-100/9152', { hz, fast: true, door: [139.7, -137.8] })
       test('Saywell courtyard', 'SWH-100/9152', { hz, door: [144.37, -109.62] })
       test('Strand court', 'SWH-100/9152', { hz, fast: true, door: [75.52, -66.45] })
+      test('Strand north walk', 'point/strand-hall-north', { hz, limit: 16 })
+      test('Strand north walk', 'SH-01', { hz, door: [146.35, -51.86], limit: 18 })
+      test('Strand south walk', 'point/strand-hall-south', { hz, fast: true, limit: 12 })
+      test('Strand south walk', 'SH-02', { hz, door: [147.72, -12.19], limit: 14 })
+      test('Strand south walk', 'area/SH-02/202', { hz, fast: true, door: [147.72, -12.19], limit: 16 })
       test('Above Saywell west', 'point/saywell-west', { hz, fast: true })
       test('Clinic stairhead', 'point/clinic', { hz, limit: 14 })
       test('point/clinic', 'Above Saywell west', { hz, fast: true, limit: 142 })

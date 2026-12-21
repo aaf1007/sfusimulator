@@ -786,7 +786,7 @@ export function atlas(indoors, interiors, outlines = [], sports = []) {
     }
     if (portal && shrumConcourse(portal.level, portal.z))
       return ['Shrum Science Centre', '9000 Level entrance']
-    if (portal?.level.startsWith('MBC-') || portal?.level.startsWith('SSB-'))
+    if (portal && /^(MBC|SSB|SH)-/.test(portal.level))
       return [indoors[portal.level].name, levelName(portal.level, indoors[portal.level]) + ' entrance']
     if (portal) return [indoors[portal.level].name, 'Entrance']
     if (z > 207.5 && z < 225.3 && x > -128.3 && x < -115.2 && Math.abs(x + 117 + (z - 211) * 0.8) < 4.25)
