@@ -88,19 +88,21 @@ function classrooms() {
   }
   // The two ends of the teaching corridor are in the plan frame.
   // Find the street landings from their own surveyed porch edges.
-  const east = entry('SECB-100', 'SECB', 344.69, floor, mid, PI / 2, 1)
+  const east = entry('SECB-100', 'SECB  /  East', 344.69, floor, mid, PI / 2, 1)
   east.landing = [344.13, 144.27, PI / 2]
   east.foyer = { x: 345.29, z: 144.27, label: 'East Lot' }
   east.guideName = 'SECB east'
+  east.subtitle = 'East Lot · South East Classroom Block'
   east.onLanding = ({ x, y, z }) => x < 346.74 && z >= 140 && z <= 144.6 && Math.abs(y - floor) < 0.18
   east.exitYaw = PI
 }
 
 export function classroomWest() {
-  const west = entry('SECB-100', 'SECB', 307.992, floor, mid, -PI / 2, 1)
+  const west = entry('SECB-100', 'SECB  /  West', 307.992, floor, mid, -PI / 2, 1)
   west.landing = [311.22, 144.21, -PI / 2]
   west.foyer = { x: 310.02, z: 144.21, label: 'Science Road' }
   west.guideName = 'SECB west'
+  west.subtitle = 'Science Road · South East Classroom Block'
   west.onLanding = ({ x, y, z }) => x > 304.45 && z < 144.09 && Math.abs(y - floor) < 0.18
   west.exitYaw = 0
 }

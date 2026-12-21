@@ -238,14 +238,29 @@ try {
         game.mount(0)
       }
     }
-    // The painted crossing used to end in a 78 cm step at the SECB.
+    // The aisle reaches the railing below the SECB. Ride up to the
+    // landing, dismount, then take the south steps to the doors.
     game.go({ x: 365.7, z: 144.2, yaw: Math.PI / 2 })
     ensure(game.mount(2), 'Cannot mount in East Lot')
     for (let i = 0; i < 360 && p.x > 348.4; i++) step(1, { z: 1 })
     ensure(p.x <= 348.4 && p.z > 143 && p.z < 145, 'Blocked East Lot approach')
     game.act()
     step(5)
-    ensure(!p.ride && p.hint?.target?.level === 'SECB-100', 'Missing classroom prompt after dismount')
+    ensure(!p.ride && p.hint?.target?.level !== 'SECB-100', 'Classroom prompt below the guard')
+    for (const [x, z] of [[348.86, 148.8], [345.83, 148.8], [345.83, 142.27]]) {
+      for (let i = 0; i < 210 && Math.hypot(p.x - x, p.z - z) > 0.18; i++) {
+        p.yaw = Math.atan2(p.x - x, p.z - z)
+        step(1, { z: 1 })
+      }
+      ensure(Math.hypot(p.x - x, p.z - z) <= 0.18, 'Blocked on the walk from the board to the classroom')
+    }
+    ensure(p.hint?.target?.guideName === 'SECB east', 'Missing classroom prompt on the upper landing')
+    game.act()
+    step(30)
+    ensure(p.level === 'SECB-100' && p.hint?.type === 'exit', 'Could not enter from the parking stairs')
+    game.act()
+    step(5)
+    ensure(!p.plan && p.x > 344 && p.y > -6.5, 'Wrong landing on return to East Lot')
     // Between cars the bike is longer than the gap is wide. A rider
     // trying a U-turn must still be able to straighten and push back.
     for (const [ride, x, yaw, steer] of [

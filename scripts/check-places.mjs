@@ -167,6 +167,11 @@ try {
       ['AQ Halpern', 'point/aq-halpern'],
       ['Halpern to AQ', 'point/aq-halpern'],
       ['RCB 9000 entrance', 'point/rcb-terrace'],
+      ['SECB west entrance', 'point/secb-west'],
+      ['SECB east entrance', 'point/secb-east'],
+      ['SECB Science Road', 'point/secb-west'],
+      ['SECB East Lot', 'point/secb-east'],
+      ['South East Classroom Block east', 'point/secb-east'],
       ['RCB terrace', 'point/rcb-terrace'],
       ['Shrum Science Centre / 9000', 'point/shrum-9000'],
       ['SSC 9000', 'point/shrum-9000'],
@@ -381,16 +386,21 @@ try {
           'aq-halpern': 'Academic Quadrangle',
           'rcb-terrace': 'Robert C. Brown Hall',
           'asb-northeast': 'Applied Sciences Building',
+          'secb-west': 'South East Classroom Block',
+          'secb-east': 'South East Classroom Block',
           'mbc-2000': 'Maggie Benston Centre',
         }[scene.key]
         check('door location', scene.title, game.place()[0], site)
         if (scene.key === 'asb-northeast')
           check('ASB entrance card', scene.title, scene.subtitle, 'Northeast doors · Applied Sciences Building')
-        check('door prompt', scene.title, p.hint?.target?.guideName, scene.aliases)
+        const door = p.hint?.type === 'door' ? p.hint.target : null
+        check('door prompt', scene.key, door?.guideName, scene.aliases)
+        check('door height', scene.key, Math.abs(p.y - scene.y) < 0.18, true)
         check('door marker', scene.title, hit(scene.x, scene.z, 3)?.id, scene.id)
         // The first-person arrival needs to show the sign above the doorway.
         const { camera } = window.qa
-        const { x, y, z, yaw } = p.hint.target
+        if (!door) continue
+        const { x, y, z, yaw } = door
         game.toggleView()
         game.go(scene)
         game.update(1 / 60, 0, { x: 0, z: 0, rise: 0, fast: false })

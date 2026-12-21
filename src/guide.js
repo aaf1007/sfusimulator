@@ -562,9 +562,12 @@ export function guidance(game, atlas, outside) {
     const reach =
       p.plan || flying || Math.abs(p.y - (target.y ?? floorAt(target.x, target.z))) < levelTolerance
     const radius = pin.arrivalRadius ?? (p.plan ? 1.85 : 3.05)
+    // The parking aisle can be close enough in plan while a railing
+    // still separates the player from the marked classroom entrance.
+    const atDoor = !pin.entrance || flying || p.hint?.target === pin.entrance
     // The plan changes partway up a flight. Wait for the actual landing.
     if (
-      sameWing && reach && !pin.room && direct < radius &&
+      sameWing && reach && atDoor && !pin.room && direct < radius &&
       !currentFlight(p) && (!pin.area || reachedArea(p, target))
     )
       return { arrived: true }
