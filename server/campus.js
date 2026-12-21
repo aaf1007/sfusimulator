@@ -10,6 +10,7 @@ export class Campus extends DurableObject {
       release: (p) => this.background(this.directory().release(this.room, p.id, p.lease)),
       report: (...args) => this.directory().report(...args),
     })
+    this.arrivals = new Set()
     this.heartbeat = 0
     this.timer = null
   }
@@ -20,14 +21,36 @@ export class Campus extends DurableObject {
     this.ctx.waitUntil(request.catch(() => console.warn('Campus directory unavailable')))
   }
   blocks(id, blocked) {
+    for (const arriving of this.arrivals) if (arriving.id === id) arriving.blocked = blocked
     this.walk.blocks(id, blocked)
   }
   kick(id) {
+    for (const arriving of this.arrivals) if (arriving.id === id) this.arrivals.delete(arriving)
     this.walk.leave(this.walk.players.get(id), 'Session ended', 4003)
   }
   async fetch(request) {
     const grant = JSON.parse(request.headers.get('X-Campus-Grant'))
     this.room = grant.room
+    // Keep a concurrent block or sign-out ahead of the directory reply.
+    // No welcome, roster or board is sent until the seat is confirmed.
+    const arriving = { id: grant.id }
+    this.arrivals.add(arriving)
+    try {
+      const blocked = await this.directory().seatBlocks(grant.room, grant.id, grant.lease)
+      if (!blocked || !this.arrivals.has(arriving) || Date.now() >= grant.expires)
+        return new Response('Seat expired', { status: 403 })
+      // An older confirmation must not evict a replacement that won the race.
+      for (const pending of this.arrivals) {
+        if (pending === arriving) break
+        if (pending.id === grant.id) this.arrivals.delete(pending)
+      }
+      grant.blocked = arriving.blocked ?? blocked
+    } catch {
+      this.background(this.directory().release(grant.room, grant.id, grant.lease))
+      return new Response('Campus unavailable', { status: 503 })
+    } finally {
+      this.arrivals.delete(arriving)
+    }
     const [client, socket] = Object.values(new WebSocketPair())
     socket.accept()
     const send = (data) => {
@@ -47,15 +70,15 @@ export class Campus extends DurableObject {
       socket.addEventListener('close', leave)
       socket.addEventListener('error', leave)
       if (!this.timer) this.timer = setInterval(() => this.tick(), 100)
-      await this.walk.checkDrawings(p, (ids) =>
-        this.directory()
-          .blockedAuthors(p.id, ids)
-          .catch(() => {
-            // Keep the room playable while withholding unverified drawings.
-            console.warn('Unable to check classroom drawings')
-            return ids
-          }),
-      )
+      await this.walk.checkDrawings(p, async (ids) => {
+        try {
+          return await this.directory().blockedAuthors(p.id, ids)
+        } catch {
+          // Keep the room playable while withholding unverified drawings.
+          console.warn('Unable to check classroom drawings')
+          return ids
+        }
+      })
     }
     return new Response(null, {
       status: 101,

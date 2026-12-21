@@ -196,6 +196,10 @@ export class Directory {
     )
     this.query('DELETE FROM seats WHERE room=? AND player=? AND lease=?', room, player, lease)
   }
+  revoke(player) {
+    this.usage = null
+    this.query('DELETE FROM seats WHERE player=?', player)
+  }
   keep(room, leases, now) {
     if (!leases.length) return []
     const updated = this.query(

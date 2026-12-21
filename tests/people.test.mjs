@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { DatabaseSync } from 'node:sqlite'
 import { People } from '../server/people.js'
 import { Directory } from '../server/directory.js'
-import { sessionLifetime } from '../server/rules.js'
+import { seatLifetime, sessionLifetime } from '../server/rules.js'
 
 function profiles() {
   const db = new DatabaseSync(':memory:')
@@ -26,6 +26,36 @@ function profiles() {
   }
   return { people, directory, query, now, a, b, c, seat }
 }
+
+test('Only a live seat can read its owner’s current blocks during a socket handoff', () => {
+  const { a, b, now, people, directory } = profiles()
+  const { room, lease } = directory.reserve(a, { mode: 'public' }, now)
+  const blocks = () => people.seatBlocks(room, a.id, lease, now)
+  assert.equal(blocks(), null)
+  directory.claim(a.id, lease, now)
+  assert.deepEqual(blocks(), [])
+  people.change(a, 'block', b.id, now)
+  assert.deepEqual(blocks(), [b.id])
+  assert.equal(people.seatBlocks(room, b.id, lease, now), null)
+  assert.equal(people.seatBlocks(room, a.id, lease, now + seatLifetime), null)
+  people.change(a, 'remove', b.id, now)
+  assert.deepEqual(blocks(), [])
+  const replacement = directory.reserve(a, { mode: 'public', room }, now)
+  directory.claim(a.id, replacement.lease, now)
+  assert.equal(blocks(), null)
+  assert.deepEqual(people.seatBlocks(room, a.id, replacement.lease, now), [])
+})
+
+test('Signing out revokes the live seat and any pending replacement', () => {
+  const { a, now, directory, people } = profiles()
+  const { room, lease } = directory.reserve(a, { mode: 'public' }, now)
+  directory.claim(a.id, lease, now)
+  const next = directory.reserve(a, { mode: 'public', room }, now)
+  directory.revoke(a.id)
+  assert.equal(people.seatBlocks(room, a.id, lease, now), null)
+  assert.equal(directory.claim(a.id, next.lease, now), undefined)
+  assert.equal(directory.browse(now).total, 0)
+})
 
 test('Only profiles that meet on a campus can become friends', () => {
   const { people, a, b, c, seat, now } = profiles()

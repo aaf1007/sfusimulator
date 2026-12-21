@@ -134,21 +134,19 @@ export class Lobby extends DurableObject {
       now,
     )[0]
     if (!campus) return null
-    const blocked = this.query(
-      "SELECT peer FROM edges WHERE owner=? AND kind='blocked' LIMIT 256",
-      user.id,
-    ).map((row) => row.peer)
     return {
       id: user.id,
       name: user.name,
       expires: Math.min(user.expires, now + seatLifetime),
       sessionExpires: user.expires,
-      blocked,
       room,
       lease,
       private: !!campus.private,
       number: campus.number,
     }
+  }
+  seatBlocks(room, player, lease) {
+    return this.people.seatBlocks(room, player, lease, Date.now())
   }
   keep(room, leases) {
     const now = Date.now()
@@ -180,7 +178,9 @@ export class Lobby extends DurableObject {
     return Promise.all(seats.map(({ room }) => fn(this.env.CAMPUSES.getByName(room))))
   }
   disconnect(id) {
-    return this.forEachRoom(id, (room) => room.kick(id))
+    const closing = this.forEachRoom(id, (room) => room.kick(id))
+    this.rooms.revoke(id)
+    return closing
   }
   async review(body) {
     if (body.action === 'feedback') return this.feedback.list(body.before)

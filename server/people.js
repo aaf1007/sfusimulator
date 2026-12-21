@@ -56,6 +56,20 @@ export class People {
     )
     return { id: user.id, name: user.name, peers }
   }
+  seatBlocks(room, player, lease, now) {
+    // Read after the room starts listening for changes. A claim can spend
+    // time in transit, even after sign-out or a replacement reservation.
+    const rows = this.query(
+      `SELECT e.peer FROM seats s LEFT JOIN edges e ON e.owner=s.player AND e.kind='blocked'
+       WHERE s.room=? AND s.player=? AND s.lease=? AND s.claimed=1 AND s.expires>?`,
+      room,
+      player,
+      lease,
+      now,
+    )
+    if (!rows.length) return null
+    return rows.filter((row) => row.peer).map((row) => row.peer)
+  }
   blockedAuthors(viewer, ids) {
     return this.query(
       "SELECT owner FROM edges WHERE kind='blocked' AND peer=? AND owner IN (SELECT value FROM json_each(?))",
