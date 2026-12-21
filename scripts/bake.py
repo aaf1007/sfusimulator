@@ -156,6 +156,10 @@ shelf(188,-64,192,-64,3.017,4)
 exchange=np.interp(Z,[-68,-56,-48,-40,-16,-12,-8,0,8],
                      [3.06,3.72,3.83,3.92,3.92,3.97,3.99,4.01,4.54])
 shelf(264,-68,304,8,exchange,12)
+# The north sidewalk wraps the east end of the Blusson portico at plaza
+# height. Only the bank beyond the building drops to the lower lawn.
+shelf(276,-80,292,-72,np.interp(X,[276,280,284,288,292],[2.93,3.19,3.26,3.24,3.13]),4)
+shelf(284,-84,292,-84,np.interp(X,[284,288,292],[2.55,3.13,3.07]),4)
 # Tie the west platform into the pavement beside the theatre. Keep
 # the terrain below the last slab and match its edge on University High.
 shelf(252,-48,260,-16,np.interp(X,[252,260],[4.57,4.10])-.87*np.clip((-Z-36)/20,0,1),4)
