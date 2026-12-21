@@ -34,6 +34,25 @@ try {
     let now = performance.now(),
       count = 0
     Object.defineProperty(performance, 'now', { value: () => now, configurable: true })
+    let corners = 0
+    function checkFrame(to, name) {
+      now += 5
+      window.shot(...to)
+      gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, first)
+      now += 1000
+      window.shot(...to)
+      gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, fresh)
+      let diff = 0
+      for (let i = 0; i < first.length; i += 4) {
+        const error =
+          Math.abs(first[i] - fresh[i]) +
+          Math.abs(first[i + 1] - fresh[i + 1]) +
+          Math.abs(first[i + 2] - fresh[i + 2])
+        if (error > 12) diff++
+      }
+      if (diff > 4) issues.push([name, diff])
+      count++
+    }
     try {
       for (const [level, plan] of Object.entries(indoors))
         for (const r of plan.rooms) {
@@ -55,27 +74,22 @@ try {
           }
           now += 1000
           window.room(level, r.id, 'w')
-          now += 5
-          window.shot(...to)
-          gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, first)
-          now += 1000
-          window.shot(...to)
-          gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, fresh)
-          let diff = 0
-          for (let i = 0; i < first.length; i += 4) {
-            const error =
-              Math.abs(first[i] - fresh[i]) +
-              Math.abs(first[i + 1] - fresh[i + 1]) +
-              Math.abs(first[i + 2] - fresh[i + 2])
-            if (error > 12) diff++
+          checkFrame(to, name)
+          if (r.corner) {
+            // A short move can change the view through both sides of a
+            // corner room before the second pane's next scheduled refresh.
+            const u = to[0] - 0.25 * Math.cos(yaw),
+              v = to[2] + 0.25 * Math.sin(yaw)
+            if (space.inPolygon(u, v, r.p)) {
+              checkFrame([u, 1.63, v, x, y, z, 1, 68], name + ' corner')
+              corners++
+            }
           }
-          if (diff > 4) issues.push([name, diff])
-          count++
         }
     } finally {
       delete performance.now
     }
-    return { count, skipped, issues, strips, posts }
+    return { count, skipped, issues, strips, posts, corners }
   })
   console.log(
     result.count,
@@ -88,6 +102,7 @@ try {
   assert.deepEqual(errors, [])
   console.log(result.posts, 'AQ window posts along', result.strips, 'glazed walls')
   assert.equal(result.strips, 36)
+  assert.ok(result.corners >= 3)
   assert.ok(result.count >= 147)
   assert.equal(result.issues.length, 0)
 } finally {
