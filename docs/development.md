@@ -128,7 +128,7 @@ Use `node scripts/launch-media.mjs --stills` for screenshots alone. If `ref/laun
 
 ### Record the campus tour
 
-These scripts render a one-minute version of the 21-stop tour at 60 fps. The 36-second [README demo](../README.md) is a separate edit. Recording requires Playwright, FFmpeg with libx264, NumPy, and SciPy.
+These scripts render a one-minute version of the 21-stop tour at 60 fps. The poster at the top of the [README](../README.md) is a separate still image. Recording requires Playwright, FFmpeg with libx264, NumPy, and SciPy.
 
 ```sh
 node scripts/film.mjs --stills
