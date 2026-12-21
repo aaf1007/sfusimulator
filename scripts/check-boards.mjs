@@ -117,7 +117,7 @@ try {
   await control('[data-act=board]').tap()
   await control('[data-tool=type]').tap()
   await waitStable()
-  for (const [width, height] of [[320, 568], [568, 320], [390, 844]]) {
+  for (const [width, height] of [[320, 568], [480, 320], [568, 320], [390, 844]]) {
     await p.setViewportSize({ width, height })
     const fits = await control('#panel').evaluate((panel) => {
       const box = panel.getBoundingClientRect()
