@@ -136,8 +136,6 @@ function destination({ level, x, z, gallery }) {
       return [-580.7, -1.29, Math.PI / 2]
     case 'ASB-09':
       return x > 215 ? [227.97, 79.95, 1.18] : x < 184 ? [174.37, 94.69, 5.5] : [201.95, 74.4, Math.PI]
-    case 'SECB-100':
-      return x > 331 ? [344.3, 144.44, Math.PI / 2] : [311.15, 143.82, -Math.PI / 2]
     case 'SSB-03':
       return [-60.22, 206.45, 0]
     case 'TASC1-7000':

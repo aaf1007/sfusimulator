@@ -59,16 +59,6 @@ try {
       const check = (ok, message) => {
         if (!ok) issues.push([i, level, message])
       }
-      // The old raised car park stopped every approach to the east
-      // classroom door. Start on the far side of the striped aisle.
-      if (level === 'SECB-100' && x > 340) {
-        for (const offset of [-0.5, 0, 0.5]) {
-          game.go({ x: 365.7, z: z + offset, yaw })
-          for (let j = 0; j < 225 && p.hint?.target !== door; j++)
-            game.update(1 / 30, 0, { x: 0, z: 1, rise: 0, fast: false })
-          check(p.hint?.target === door, 'Cannot walk from East Lot')
-        }
-      }
       // A door can share its coordinates with an unrelated terrace.
       const top = space.footing(x, z)
       if (top > y + 1.5) {
@@ -137,7 +127,10 @@ try {
         p.yaw = face.yaw
         update(0.02)
         check(p.hint?.target === door && p.hint.type === 'exit', 'Wrong street exit')
-        const pane = scene.getObjectByName('View outside')
+        // A second exit on the far wall can be outside the render range.
+        const pane = scene
+          .getObjectsByProperty('name', 'View outside')
+          .find(({ position }) => Math.hypot(position.x - face.x, position.z - face.z) < 0.2)
         check(pane?.material.map?.isRenderTargetTexture, 'Missing exterior through the glass')
       }
       if (p.hint?.type === 'exit') game.act()
@@ -154,6 +147,79 @@ try {
         'Incorrect return location',
       )
     }
+    function walkTo(x, z, hz = 30) {
+      const gap = () => Math.hypot(x - p.x, z - p.z)
+      for (let i = 0; i < hz * 17 && gap() > 0.13; i++) {
+        p.yaw = Math.atan2(p.x - x, p.z - z)
+        game.update(1 / hz, 0, { x: 0, z: 1, rise: 0, fast: false })
+      }
+      return gap() < 0.19
+    }
+    // The stair and ramp run parallel to the classroom block. The short
+    // line straight across the striped aisle ends at the outside guard.
+    const block = entrances.filter((door) => door.level === 'SECB-100')
+    const east = block.find((door) => door.x > 340)
+    const west = block.find((door) => door.x < 315)
+    for (const z of [132.31, 142.27, 149.5]) {
+      game.go({ x: 345.18, z, yaw: east.yaw })
+      if (Math.hypot(p.x - 345.18, p.z - z) > 0.03)
+        issues.push(['SECB', 'Snapped away from open pavement', z, p.x, p.z])
+    }
+    for (const offset of [-0.5, 0, 0.5]) {
+      game.go({ x: 365.7, z: 144.2 + offset, yaw: east.yaw })
+      for (let j = 0; j < 225; j++) {
+        game.update(1 / 30, 0, { x: 0, z: 1, rise: 0, fast: false })
+        if (p.hint?.target === east) {
+          issues.push(['SECB', 'Door offered from the lower lot', p.x, p.z, p.y])
+          break
+        }
+      }
+      if (p.x < 346.84 || p.x > 347.46 || p.y > -7.18)
+        issues.push(['SECB', 'Missed guard or blocked aisle', p.x, p.z, p.y])
+    }
+    for (const hz of [24, 60]) {
+      for (const z of [133.8, 148.8]) {
+        game.go({ x: 365.7, z: 144.2, yaw: east.yaw })
+        if (
+          !walkTo(348.86, 144.2, hz) ||
+          !walkTo(348.86, z, hz) ||
+          !walkTo(345.83, z, hz) ||
+          !walkTo(east.x, east.z, hz) ||
+          p.hint?.target !== east ||
+          Math.abs(p.y - east.y) > 0.05
+        )
+          issues.push(['SECB', 'East Lot to landing', hz, z, p.x, p.y, p.z])
+      }
+    }
+    // The two street doors share the same teaching corridor. Walk its
+    // entire length and use the exit at the opposite end in both directions.
+    for (const [enter, leave] of [
+      [east, west],
+      [west, east],
+    ]) {
+      game.go({ x: enter.x, y: enter.y, z: enter.z, yaw: enter.yaw })
+      update(0.02)
+      if (p.hint?.target === enter) game.act()
+      const face = p.plan?.exits?.find((q) => q.door === leave)
+      if (
+        !face ||
+        !walkTo(face.x + Math.sin(face.yaw) * 0.78, face.z) ||
+        p.hint?.type !== 'exit' ||
+        p.hint.target !== leave
+      ) {
+        issues.push(['SECB', 'Cannot reach opposite door', enter.x, p.x, p.z])
+        continue
+      }
+      game.act()
+      if (p.plan || Math.hypot(p.x - leave.x, p.z - leave.z) > 0.24 || Math.abs(p.y - leave.y) > 0.06)
+        issues.push(['SECB', 'Wrong return landing', p.x, p.y, p.z])
+      const x = p.x,
+        z = p.z
+      for (let i = 0; i < 30; i++) game.update(1 / 30, 0, { x: 0, z: 1, rise: 0, fast: false })
+      if (Math.hypot(p.x - x, p.z - z) < 2 || p.plan)
+        issues.push(['SECB', 'Walked into guard after exit', x, z, p.x, p.z])
+    }
+
     // Fast travel straight to a room has no outside pose to retrace. Try
     // one destination per exit, including the narrow upper walk at Saywell.
     const exits = new Set()
@@ -178,7 +244,8 @@ try {
       )
         issues.push([pin.id, 'Unsafe exit from direct visit', p.x, p.y, p.z])
     }
-    return { doors: entrances.length, exits: exits.size, tests, issues }
+    const streetViews = entrances.filter((door) => door.foyer).length
+    return { doors: entrances.length, exits: exits.size, streetViews, tests, issues }
   })
   console.log(result)
   if (result.issues.length) process.exitCode = 1

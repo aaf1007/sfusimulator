@@ -212,7 +212,7 @@ export function eastLot(trees) {
   }
   // Yellow cross-hatching by the two projecting classroom doors and
   // at the gap between the visitor rows.
-  stripes.hatch(346.22, 129.24, 351.41, 135.74)
+  stripes.hatch(346.98, 129.24, 351.41, 135.74)
   stripes.hatch(354.86, 137, 363.03, 147.91)
   stripes.hatch(430.23, 74.55, 435.69, 84.1)
   stripes.draw()

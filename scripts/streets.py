@@ -48,7 +48,7 @@ def paved_area(field, rings):
 # the kerb on the perimeter also leaves the striped access aisles clear.
 for lot in json.load(open('src/east-lot.json')).values():
     paved_area(fields[1],lot['rings'])
-paved_area(fields[1],[[[345.5,124.7],[352,124.7],[352,158.4],[345.5,158.4]]])
+paved_area(fields[1],[[[344.4,124.7],[352,124.7],[352,158.4],[344.4,158.4]]])
 
 for kind,width,nodes,name,oneway in paths:
     for a,b in zip(nodes,nodes[1:]):
@@ -58,6 +58,9 @@ for kind,width,nodes,name,oneway in paths:
 
 # Public forecourts and the short approaches between the OSM paths and door thresholds.
 aprons=[
+    # SECB west. Link the road pavement to the landing and the low apron.
+    ((296.9,137.92),(302.2,137.92),1.68),((306.9,135.2),(306.9,130.05),1.19),
+    ((296.5,130.05),(306.9,130.05),1.14),
     # The spur to TASC 2 bends around the tree beside the glass doors.
     ((142.8,190),(142.8,194),1.84),
     ((143.36,191.48),(147.09,192.79),1.29),
