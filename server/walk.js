@@ -22,6 +22,14 @@ const publicPlayer = (p) => ({
 })
 const reasons = ['Harassment', 'Unsafe chat', 'Inappropriate board', 'Disruptive play', 'Other']
 
+// Pose, outfit and board subscriptions start fresh on each socket.
+// Social limits, including the short repeat window, belong to the player.
+const socialLimits = new Set(['invite', 'chat', 'throw', 'board', 'report'])
+
+function expireLimits(next, now) {
+  for (const [action, until] of next) if (until <= now) next.delete(action)
+}
+
 // Check the round clock for each packet. Acceptance, release and
 // cancellation can all fall between movement broadcasts.
 function hiddenRunner(viewer, now) {
@@ -49,7 +57,7 @@ export class Walk {
   }
   join(grant, send, close, now) {
     const old = this.players.get(grant.id)
-    if (old) this.leave(old, 'Rejoined on another connection', 4001)
+    if (old) this.leave(old, 'Rejoined on another connection', 4001, { replacing: true })
     if (this.players.size >= capacity) return null
     const slots = new Set(Array.from(this.players.values(), (p) => p.slot))
     const slot = names.findIndex((_, i) => !slots.has(i))
@@ -90,16 +98,15 @@ export class Walk {
     this.roster()
     return p
   }
-  leave(p, reason, code = 1000) {
+  leave(p, reason, code = 1000, { replacing = false } = {}) {
     if (!p || this.players.get(p.id) !== p) return
     this.players.delete(p.id)
-    if (this.players.size) {
-      // Keep social limits with the player, but let a new socket immediately
-      // send its first pose and subscribe to the board in its new room.
+    // A replacement is one continuous visit even with no other players.
+    if (this.players.size || replacing) {
       const next = new Map()
-      for (const action of ['invite', 'chat', 'throw', 'board', 'report']) {
-        const until = p.next.get(action)
-        if (until > p.last) next.set(action, until)
+      for (const [action, until] of p.next) {
+        if (until > p.last && (socialLimits.has(action) || action.startsWith('repeat:')))
+          next.set(action, until)
       }
       if (next.size) this.cooldowns.set(p.id, next)
     } else {
@@ -232,11 +239,8 @@ export class Walk {
     const text = moderated(m.text)
     if (!text)
       return p.notice('Message not sent. Keep it friendly and leave out links and contact details.')
-    if (
-      p.messages.some(
-        (q) => q.id === p.id && now - q.at < 10000 && q.text.toLowerCase() === text.toLowerCase(),
-      )
-    )
+    // Incoming chat can fill the report buffer in less than ten seconds.
+    if (!allow(p, 'repeat:' + text.toLowerCase(), now, 10000))
       return p.notice('Please avoid repeating the same message.')
     const packet = { type: 'chat', id: p.id, name: p.name, text, at: now }
     for (const q of this.players.values()) {
@@ -318,11 +322,12 @@ export class Walk {
   }
   tick(now) {
     for (const [id, next] of this.cooldowns) {
-      for (const [action, until] of next) if (until <= now) next.delete(action)
+      expireLimits(next, now)
       if (!next.size) this.cooldowns.delete(id)
     }
     // Expire both sides before awarding any catches, regardless of join order.
     for (const p of this.players.values()) {
+      expireLimits(p.next, now)
       if (now > p.expires || now - p.last > 24000) this.leave(p, 'Session timed out', 4002)
     }
     for (const p of this.players.values()) {

@@ -492,6 +492,8 @@ test('Reused seats have independent cooldowns and a returning player can immedia
   assert.match(back.last('notice').text, /moment to reply/)
   walk.leave(back.user, 'Disconnected')
   walk.tick(1300)
+  assert.equal(walk.cooldowns.get(a.id).has('chat'), false)
+  walk.tick(10100)
   assert.equal(walk.cooldowns.size, 0)
 })
 test('Closing an empty room discards any remaining cooldowns', () => {
@@ -500,6 +502,63 @@ test('Closing an empty room discards any remaining cooldowns', () => {
   walk.leave(a.user, 'Disconnected')
   assert.equal(walk.cooldowns.size, 1)
   for (const p of [b, c]) walk.leave(p.user, 'Disconnected')
+  assert.equal(walk.cooldowns.size, 0)
+})
+for (const reconnect of ['disconnect', 'replace']) {
+  test(`Repeated chat keeps its original deadline after ${reconnect}`, () => {
+    const { a, b, walk, join } = campus()
+    const message = { type: 'chat', text: 'See you at the pond' }
+    a.send(message, 100)
+    if (reconnect === 'disconnect') walk.leave(a.user, 'Disconnected')
+    const back = join('PlayerA', at(0), { id: a.id, now: 2500 })
+    back.send({ ...message, text: '  SEE you   at the pond ' }, 2600)
+    assert.match(back.last('notice').text, /avoid repeating/)
+    assert.equal(b.events.filter((e) => e.type === 'chat').length, 1)
+    assert.deepEqual(back.user.messages, [])
+    back.send({ type: 'chat', text: 'Or at the fountain' }, 4000)
+    back.send(message, 10100)
+    assert.deepEqual(
+      b.events.filter((e) => e.type === 'chat').map((e) => e.at),
+      [100, 4000, 10100],
+    )
+  })
+}
+test('A busy campus cannot push a sender’s repeat limit out of the report buffer', () => {
+  const { a, b, join } = campus()
+  const others = [b, ...['D', 'E', 'F'].map((name) => join(name, at(2)))]
+  const message = { type: 'chat', text: 'Meet me here' }
+  a.send(message, 100)
+  for (let n = 0; n < 6; n++) {
+    for (const other of others) other.send({ type: 'chat', text: 'Hello ' + n }, 300 + n * 1200)
+  }
+  assert.equal(a.user.messages.length, 24)
+  assert.ok(a.user.messages.every((m) => m.id !== a.id))
+  a.send(message, 7400)
+  assert.match(a.last('notice').text, /avoid repeating/)
+})
+test('Replacing the only socket keeps the room live until the last player really leaves', () => {
+  const { a, b, c, walk, join } = campus()
+  for (const peer of [b, c]) walk.leave(peer.user, 'Disconnected')
+  const pose = { ...at(3), room: '3182', level: 'AQ-03' }
+  const key = 'AQ-03/3182'
+  const watch = { type: 'watch', key, on: true }
+  const strokes = [{ points: [0.1, 0.2], text: 'Hello', colour: '#222222', size: 0.12 }]
+  a.move(pose, 100)
+  a.send(watch, 100)
+  a.send({ type: 'board', key, revision: null, strokes }, 100)
+  a.send({ type: 'chat', text: 'Hello' }, 100)
+  const revision = a.last('board').revision
+  assert.ok(revision)
+  const back = join('PlayerA', pose, { id: a.id, now: 200 })
+  walk.leave(a.user, 'Old socket closed')
+  back.send({ type: 'chat', text: 'Good morning' }, 200)
+  assert.match(back.last('notice').text, /moment to reply/)
+  back.send(watch, 200)
+  assert.equal(back.last('board').revision, revision)
+  back.send({ type: 'chat', text: 'Hello' }, 1300)
+  assert.match(back.last('notice').text, /avoid repeating/)
+  walk.leave(back.user, 'Disconnected')
+  assert.equal(walk.boards.size, 0)
   assert.equal(walk.cooldowns.size, 0)
 })
 test('Chat ignores forged identity and enforces proximity, cooldowns, blocking and report evidence', () => {

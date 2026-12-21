@@ -80,7 +80,7 @@ Also try a phone on cellular and a laptop on Wi-Fi. Verify that **Meet** changes
 
 ### Moderation
 
-The server supplies sender names, filters contact details and abusive text, rejects markup, caps messages at 140 characters, and limits sends to one per 1.2 seconds. It suppresses repeats for ten seconds. Automated filters have false positives and miss some abuse. Freehand marks are visible only to people who opt into the board. Review reports regularly while the site is public.
+The server supplies sender names, filters contact details and abusive text, rejects markup, caps messages at 140 characters, and limits sends to one per 1.2 seconds. It suppresses repeats for ten seconds. The room keeps this limit through reconnects, even if a busy chat has pushed the original message out of the report history. The limit ends when the room closes. Automated filters have false positives and miss some abuse. Freehand marks are visible only to people who opt into the board. Review reports regularly while the site is public.
 
 Choose a player under **Campus**, select a reason and press **Report**. Reports can include up to four messages that the reporter received from that player in the preceding five minutes. An inappropriate-board report may include the drawing being viewed. The report does not include a walk history. Blocking is independent of reporting.
 
