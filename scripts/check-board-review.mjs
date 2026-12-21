@@ -11,10 +11,23 @@ async function review(...args) {
   const { stdout } = await invoke(process.execPath, ['scripts/moderate.mjs', ...args.map(String)])
   return JSON.parse(stdout)
 }
+// check-hosted publishes both labels after the edit preview. The reporter
+// then undoes one without sharing, so the report holds both published marks.
+const labels = ['Meet in AQ 3182', 'Bring your notes']
 const board = (await review('reports')).rows.find((r) => r.reason === 'Inappropriate board')
 assert.equal(board.evidence.board.key, 'AQ-03/3182')
-assert.equal(board.evidence.board.strokeCount, 1)
-assert.ok(!JSON.stringify(board.evidence.board).includes('Meet in AQ 3182'))
+assert.equal(board.evidence.board.strokeCount, labels.length)
+for (const text of labels) assert.ok(!JSON.stringify(board).includes(text))
+const response = await fetch(new URL('/api/review', process.env.CAMPUS_SITE), {
+  method: 'POST',
+  redirect: 'error',
+  signal: AbortSignal.timeout(12000),
+  headers: { Authorization: 'Bearer ' + process.env.MODERATOR_KEY, 'Content-Type': 'application/json' },
+  body: JSON.stringify({ action: 'board', id: board.id }),
+})
+assert.equal(response.status, 200)
+const { strokes } = (await response.json()).board
+assert.deepEqual(strokes.map((s) => s.text).sort(), [...labels].sort())
 const { file } = await review('board', board.id)
 try {
   const png = await readFile(file)
