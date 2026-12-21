@@ -217,8 +217,11 @@ function upperTerrace() {
   // The west side of the glazed wing opens onto a continuous terrace.
   deck(-72.119, -47.711, -100.604, -86.49, roof, 0.141, 'walkStone')
   deck(-70.659, -47.711, -86.49, -85.891, roof, 0.141, 'walkStone')
-  guard(-72.011, -100.495, -72.011, -86.385, roof)
-  guard(-72.011, -100.495, -47.673, -100.495, roof)
+  // The sloping glazed strip and its mullions at the foot of the next
+  // band project to z -99.73. Stand the rail just inside them.
+  const rail = -99.66
+  guard(-72.011, rail, -72.011, -86.385, roof)
+  guard(-72.011, rail, -47.673, rail, roof)
 
   const door = entry('RCB-09', 'RCB  /  9000', -70.852, roof, -82.149, -PI / 2, 1)
   door.landing = [-67.31, -81.927, -PI / 2]
