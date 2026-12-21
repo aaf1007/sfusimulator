@@ -148,6 +148,18 @@ try {
         }
       }
     }
+    // Approach Applied Sciences both along the surveyed diagonal
+    // from East Lot and straight down the centre of the entrance walk.
+    for (const [z, yaw] of [
+      [84.64, Math.atan2(249.45 - 231.8, 84.64 - 86.69)],
+      [86.69, Math.PI / 2],
+    ]) {
+      game.go({ x: 249.45, z, yaw })
+      ensure(game.mount(2), 'Could not skate from East Lot')
+      step(266, { z: 1 })
+      ensure(p.x < 234, 'Wheel caught at the Applied Sciences entrance walk')
+      game.mount(0)
+    }
     // Actual descending road between two groups of bicycle stands. Follow
     // it with only the same forward, turn, sprint and brake axes as a pad.
     const near = (x, z) => bikeRacks.find((q) => Math.hypot(q.x - x, q.z - z) < 0.1)

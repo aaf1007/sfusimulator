@@ -148,7 +148,9 @@ function north() {
 }
 function east() {
   slab(231.533, level, 86.111, 3.889, 24.322, grey, 'tile')
-  slab(240.403, level, 86.657, 14.243, 3.316, 0xb3ae9e, 'tile')
+  // Meet the East Lot footpath before it forks. A raised slab across
+  // the junction left a 16 cm lip on the path and caught both wheels.
+  ramp(235.133, 86.59, 3.384, 3.361, level, -1.919, true, 0xb3ae9e)
   box(231.51, 6.592, 86.109, 3.537, 0.344, 24.371, silver, 'aggregate')
   for (let j = 0; j < 12; j++)
     box(231.524, 6.748, 75.161 + 1.965 * j, 2.74, 0.063, 1.645, 0x678087, 'skylight')
