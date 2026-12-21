@@ -626,6 +626,57 @@ try {
     }
     walkApproach('stadium', stadium)
     walkApproach('stadium', [...stadium].reverse())
+    // The lane is tested underneath the same span in the crossing loop.
+    // Walk the upper route and the branches at both ends of the link.
+    for (const [name, route] of [
+      [
+        'Saywell to Strand',
+        [
+          [72.75, -66.93],
+          [146.3, -66.93],
+          [146.3, -53.9],
+          [119.4, -53.9],
+        ],
+      ],
+      [
+        'Strand to clinic',
+        [
+          [146.3, -53.9],
+          [175.85, -51.65],
+          [190.92, -64],
+          [188.55, -64.84],
+          [176.8, -64.84],
+        ],
+      ],
+      [
+        'East Walk',
+        [
+          [75, 0],
+          [147.72, 0],
+          [147.72, -12.25],
+        ],
+      ],
+    ]) {
+      walkApproach(name, route)
+      walkApproach(name, route.reverse())
+    }
+    // A continuous flat path here loses the level change, while a
+    // single big lip would stop walkers on the approach to the stairs.
+    for (const x of [145.58, 146.3, 147.02]) {
+      let y = space.floorAt(x, -66.75)
+      const bottom = y
+      for (let i = 1; i <= 150; i++) {
+        const z = -66.75 + i / 10
+        const next = space.footing(x, z, y)
+        if (Math.abs(y - next) > 0.2 || space.solid(x, next, z, space.outdoorRadius)) {
+          issues.push({ cause: 'Strand link obstruction', x, z, y, next })
+          break
+        }
+        y = next
+      }
+      if (Math.abs(bottom - 3.215) > 0.1 || Math.abs(y - bottom - 1.04) > 0.12)
+        issues.push({ cause: 'Strand link levels', x, bottom, y })
+    }
     // Exercise the approach, corridor landing and return. The ASB walk
     // passes the main entrance on its way to a second door under the canopy.
     for (const [name, level, landing, approaches] of [
