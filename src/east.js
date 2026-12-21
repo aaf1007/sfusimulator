@@ -353,7 +353,9 @@ function blusson() {
   }
   for (let t of [255, 259.05, 268.17, 273]) wall(t, 7.13, -69.13, 0.63, 7.9, 0.63, pale)
   entry('BLU-200', 'Blusson Hall', 263.5, 3.12, -77.22, 0, 3)
-  entry('SWH-200', 'Saywell Hall', 141.3, 3.215, -67.64, 0, 2)
+  // The usual door approach overlaps the glass rail on this narrow walk.
+  const saywell = entry('SWH-200', 'Saywell Hall', 141.3, 3.215, -67.64, 0, 2)
+  saywell.z = -66.974
   wall(263, 3.84, -66.39, 8.2, 1.62, 0.63, 0xd1d5d2)
   sign('Blusson Hall', 263, 3.99, -66.036, 7.33, 0.99, 0, null, '#1c3642', '500')
   for (let j = 0; j < 4; j++) {

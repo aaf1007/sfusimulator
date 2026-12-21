@@ -62,7 +62,7 @@ try {
     for (let a of [
       ...entrances,
       { level: 'field', x: -397.5, y: -19.3, z: 130 },
-      { level: 'obs', x: 120, y: 2.22, z: 17 },
+      { level: 'obs', x: 120, y: 2.973, z: 17 },
       { level: 'AQ-west', x: -56, y: 2.08, z: 2 },
       { level: 'AQ-east', x: 71, y: 2.09, z: 0 },
       { level: 'Knoll summit', x: 14.41, y: 5.637, z: 22.31 },
