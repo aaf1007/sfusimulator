@@ -46,7 +46,7 @@ import { levelName } from './atlas.js'
 import { entrances } from './mall.js'
 import { stops } from './transit.js'
 import { student, seatedEye, seatedTag } from './student.js'
-import { seesPlayer, studentInView, viewPastStudents } from './player-view.js'
+import { indoorOrbit, seesPlayer, stairOffset, studentInView, viewPastStudents } from './player-view.js'
 
 const north = -415,
   south = 735,
@@ -1103,10 +1103,10 @@ export function explorer({ camera, atlas, data, walking, setFloor, outfit, setti
       (p.x < -310 && p.z > 93 && p.z < 171)
     )
   }
-  function cameraReach(pitch, distance, riding = false) {
+  function cameraReach(pitch, distance, options) {
     const orbit = p.yaw + shoulder
     viewDir.set(Math.sin(orbit) * Math.cos(pitch), -Math.sin(pitch), Math.cos(orbit) * Math.cos(pitch))
-    return cameraDistance(focus, viewDir, distance, 0.44, riding)
+    return cameraDistance(focus, viewDir, distance, 0.44, options)
   }
   function cameraUpdate(dt) {
     // Ease back behind the player as soon as they turn or move away.
@@ -1137,7 +1137,9 @@ export function explorer({ camera, atlas, data, walking, setFloor, outfit, setti
     } else if (p.mode === 'fly') camera.position.set(p.x, p.y, p.z)
     else {
       camY = ease(camY, p.y, 20, dt)
-      focus.set(p.x, camY + followHeight + meetingLift, p.z)
+      const height = followHeight + meetingLift
+      const indoor = p.plan ? indoorOrbit(p, p.yaw + shoulder, height) : null
+      focus.set(p.x, camY + height + (indoor?.lift ?? 0), p.z)
       let clearance = Infinity
       // Under a low roof, lower the camera before pulling it into the
       // backpack. Ease back to the player's chosen angle in open space.
@@ -1152,7 +1154,10 @@ export function explorer({ camera, atlas, data, walking, setFloor, outfit, setti
         pitchLimit = Math.max(limit, ease(pitchLimit, limit, 7, dt))
         pitch = Math.max(pitch, pitchLimit)
       }
-      let d = cameraReach(pitch, p.zoom, !!p.ride)
+      let d = cameraReach(pitch, indoor?.reach ?? p.zoom, {
+        riding: !!p.ride,
+        stairs: indoor?.proximity,
+      })
       let lift = rideLift
       // Pull up over the rider at a tight turn. Keep steering and the
       // viewing direction aligned, even with a post directly behind.
@@ -1175,8 +1180,9 @@ export function explorer({ camera, atlas, data, walking, setFloor, outfit, setti
       }
       p.distance = Math.min(d, ease(p.distance, d, 10, dt))
       camera.position.copy(focus).addScaledVector(viewDir, p.distance)
-      if (p.plan) camera.position.y = Math.min(camera.position.y, Math.max(0, camY) + 2.85)
-      if (lift > 0.001) pitch -= Math.atan2(lift * Math.cos(pitch), p.distance - lift * Math.sin(pitch))
+      if (indoor) lift = stairOffset(indoor, p.distance)
+      if (Math.abs(lift) > 0.001)
+        pitch -= Math.atan2(lift * Math.cos(pitch), p.distance - lift * Math.sin(pitch))
     }
     model.root.visible = p.mode === 'third' && p.distance > 0.68
     camera.rotation.set(pitch, p.yaw, 0, 'YXZ')

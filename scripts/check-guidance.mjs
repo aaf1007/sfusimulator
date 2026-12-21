@@ -413,6 +413,24 @@ try {
       test('point/halpern', 'point/biology-9000', { hz })
       test('North Lot', 'point/saywell-north', { hz })
     }
+    // From the Exchange, use the lobby and the two straight flights by the rain garden.
+    starts.set('Exchange island', { x: 264.18, z: -38, yaw: 0 })
+    const gardenFlight = (z) => (p) => Math.abs(p.x - 243.73) < 0.91 && Math.abs(p.z - z) < 0.4
+    for (const hz of [24, 60]) {
+      test('Exchange island', 'BLU-100/9660', {
+        hz,
+        via: 'BLU-200',
+        checkpoint: gardenFlight(-95),
+        limit: 118,
+      })
+      test('BLU-100/9655', 'BLU-300/11911', {
+        hz,
+        fast: true,
+        checkpoint: gardenFlight(-109),
+        limit: 126,
+      })
+      test('BLU-300/11911', 'BLU-100/9655', { hz, checkpoint: gardenFlight(-95), limit: 126 })
+    }
     // Walk past three doors on the Blusson frontage with the same pin.
     // The entrance arrow should agree with each prompt as it appears.
     const blu = atlas.index.get('room/BLU-100/BLU/9920')
