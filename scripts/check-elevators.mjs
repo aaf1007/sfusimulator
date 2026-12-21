@@ -150,6 +150,25 @@ try {
   await page.keyboard.press('KeyG')
   await pointer.waitFor({ state: 'hidden' })
 
+  // Switching wings can put the player directly at the destination.
+  // The arrival message should survive the floor selector closing.
+  await page.evaluate(() => {
+    const { game, atlas } = window.qa
+    game.go(atlas.index.get('area/WMC-02/2400'))
+  })
+  for (const [query, title] of [
+    ['WMC 2800', 'Math West'],
+    ['WMC 2400', 'Dining'],
+  ]) {
+    await page.locator('.locator[data-act=map]').tap()
+    await page.locator('#finder').fill(query)
+    await page.locator('#mark').tap()
+    await pointer.filter({ hasText: 'Switch to' }).tap()
+    await target.tap()
+    await pointer.waitFor({ state: 'hidden' })
+    assert.equal(await page.locator('#message.visible').textContent(), 'Arrived · ' + title)
+  }
+
   // The north-east Library elevator ends at six. Q and All floors still offer seven.
   await page.evaluate(async () => {
     const { elevatorsAt } = await import('/src/elevators.js')

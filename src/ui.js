@@ -292,8 +292,9 @@ export function interfaceUI({
       if (roundBlocksTravel()) return
       fn()
       audio.tap(true)
-      state()
+      // Refresh the guide last so an arrival takes precedence over the floor name.
       if (label && label !== game.place()[0] && label !== 'Outside') toast(label, 1500)
+      state()
     } finally {
       setTransition(false)
       canvas.focus({ preventScroll: true })
