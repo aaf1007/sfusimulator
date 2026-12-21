@@ -213,11 +213,14 @@ function clinicSteps() {
     incline(a, b, -60.772, terrain(a, -60) + 0.025, terrain(b, -60) + 0.025, 1.577, 0x695743)
   }
   // Face the stair sign towards Blusson and the room number towards the landing.
-  cyl(186.283, east + 1.341, -65.904, 0.043, 0.043, 1.04, steel)
-  box(186.285, east + 1.852, -65.904, 0.085, 0.969, 1.11, pale, 'plain')
-  sign('Clinical Psychology', 186.34, east + 2.08, -65.904, 1.067, 0.232, PI / 2, '#e9e8df', '#283643')
-  sign('Centre', 186.34, east + 1.876, -65.904, 0.93, 0.223, PI / 2, '#e9e8df', '#283643')
-  sign('↙', 186.34, east + 1.584, -65.904, 0.339, 0.339, PI / 2, '#e9e8df', '#b10f29')
+  // The panel overhangs the top step and the upper walk on either side
+  // of the cheek. Its lower edge stays 2.05 m above both.
+  const panel = east + 2.535
+  cyl(186.283, east + 1.681, -65.904, 0.043, 0.043, 1.72, steel)
+  box(186.285, panel, -65.904, 0.085, 0.969, 1.11, pale, 'plain')
+  sign('Clinical Psychology', 186.34, panel + 0.228, -65.904, 1.067, 0.232, PI / 2, '#e9e8df', '#283643')
+  sign('Centre', 186.34, panel + 0.024, -65.904, 0.93, 0.223, PI / 2, '#e9e8df', '#283643')
+  sign('↙', 186.34, panel - 0.268, -65.904, 0.339, 0.339, PI / 2, '#e9e8df', '#b10f29')
   const door = 176.79
   wall(door, garden + 1.33, -67.529, 2.122, 2.671, 0.182, dark, 'plain')
   for (const side of [-1, 1]) {
