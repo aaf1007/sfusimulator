@@ -897,6 +897,10 @@ try {
         meetings++
       }
     }
+    function roomArrival(level, room) {
+      game.go(atlas.rooms.find((r) => r.level === level && r.room.id === room))
+      return { x: p.x, y: p.y, z: p.z, level, room, mode: 0, a: 0 }
+    }
     // Fill all seven guest slots in a lift lobby, on the returning
     // stair, between parked cars and in a narrow classroom aisle.
     for (const friend of [
@@ -904,6 +908,8 @@ try {
       { x: -193.472, y: 0, z: -38.548, level: 'LIB-03', mode: 0, a: 0 },
       { x: -194.112, y: -1.91, z: -42.077, level: 'LIB-03', mode: 0, a: 0 },
       { x: -67.54, y: 0, z: -173.714, level: 'RCB-07', room: '5125', mode: 0, a: 0 },
+      roomArrival('AQ-02', '2120'),
+      roomArrival('RCB-07', '5120'),
     ]) {
       const party = [friend]
       const radius = friend.level ? 0.244 : space.outdoorRadius
@@ -1027,6 +1033,77 @@ try {
         }
       }
     }
+    // A clear walk to the bench doesn't guarantee the friend appears in
+    // frame. Check the real camera beside the pond, SUB and bleachers.
+    const { settings } = window.qa
+    const { aspect } = camera
+    const { fov } = settings
+    const previousView = p.groundView
+    for (const [width, distance, lens, mode] of [
+      [0.562, 4.21, 64, 'third'],
+      [0.448, 1.4, 48, 'third'],
+      [1.76, 7.76, 48, 'third'],
+      [0.562, 4.21, 64, 'first'],
+    ]) {
+      camera.aspect = width
+      camera.updateProjectionMatrix()
+      settings.fov = lens
+      p.groundView = mode
+      p.zoom = distance
+      tick(0)
+      for (const [x, z] of [
+        [-43.036, -16.891],
+        [-18.187, -26.453],
+        [-93.757, 31.71],
+        [-415.39, 76.432],
+      ]) {
+        const seat = outdoorSeats.find((s) => Math.hypot(s.x - x, s.z - z) < 0.01)
+        if (!seat) {
+          issues.push({ cause: 'missing bench', x, z })
+          continue
+        }
+        const friend = { x, y: mm(seat.y - 1.18), z, a: mm(seat.angle), mode: 2 }
+        const group = []
+        for (let slot = 1; slot <= 7; slot++) {
+          game.meet(friend, slot, group)
+          tick(0)
+          const settled = camera.position.clone()
+          for (let i = 0; i < 15; i++) tick(0)
+          camera.updateMatrixWorld()
+          const clipped = [1.22, 1.63].some((height) => {
+            const pt = settled
+              .clone()
+              .set(x, friend.y + height, z)
+              .project(camera)
+            return pt.z < 0 || pt.z > 1 || Math.max(Math.abs(pt.x), Math.abs(pt.y)) > 0.94
+          })
+          if (clipped || camera.position.distanceTo(settled) > 0.01 || p.mode !== mode)
+            issues.push({ cause: 'meeting camera', friend, slot, width, mode, clipped })
+          checkSeatedView(friend, slot)
+          // Test a narrower silhouette independently of camera placement.
+          const { x: cx, y: cy, z: cz } = camera.position
+          const dx = x - cx,
+            dz = z - cz
+          const viewers = game.model.root.visible ? [...group, p] : group
+          for (const guest of viewers) {
+            const t = ((guest.x - cx) * dx + (guest.z - cz) * dz) / (dx * dx + dz * dz)
+            if (t <= 0 || t >= 1) continue
+            const height = cy + t * (friend.y + 1.22 - cy) - guest.y
+            if (height < 0 || height > 1.76) continue
+            if (Math.hypot(guest.x - cx - dx * t, guest.z - cz - dz * t) < 0.15)
+              issues.push({ cause: 'player blocks view', friend, slot, width, mode })
+          }
+          group.push({ x: mm(p.x), y: mm(p.y), z: mm(p.z), mode: 0 })
+          meetings++
+        }
+      }
+    }
+    p.groundView = previousView
+    p.zoom = zoom
+    settings.fov = fov
+    camera.aspect = aspect
+    camera.updateProjectionMatrix()
+
     // Follow the route under West Mall in both directions. A straight
     // line between the two portals cuts through the gym at the bend.
     const westWalk = { x: -475, z: 19.5, y: -9.35 }

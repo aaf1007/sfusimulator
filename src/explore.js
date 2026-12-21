@@ -44,6 +44,7 @@ import { levelName } from './atlas.js'
 import { entrances } from './mall.js'
 import { stops } from './transit.js'
 import { student, seatedEye, seatedTag } from './student.js'
+import { seesPlayer, studentInView, viewPastStudents } from './player-view.js'
 
 const north = -415,
   south = 735,
@@ -52,6 +53,7 @@ const north = -415,
 const pi = PI,
   delta = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b))
 const eye = 1.602
+const followHeight = 1.27
 const indoorRadius = 0.244
 const ease = (a, b, k, dt) => mix(a, b, 1 - Math.exp(-k * dt))
 const viewDir = new V(),
@@ -171,7 +173,10 @@ export function explorer({ camera, atlas, data, walking, setFloor, outfit, setti
     arrival: 0,
     groundView: 'third',
   }
-  let seatFrom = null,
+  let shoulder = 0,
+    meetingLift = 0,
+    meetingYaw,
+    seatFrom = null,
     exitPosition = null,
     homeTime = 0,
     jump = 0,
@@ -337,6 +342,7 @@ export function explorer({ camera, atlas, data, walking, setFloor, outfit, setti
     p.room = p.plan ? roomAt(p.x, p.z, p.plan) : null
     p.hint = null
     p.distance = p.zoom
+    shoulder = meetingLift = 0
     pitchLimit = -Math.PI / 2
     camY = p.y
     step = 0.5
@@ -517,15 +523,14 @@ export function explorer({ camera, atlas, data, walking, setFloor, outfit, setti
     return base + (mode === 2 ? seatedEye : 1.36)
   }
   function friendPitch(friend, deck, x, z) {
-    const height = friendHeight(friend, deck) - footing(x, z, deck) - eye
+    const centre = friend.mode === 2 ? (seatedTag - seatedEye) / 2 : 0
+    const height = friendHeight(friend, deck) + centre - footing(x, z, deck) - eye
     return clamp(Math.atan2(height, drag(friend, x, z)), -0.91, 0.58)
   }
   // A bench or desk is solid. Walk up to its edge and look over it.
   function seesPoint(from, point, belowLimit) {
     const origin = new V(from.x, from.y + eye, from.z)
-    const ray = point.clone().sub(origin)
-    const distance = ray.length()
-    return cameraDistance(origin, ray.normalize(), distance, belowLimit) >= distance - 0.266
+    return seesPlayer(origin, point, belowLimit)
   }
 
   function meetingRadii({ flight, crowded, spacing }) {
@@ -542,10 +547,10 @@ export function explorer({ camera, atlas, data, walking, setFloor, outfit, setti
   }
   // Both ends can be clear with a wall, stairwell or row of desks
   // between them. Try a tighter circle before settling for a detour.
-  function meetingSpot(friend, deck, turn, others) {
+  function meetingSpot(friend, deck, turn, guests) {
     const { x, z, mode } = friend
     const head = mode === 2 && new V(x, friendHeight(friend, deck), z)
-    const tag = head && p.plan && new V(x, head.y - seatedEye + seatedTag, z)
+    const tag = head && new V(x, head.y - seatedEye + seatedTag, z)
     const target = { x, y: deck, z }
     const room = p.plan && roomAt(x, z, p.plan)
     // A narrow gap behind a row of desks may clear a standing player
@@ -553,18 +558,16 @@ export function explorer({ camera, atlas, data, walking, setFloor, outfit, setti
     const aislePart = room && component(walkGrid, p.x, p.z, 0.4)
     const landing = onSocialLanding(p.level, x, z)
     const flight = !landing && mode === 0 && currentFlight(friend)
-    // A guest just beyond the search radius can still overlap a candidate.
-    const guests = others.filter((q) => q !== friend && q.level === friend.level && drag(q, x, z) < 6.3)
     const crowded = guests.length > 0
     const width = 2 * (p.plan ? indoorRadius : outdoorRadius)
     const spacing = flight || (crowded && room) ? 0.53 : 0.62
-    let approach, doorway, view, faceOnly, fallback
+    let approach, doorway, view, faceOnly, fallback, screened
     let bestGap = -1
     for (const radius of meetingRadii({ flight, crowded, spacing })) {
-      if (radius > 3 && (bestGap >= width || (room && view?.free))) break
+      if (radius > 3 && (bestGap >= width || screened || (room && view?.free))) break
       // Include the cardinal axes along narrow rows of desks or cars.
       // Refine the angular spacing if part of the row is occupied.
-      const aisle = flight || radius < 2 || (crowded && !head)
+      const aisle = flight || radius < 2 || (crowded && (!head || !p.plan))
       let count = p.plan ? 4 * Math.ceil(radius * 4) : 16
       if (aisle) count = crowded ? Math.max(48, 4 * Math.ceil(radius * 16)) : 48
       const step = TAU / count
@@ -619,7 +622,16 @@ export function explorer({ camera, atlas, data, walking, setFloor, outfit, setti
           const open = seesPoint(from, head)
           if (!open && !seesPoint(from, head, 0.16)) continue
           if (!inHall) faceOnly ??= [u, v]
-          if (tag && !seesPoint(from, tag)) continue
+          if (!seesPoint(from, tag)) continue
+          // At a bench, a clear path can lead straight into another
+          // student's backpack. Keep the clearest view as a last resort.
+          if (!p.plan && crowded && free) {
+            const gap = viewPastStudents(new V(u, from.y + eye, v), head, null, guests)
+            if (gap < 0) {
+              if (!screened || gap > screened.gap) screened = { spot: [u, v], gap }
+              continue
+            }
+          }
           const t = Math.max(0, 1 - 0.9 / radius)
           if (!open || !clearWalk(from, mix(u, x, t), mix(v, z, t))) {
             if (!inHall && (!view || (free && !view.free) || (free === view.free && open && !view.open)))
@@ -650,19 +662,77 @@ export function explorer({ camera, atlas, data, walking, setFloor, outfit, setti
     }
     if (bestGap >= width) return approach
     if (view?.free) return view.spot
-    return doorway ?? approach ?? view?.spot ?? faceOnly ?? fallback
+    return screened?.spot ?? doorway ?? approach ?? view?.spot ?? faceOnly ?? fallback
   }
+  // Frame the pair from either shoulder. Test the camera after collisions
+  // shorten its reach. A second pass at eye height can clear a crowded row.
+  function frameFriend(head, guests, face, offset) {
+    const tag = head.clone()
+    tag.y += seatedTag - seatedEye
+    const screen = new V()
+    const centre = (head.y + tag.y) / 2 - p.y - followHeight
+    const range = drag(head, p.x, p.z)
+    const level = clamp(Math.atan2(centre, range), -0.77, 0.26)
+    let best = -Infinity
+    let fallback = [0, level, 0]
+
+    function tryView(turn, pitch, lift) {
+      shoulder = 0
+      meetingLift = lift
+      p.pitch = pitch
+      meetingYaw = p.yaw = face + turn
+      p.distance = p.zoom
+      cameraUpdate(1)
+      // Leave both students in frame on a narrow screen.
+      const { x, z } = camera.position
+      const angle = delta(p.yaw, yawTo(x, z, head.x, head.z))
+      const span = Math.atan(0.88 * camera.aspect * Math.tan((camera.fov * PI) / 360))
+      if (Math.abs(angle) > span * 0.6) {
+        shoulder = clamp(angle / 2, -span, span)
+        p.yaw -= shoulder
+        meetingYaw = p.yaw
+        camera.rotation.y = p.yaw
+      }
+      camera.updateMatrixWorld()
+      if (!studentInView(camera, tag, screen) || !studentInView(camera, head, screen, 0.16)) return false
+      if (model.root.visible) {
+        screen.set(p.x, p.y + followHeight, p.z).project(camera)
+        if (Math.abs(screen.x) > 0.94 || Math.abs(screen.y) > 0.94) return false
+      }
+      const gap = viewPastStudents(camera.position, head, model.root.visible ? p : null, guests)
+      if (gap > best) {
+        best = gap
+        fallback = [turn, pitch, lift]
+      }
+      return gap >= 0 && model.root.visible
+    }
+    const turns = [offset, 0.62, 0.82, 0.265, 1.04, 1.225, 0]
+    function frame(lift, pitches) {
+      for (const pitch of pitches) {
+        for (const turn of turns) {
+          if (tryView(turn, pitch, lift) || (turn && tryView(-turn, pitch, lift))) return true
+        }
+      }
+    }
+    if (frame(0, [p.pitch, -0.368, -0.574, level, -0.8])) return
+    const lift = eye - followHeight
+    if (frame(lift, [-0.368, -0.574, Math.atan2(centre - lift, range), -0.8])) return
+    tryView(...fallback)
+  }
+
   function meet(friend, slot, others = []) {
     // Resolve against local collision geometry. Never take a peer's
     // height or seat as a valid arrival point.
     const { level, x, z, a, mode } = friend
     const turn = a + slot * 2.39996
+    // A guest just beyond the search radius can still overlap a candidate.
+    const guests = others.filter((q) => q !== friend && q.level === friend.level && drag(q, x, z) < 6.3)
     if (!level) {
       if (p.plan) exit()
       // A pose can identify an underpass. Resolve both the deck and the
       // nearby meeting point against the local collision map.
       const deck = mode === 1 ? undefined : footing(x, z, friend.y)
-      const spot = meetingSpot(friend, deck, turn, others)
+      const spot = meetingSpot(friend, deck, turn, guests)
       if (spot) {
         const [u, v] = spot
         const face = yawTo(u, v, x, z)
@@ -670,6 +740,7 @@ export function explorer({ camera, atlas, data, walking, setFloor, outfit, setti
         const pitch = p.groundView === 'first' && mode !== 1 ? friendPitch(friend, deck, u, v) : undefined
         go({ x: u, y: deck, z: v, yaw: face + offset, pitch })
         p.body = face
+        if (mode === 2 && offset) frameFriend(new V(x, friendHeight(friend, deck), z), guests, face, offset)
         if (mode === 1) {
           flight()
           p.y = clamp(friend.y + 1.14, terrain(p.x, p.z) + 2.25, 380)
@@ -686,7 +757,7 @@ export function explorer({ camera, atlas, data, walking, setFloor, outfit, setti
     go(room || floor)
     if (!insidePlanBounds(x, z, p.plan)) return
     const deck = footing(x, z)
-    const spot = meetingSpot(friend, deck, turn, others)
+    const spot = meetingSpot(friend, deck, turn, guests)
     if (!spot) return
     const [u, v] = spot
     locate(u, v, yawTo(u, v, x, z), friendPitch(friend, deck, u, v), 'first')
@@ -962,6 +1033,13 @@ export function explorer({ camera, atlas, data, walking, setFloor, outfit, setti
     )
   }
   function cameraUpdate(dt) {
+    // Ease back behind the player as soon as they turn or move away.
+    if (p.mode !== 'third') shoulder = meetingLift = 0
+    if ((shoulder || meetingLift) && (p.speed > 0.01 || p.yaw !== meetingYaw)) {
+      meetingYaw = null
+      shoulder = Math.abs(shoulder) < 0.001 ? 0 : ease(shoulder, 0, 12, dt)
+      meetingLift = meetingLift < 0.001 ? 0 : ease(meetingLift, 0, 12, dt)
+    }
     let fov = settings.fov,
       pitch = p.pitch
     if (p.seat || p.mode === 'first') {
@@ -979,7 +1057,7 @@ export function explorer({ camera, atlas, data, walking, setFloor, outfit, setti
     } else if (p.mode === 'fly') camera.position.set(p.x, p.y, p.z)
     else {
       camY = ease(camY, p.y, 20, dt)
-      focus.set(p.x, camY + 1.27, p.z)
+      focus.set(p.x, camY + followHeight + meetingLift, p.z)
       // Under a low roof, lower the camera before pulling it into the
       // backpack. Ease back to the player's chosen angle in open space.
       if (!p.plan) {
@@ -988,7 +1066,8 @@ export function explorer({ camera, atlas, data, walking, setFloor, outfit, setti
         pitchLimit = Math.max(limit, ease(pitchLimit, limit, 7, dt))
         pitch = Math.max(pitch, pitchLimit)
       }
-      viewDir.set(Math.sin(p.yaw) * Math.cos(pitch), -Math.sin(pitch), Math.cos(p.yaw) * Math.cos(pitch))
+      const orbit = p.yaw + shoulder
+      viewDir.set(Math.sin(orbit) * Math.cos(pitch), -Math.sin(pitch), Math.cos(orbit) * Math.cos(pitch))
       const d = cameraDistance(focus, viewDir, p.zoom)
       p.distance = Math.min(d, ease(p.distance, d, 10, dt))
       camera.position.copy(focus).addScaledVector(viewDir, p.distance)

@@ -1,7 +1,8 @@
 import { Vector3 } from 'three'
 import { scene } from './kit.js'
 import { student, outfits, seatedTag } from './student.js'
-import { clamp, footing, cameraDistance } from './space.js'
+import { clamp, footing } from './space.js'
+import { studentInView } from './player-view.js'
 import { cleanPose, names, outfitKeys } from './party-protocol.mjs'
 import { icon } from './icons.js'
 import './party.css'
@@ -109,7 +110,7 @@ export function sharedWalk({ game, atlas, camera, prefs }) {
   const players = new Map(),
     p = game.p,
     point = new Vector3(),
-    ray = new Vector3()
+    world = new Vector3()
   const hud = document.querySelector('#hud')
   const button = document.createElement('button')
   button.className = 'walk-party'
@@ -341,12 +342,8 @@ export function sharedWalk({ game, atlas, camera, prefs }) {
       const waving = actor.waving ? Math.max(0, 1.72 - (time - actor.waving) * 0.001) : 0
       model.pose(t, phase, v.speed, running, v.air, v.tilt, v.look, v.mode === 2, footing, waving)
       if (range > 31) continue
-      point.set(x, y + (v.mode === 2 ? seatedTag : 2.034), z)
-      ray.subVectors(point, camera.position)
-      const distance = ray.length()
-      point.project(camera)
-      if (point.z < 0 || point.z > 1 || Math.abs(point.x) > 0.94 || Math.abs(point.y) > 0.94) continue
-      if (cameraDistance(camera.position, ray.normalize(), distance) < distance - 0.266) continue
+      world.set(x, y + (v.mode === 2 ? seatedTag : 2.034), z)
+      if (!studentInView(camera, world, point)) continue
       if (!available(tags, point, waving > 0)) continue
       label.hidden = false
       label.style.left = (point.x + 1) * 50 + '%'
