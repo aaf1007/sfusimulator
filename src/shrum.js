@@ -199,6 +199,7 @@ function southSciencesWalk() {
   const door = entry('SSB-02', 'South Sciences  /  6000', -113.57, -15.4, 205.36, -PI / 2, 1)
   door.landing = [-111.5, 205, -PI / 2]
   door.guideName = 'South Sciences west'
+  door.foyer = { x: -112.72, z: 205.29, label: 'West steps' }
   door.subtitle = 'West stairs · South Sciences Building'
 }
 

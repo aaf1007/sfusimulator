@@ -23,6 +23,32 @@ const names = {
 export const shrumConcourse = (level, z, room) =>
   level === 'AQ-03' && (room ? room.sims[0].startsWith('SSC') : z >= 65)
 
+// Project the glass from the interaction point out front. This is
+// also the near edge of the view back out to the street.
+export function streetGlass({ x, z, yaw }) {
+  return { x: x - 1.317 * Math.sin(yaw), z: z - 1.317 * Math.cos(yaw) }
+}
+
+// An indoor wall and the corresponding street facade use different
+// survey frames. The two panes face in opposite directions.
+export function linkExits(plans, entrances) {
+  for (const door of entrances) {
+    if (!door.foyer) continue
+    const { x, z, label, width = door.width } = door.foyer
+    const plan = plans[door.level]
+    if (!plan.exits) plan.exits = []
+    plan.exits.push({
+      x,
+      z,
+      label,
+      door,
+      yaw: door.yaw + Math.PI,
+      radius: width / 2,
+      outside: streetGlass(door),
+    })
+  }
+}
+
 export const passages = []
 const sides = new Map()
 function side([level, x, z, yaw], radius) {

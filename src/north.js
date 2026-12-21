@@ -223,6 +223,7 @@ function upperTerrace() {
   const door = entry('RCB-09', 'RCB  /  9000', -70.852, roof, -82.149, -PI / 2, 1)
   door.landing = [-67.31, -81.927, -PI / 2]
   door.guideName = 'RCB terrace'
+  door.foyer = { x: -68.36, z: -81.927, label: 'Terrace', width: 1.59 }
   door.subtitle = 'Robert C. Brown Hall · Upper Level'
 }
 function education() {

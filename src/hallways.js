@@ -1,7 +1,7 @@
 import { onFlight, saywell } from './flights.js'
 import { atElevator } from './elevators.js'
 import { passagesAt } from './passages.js'
-import { mountPassages } from './passage-doors.js'
+import { mountPassages, mountExit } from './passage-doors.js'
 import { shaftsAt } from './stair-map.js'
 import { cutLibrary } from './library-stairs.js'
 import { PI, TAU, box, cyl, polygon, metal, beam, blob, spot, rand } from './kit.js'
@@ -421,6 +421,7 @@ export function corridors(p, coordinates) {
     label('Images Theatre', 4.315, 2.258, 1.571, 2.283, 0.397, '#4c4237', '#fff', PI)
   }
   const passages = passagesAt(p.key)
+  const doorways = p.exits ? passages.concat(p.exits) : passages
   const gallery = p.key === 'AQ-04' ? shaftsAt(p.key).map((q) => q.gallery) : []
   function opening(F, length) {
     // Keep trim, notice boards and decorative doors out of stair enclosures.
@@ -478,7 +479,7 @@ export function corridors(p, coordinates) {
       if (p.key === 'WMC-02' && x > -327.1 && z > -14) continue
       if (p.code === 'SWH' && Math.abs(z + 69.676) < 1.746 && Math.abs(x - 85.12) < 6.026) continue
       if (
-        passages.some(
+        doorways.some(
           (g) =>
             Math.abs((g.x - x) * Math.sin(a) + (g.z - z) * Math.cos(a)) < 0.194 &&
             Math.abs((g.x - x) * Math.cos(a) - (g.z - z) * Math.sin(a)) < len / 2 + g.radius,
@@ -567,5 +568,6 @@ export function corridors(p, coordinates) {
       F.part(0, high - 0.209, 0.216, len - 0.4, 0.069, 0.144, 0xffdeab, 'lit')
   }
   mountPassages(passages, coordinates)
+  for (const exit of p.exits || []) mountExit(exit, coordinates)
   return S
 }

@@ -351,6 +351,17 @@ export function explorer({ camera, atlas, data, walking, setFloor, outfit, setti
     if (p.level !== 'AQ-04' || p.room || currentFlight(p)) return
     return entrances.find((q) => q.gallery && drag(p, q.gallery.x, q.gallery.z) < 1.718)
   }
+  function foyerDoor() {
+    if (!p.plan?.exits || p.room || p.arrival || !p.grounded || currentFlight(p)) return
+    for (const { x, z, yaw, radius, door } of p.plan.exits) {
+      const s = Math.sin(yaw),
+        c = Math.cos(yaw)
+      const depth = (p.x - x) * s + (p.z - z) * c
+      if (depth < 0 || depth > 2.93 || Math.cos(p.yaw - yaw) < 0.41) continue
+      if (Math.abs((p.x - x) * c - (p.z - z) * s) > radius + 0.42) continue
+      if (!crossesWall(p, x + s * 0.34, z + c * 0.34, 0.06)) return door
+    }
+  }
   function atEntrance() {
     const inside = exitPosition?.inside
     if (!inside || p.level !== inside.level || p.room || p.arrival || !p.grounded) return false
@@ -360,9 +371,13 @@ export function explorer({ camera, atlas, data, walking, setFloor, outfit, setti
       !crossesWall(p, inside.x, inside.z, 0.06)
     )
   }
-  function exit(door = galleryDoor()) {
+  function exit(door = galleryDoor() || foyerDoor()) {
     if (!p.plan) return
-    const place = door ? { x: door.x, y: door.y, z: door.z, yaw: door.yaw + PI } : exitPosition
+    // Retrace the player's approach unless they walked to a different exit.
+    const place =
+      door && door !== exitPosition?.door
+        ? { x: door.x, y: door.y, z: door.z, yaw: door.yaw + PI }
+        : exitPosition
     p.plan = null
     p.level = null
     p.door = null
@@ -430,7 +445,7 @@ export function explorer({ camera, atlas, data, walking, setFloor, outfit, setti
       const door = fromDoor || atlas.closestDoor(level, item.x, item.z, item, { forExit: true })
       if (fromDoor || !same || !exitPosition) {
         exitPosition = fromDoor
-          ? { x: p.x, y: p.y, z: p.z, yaw: fromDoor.yaw + PI }
+          ? { x: p.x, y: p.y, z: p.z, yaw: fromDoor.yaw + PI, door: fromDoor.foyer ? fromDoor : null }
           : door
             ? {
                 x: door.x + Math.sin(door.yaw) * 1.45,
@@ -937,7 +952,10 @@ export function explorer({ camera, atlas, data, walking, setFloor, outfit, setti
         }
       }
       if (seat) p.hint = { type: 'seat', text: 'Take a seat', target: seat }
-      else if (atEntrance()) p.hint = { type: 'exit', text: 'Go outside' }
+      else {
+        const target = foyerDoor()
+        if (target || atEntrance()) p.hint = { type: 'exit', text: 'Go outside', target }
+      }
       return
     }
     p.hint = outdoorInteraction(p)

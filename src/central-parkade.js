@@ -118,6 +118,7 @@ export function centralParkade(entry) {
   sign('MBC   →', east - 0.018, level + 1.929, 15.34, 2.49, 0.579, -PI / 2, '#343536')
   const door = entry('MBC-02', 'Maggie Benston Centre   /   2000', -192.74, level, 17.96, PI, 2)
   door.guideName = 'MBC 2000'
+  door.foyer = { x: -193.89, z: 20.44, label: 'Central Parkade' }
   door.subtitle = 'Central Parkade · Bookstore'
   door.landing = [-194.16, 21.63, PI]
 }
