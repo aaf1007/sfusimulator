@@ -158,6 +158,20 @@ shelf(112,176,112,180,-10.84,4)
 shelf(156,200,160,204,-11.366,4)
 shelf(200,212,208,216,-12.052,4)
 shelf(216,184,221,187,-9.246,4)
+# The east TASC 1 doors sit in a small court below Science Road.
+# Keep the ground below the first tread and join the lane to the south.
+shelf(284,192,292,200,-11.96,4)
+shelf(292,192,292,200,-12.58,4)
+shelf(296,192,296,200,-10.61,4)
+shelf(300,200,300,200,-10.73,4)
+shelf(288,204,292,204,-11.91,4)
+# At TASC 2 the south walk stays level to the east of the stairs.
+shelf(52,228,64,232,-14.69,4)
+shelf(52,236,60,236,-14.88,4)
+shelf(52,240,60,244,-15.84,4)
+shelf(64,236,64,236,-14.71,4)
+shelf(68,236,68,236,-14.82,4)
+shelf(72,236,72,236,-14.94,4)
 # The two pedestrian walks meet the grade at the Dining Commons end.
 # Blend back into the residence hillside before the visitor driveway.
 shelf(-580,-28,-552,28,-8.55-.88*np.clip((X+576)/24,0,1),16)
@@ -239,6 +253,16 @@ for i,(a,t) in ways.items():
   seen_roads.add(road)
   roads.append(road)
   blocked.append(q.buffer(w/2+1.1))
+# SFU walk survey 84 turns off the south sidewalk and goes round
+# the steps. Survey 224 uses the drive below the east landing. It
+# joins Science Road without a marked pedestrian crossing.
+for width,points in [
+ (2.4,[(87.1,246.4),(83.1,240.8),(77.3,238.2),(70,236.3),(63.6,235.4),(63.4,227)]),
+ (3.2,[(56.4,245.1),(56.4,234.7),(63.6,234.7)]),
+ (3.1,[(294.4,195.7),(287.8,195.4)]),
+ (3.5,[(291.9,195.5),(291.9,198),(292.9,202.9),(294.8,207.4)])]:
+ roads.append((0,width,points,'',False))
+ blocked.append(LineString(points).buffer(width/2+1.1))
 save('campus',dict(b=B,paths=roads,court=D,sport=pitches,water=water))
 # Vector-colour terrain with painted road verges, lanes and baked contact shading.
 scale=3;size=(2680*scale,1600*scale)
