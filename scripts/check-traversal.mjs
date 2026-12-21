@@ -517,10 +517,19 @@ try {
       [-171, 14.5, 'Below balcony'],
       [-226, -15, 'Below balcony'],
       [-486.9, -32, 'Under footbridge'],
+      [-115.5, 14.5, 'Upper level'],
+      [-103, -16, 'Upper level'],
+      [-86, 64, 'Upper level'],
       [-171, 0, 'Dropped pin'],
     ]) {
-      const pin = game.mapPin({ id: 'placed/test', x, z, title: 'Dropped pin' })
-      if (pin.title !== title) issues.push({ cause: 'wrong dropped pin deck', x, z, pin })
+      const raw = { id: 'placed/test', x, z, title: 'Dropped pin' }
+      const pin = game.mapPin(raw)
+      const y = window.qa.space.exteriorFloor(pin.x, pin.z)
+      game.go(window.qa.atlas.index.get('floor/AQ-03'))
+      const indoorPin = game.mapPin(raw)
+      game.go(indoorPin)
+      if (pin.title !== title || indoorPin.title !== title || Math.abs(p.y - y) > 0.02)
+        issues.push({ cause: 'wrong dropped pin deck', x, z, pin, indoorPin, y, actual: p.y })
     }
     game.go({ id: 'placed/test', x: balcony.x, z: balcony.z })
     if (p.y !== -5.08) issues.push({ cause: 'arcade pin on balcony', y: p.y })
