@@ -7,6 +7,7 @@ try {
   await page.locator('[data-act=start]').click()
   const results = await page.evaluate(async () => {
     const { guidance } = await import('/src/guide.js')
+    const { currentFlight } = await import('/src/flights.js')
     const { elevatorStop } = await import('/src/elevators.js')
     const { transportLift } = await import('/src/transport-lift.js')
     const { game, atlas, space } = window.qa
@@ -14,7 +15,9 @@ try {
     let now = 1000
     Object.defineProperty(performance, 'now', { value: () => now })
     const halpern = atlas.index.get('point/aq-halpern')
-    const outdoor = new Map([
+    const starts = new Map([
+      ['AQ north gallery', { level: 'AQ-04', area: { entry: [-23.81, -61.564, 0] } }],
+      ['TASC 2 west passage', { level: 'TASC2-9000', area: { entry: [60.1, 160.7, 0] } }],
       ['Above Halpern door', { id: 'upper', title: 'Upper landing', x: halpern.x, z: halpern.z, y: 0.809 }],
       ['RCB garden', { title: 'RCB garden', x: -55, y: -0.032, z: -91 }],
       ['North Lot', { x: 148, z: -159.7, yaw: Math.PI }],
@@ -48,10 +51,10 @@ try {
     ])
     const guide = guidance(game, atlas, window.qa.walking),
       results = []
-    const test = (from, to, { hz = 60, fast = false, rides = [], door, limit = Infinity } = {}) => {
+    const test = (from, to, { hz = 60, fast = false, rides = [], door, via, limit = Infinity } = {}) => {
       const cadence = fast ? Math.ceil(hz * 0.046) : 1
       const find = (key) =>
-        outdoor.get(key) ||
+        starts.get(key) ||
         atlas.index.get(key) ||
         atlas.index.get('floor/' + key) ||
         atlas.rooms.find((q) => q.level + '/' + q.room.id === key)
@@ -88,7 +91,7 @@ try {
         if (i % cadence === 0 || !p.path) {
           step = guide.run(pin)
           if (step.arrived) {
-            status = 'arrived'
+            status = currentFlight(p) ? 'arrived on stairs' : 'arrived'
             break
           }
           if (!p.plan && pin.level && p.hint?.type === 'door' && p.hint.target === step.target) {
@@ -165,6 +168,7 @@ try {
           last = [p.x, p.z]
         }
       }
+      if (status === 'arrived' && via && !levels.includes(via)) status = 'missed connection'
       if (status === 'arrived' && distance > limit) status = 'detour'
       if (status === 'arrived' && taken !== rides.length) status = 'missed elevator'
       if (status === 'arrived' && pin.entrance && p.hint?.target?.guideName !== pin.aliases)
@@ -295,6 +299,14 @@ try {
         test(from, 'point/balcony', { hz, fast: true })
         test('point/balcony', from, { hz, fast: true })
       }
+    }
+    // These wings reconnect on another floor. Stopping at the first
+    // stair would leave the player on the right level in the wrong wing.
+    for (const hz of [24, 60]) {
+      test('SWH-100', 'area/SWH-100/9082', { hz, via: 'SWH-200' })
+      test('area/SWH-100/9082', 'SWH-100', { hz, fast: true, via: 'SWH-200' })
+      test('AQ north gallery', 'AQ-04', { hz, via: 'AQ-03' })
+      test('TASC 2 west passage', 'TASC2-9000', { hz, via: 'TASC2-8000' })
     }
     // The same room has very different approaches from the car park
     // and the enclosed courtyard. The guide should keep both walks short.

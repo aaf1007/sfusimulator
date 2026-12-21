@@ -475,6 +475,11 @@ export function guidance(game, atlas, outside) {
     let heading = pin.title,
       target = pin,
       stairs
+    // Two parts of the same floor can connect only via another level.
+    // Reaching the intervening stairs is still part of the walk.
+    const split = p.level === 'AQ-04' || p.level === 'SWH-100' || p.level === 'TASC2-9000'
+    const sameWing =
+      (pin.level ?? null) === p.level && (!split || hall(p.level, p) === hall(p.level, pin))
     const position = [p.x, p.z]
     let error = deviation()
     if (!p.plan && pin.level) {
@@ -497,8 +502,7 @@ export function guidance(game, atlas, outside) {
         : (activeDoor?.guideName || pin.code) + ' entrance'
     } else if (p.plan) {
       if (!pin.level) return prompt('Go outside', 'exit')
-      const split = p.level === 'AQ-04' || p.level === 'SWH-100' || p.level === 'TASC2-9000'
-      if (p.level !== pin.level || (split && hall(p.level, p) !== hall(p.level, pin))) {
+      if (!sameWing) {
         // Offer a direct ride when someone stops at an elevator. Walking
         // past the button on a stair route should leave the ribbon intact.
         const lift = p.hint?.target?.lift
@@ -551,7 +555,8 @@ export function guidance(game, atlas, outside) {
     const reach =
       p.plan || flying || Math.abs(p.y - (target.y ?? floorAt(target.x, target.z))) < levelTolerance
     const radius = pin.arrivalRadius ?? (p.plan ? 1.85 : 3.05)
-    if (reach && !pin.room && (pin.level ?? null) === p.level && direct < radius)
+    // The plan changes partway up a flight. Wait for the actual landing.
+    if (sameWing && reach && !pin.room && direct < radius && !currentFlight(p))
       return { arrived: true }
     let next = [target.x, target.z],
       metres = direct
