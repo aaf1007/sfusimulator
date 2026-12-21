@@ -686,9 +686,9 @@ export function atlas(indoors, interiors, outlines = [], sports = []) {
     // A walk via the garden can save a long detour around the AQ. A direct
     // visit to Shrum 9000 should leave through a door on its own concourse.
     const concourse = forExit && aim && shrumConcourse(level, aim.z, aim.room)
-    // MBC and TASC 2 have entrances on different levels linked by
-    // stairs and lifts. A flight inside can save a long walk outside.
-    const compareFloors = !forExit && (level.startsWith('MBC-') || level.startsWith('TASC2-'))
+    // An indoor flight can save a long walk around these buildings.
+    const compareFloors =
+      !forExit && (level.startsWith('MBC-') || level.startsWith('TASC2-') || level.startsWith('SSB-'))
     const onFloor = entries.filter((q) =>
       q.gallery ? !concourse && (level !== 'AQ-04' || q.gallery.south) : compareFloors || q.level === level,
     )
@@ -779,9 +779,11 @@ export function atlas(indoors, interiors, outlines = [], sports = []) {
     }
     if (portal && shrumConcourse(portal.level, portal.z))
       return ['Shrum Science Centre', '9000 Level entrance']
-    if (portal?.level.startsWith('MBC-'))
+    if (portal?.level.startsWith('MBC-') || portal?.level.startsWith('SSB-'))
       return [indoors[portal.level].name, levelName(portal.level, indoors[portal.level]) + ' entrance']
     if (portal) return [indoors[portal.level].name, 'Entrance']
+    if (z > 207.5 && z < 225.3 && x > -128.3 && x < -115.2 && Math.abs(x + 117 + (z - 211) * 0.8) < 4.25)
+      return ['South Sciences Building', 'West stairs']
     if (x > 72.08 && x < 92.35 && z > -67.98 && z < -51.64 && y < 0)
       return ['Strand Hall court', 'Saywell Hall · 9000 walkway']
     if (x >= 92.35 && x < 124.1 && z > -73.1 && z < -65.65 && y < 0.5)
