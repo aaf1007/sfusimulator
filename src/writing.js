@@ -37,6 +37,7 @@ export function boardEditor(panel, room, close, audio, share) {
     </section>
     <div class="type-box" hidden><input type="text" autocomplete="off" spellcheck="false" aria-label="Board text" placeholder="Type here, then tap the board" maxlength="90"><button>Add text ${icon('enter')}</button></div>
     <div class="paper"><canvas aria-label="${label} for ${roomName(room)}" class="${white ? 'white' : display ? 'slide' : 'chalk'}"></canvas></div>
+    ${share ? '<div class="share-status" role="status" hidden></div>' : ''}
     <footer>
       ${canRaise ? `<button class="lift" aria-label="Raise projection screen"></button>` : `<p>${share ? 'Shared classroom' : 'Visible in this visit only'}</p>`}
       <button class="accent apply-marks">${icon('check')} ${share ? 'Share' : 'Done'}</button>
@@ -93,6 +94,7 @@ export function boardEditor(panel, room, close, audio, share) {
     controls()
     draw()
   }
+  const automaticLabels = new WeakSet()
   function openRow(size) {
     // Keep existing marks in place, including labels positioned by hand.
     const labels = strokes.slice(strokes.findLastIndex((s) => s.clear) + 1).filter((s) => s.text)
@@ -104,15 +106,18 @@ export function boardEditor(panel, room, close, audio, share) {
   function letter(x = 0.05, y) {
     const text = input.value.trim()
     if (!text) return true
-    const size = y === undefined ? 0.095 : 0.126
-    if (y === undefined) y = openRow(size)
+    const automatic = y === undefined
+    const size = automatic ? 0.095 : 0.126
+    if (automatic) y = openRow(size)
     if (y === undefined) {
       input.setCustomValidity('Rows are full. Tap the board to place this text or undo a line.')
       input.reportValidity()
       return false
     }
     input.value = ''
-    add({ colour: ink, size, text, points: [x, clamp(y, 0.085, 0.915)] })
+    const label = { colour: ink, size, text, points: [x, clamp(y, 0.085, 0.915)] }
+    if (automatic) automaticLabels.add(label)
+    add(label)
     return true
   }
   input.oninput = controls
@@ -183,17 +188,49 @@ export function boardEditor(panel, room, close, audio, share) {
       (e) => {
         if (e.pointerId === drag?.id) finishStroke()
       }
-  function done() {
+  let waiting = false
+  let disposed = false
+  function sharing(busy, text) {
+    waiting = busy
+    const message = find('.share-status')
+    message.textContent = text
+    message.hidden = !text
+    for (const part of panel.querySelectorAll('.board-tools, .type-box, .paper, footer'))
+      part.inert = busy
+  }
+  async function done() {
+    if (waiting || disposed) return
     finishStroke()
     if (!textBox.hidden && !letter()) return
     const start = strokes.findLastIndex((s) => s.clear) + 1
-    if (share) share(strokes.slice(start), raised)
-    else setBoard(target, strokes.slice(start), raised)
+    if (share) {
+      sharing(true, 'Sharing…')
+      const result = await share(strokes.slice(start), raised, () => {
+        if (!disposed && !waiting) sharing(false, 'Previous share confirmed. You can keep editing.')
+      })
+      if (disposed) return
+      if (result.strokes) {
+        strokes.length = 0
+        for (const mark of result.strokes) {
+          if (automaticLabels.has(mark)) mark.points[1] = openRow(mark.size) ?? mark.points[1]
+          strokes.push(mark)
+        }
+        raised = result.raised
+        controls()
+        draw()
+      }
+      if (result.error) {
+        sharing(false, result.error)
+        apply.focus()
+        return
+      }
+    } else setBoard(target, strokes.slice(start), raised)
     audio.tap(true)
     close()
   }
   apply.onclick = done
   function shortcut(e) {
+    if (waiting) return
     if ((e.ctrlKey || e.metaKey) && e.code === 'KeyZ' && e.target !== input) {
       e.preventDefault()
       if (!undo.disabled) undo.click()
@@ -206,6 +243,7 @@ export function boardEditor(panel, room, close, audio, share) {
   return {
     enter: done,
     dispose() {
+      disposed = true
       finishStroke()
       window.removeEventListener('blur', finishStroke)
       cancelAnimationFrame(repaint)

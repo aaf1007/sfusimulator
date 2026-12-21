@@ -636,6 +636,40 @@ test('An opt-in board checks exact room, profile, revision and payload bounds', 
   assert.equal(a.last('board').revision, revision)
 })
 
+test('Only the editor gets a receipt, after the board snapshot or rejection', () => {
+  const { a, b } = campus()
+  const key = 'AQ-03/3182'
+  for (const player of [a, b]) {
+    player.move({ ...at(), room: '3182', level: 'AQ-03' }, 200)
+    player.send({ type: 'watch', key, on: true }, 300)
+  }
+  const strokes = [{ points: [0.2, 0.6], colour: '#222222', size: 0.03 }]
+  const edit = { type: 'board', key, revision: null, strokes, request: 1 }
+  a.send(edit, 400)
+  assert.equal(a.events.at(-2).type, 'board')
+  assert.equal(a.events.at(-1).type, 'boardResult')
+  assert.equal(a.last('boardResult').request, 1)
+  assert.equal(a.last('boardResult').error, undefined)
+  assert.equal(b.last('board').request, undefined)
+  assert.equal(b.last('boardResult'), undefined)
+
+  b.send(edit, 500)
+  assert.equal(b.events.at(-2).type, 'board')
+  assert.match(b.last('boardResult').error, /changed/)
+  const revision = b.last('board').revision
+  b.send({ ...edit, revision, request: 2 }, 520)
+  assert.match(b.last('boardResult').error, /Wait/)
+  b.send({ ...edit, revision, request: 3, strokes: [{}] }, 1500)
+  assert.match(b.last('boardResult').error, /not shared/)
+  assert.equal(a.last('board').revision, revision)
+
+  b.send({ ...edit, revision, request: 4 }, 2500)
+  assert.equal(b.last('boardResult').request, 4)
+  assert.equal(b.last('boardResult').error, undefined)
+  assert.notEqual(a.last('board').revision, revision)
+  assert.equal(a.last('boardResult').request, 1)
+})
+
 test('Reports gain drawing evidence only for an opted-in viewer on this board', () => {
   const { a, b, c, reports } = campus()
   const key = 'AQ-03/3182',

@@ -268,6 +268,9 @@ export function onlineCampus(view) {
         if (state.messages.length > 40) state.messages.shift()
         if (state.tab !== 'chat' || !refresh) state.unread++
         break
+      case 'boardResult':
+        board.result(m)
+        return
       case 'board':
         board.receive(m)
         break

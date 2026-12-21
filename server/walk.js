@@ -299,23 +299,29 @@ export class Walk {
   }
   board(p, m, now) {
     const key = boardKey(p.pose)
-    if (!key || m.key !== key) return
     if (m.type === 'watch') {
-      if (!allow(p, 'watch', now, 250)) return
+      if (!key || m.key !== key || !allow(p, 'watch', now, 250)) return
       p.watching = m.on ? key : null
       if (m.on) this.snapshot(p, key)
       return
     }
-    if (!p.member || p.watching !== key) return p.notice('Sign in and join the classroom board first.')
-    if (!allow(p, 'board', now, 1000)) return p.notice('Wait a moment before sharing again.')
+    // The request number only belongs to the editing socket. Keep it out
+    // of the shared snapshot and continue sending notices to older clients.
+    const reply = (error) => {
+      if (Number.isSafeInteger(m.request)) p.send({ type: 'boardResult', request: m.request, error })
+      else if (error) p.notice(error)
+    }
+    if (!key || m.key !== key || !p.member || p.watching !== key)
+      return reply('Sign in and join the classroom board first.')
+    if (!allow(p, 'board', now, 1000)) return reply('Wait a moment before sharing again.')
     const previous = this.boards.get(key)
     if (previous && !canReadBoard(p, previous)) return this.snapshot(p, key)
     if ((previous?.packet.revision ?? null) !== m.revision) {
       this.snapshot(p, key)
-      return p.notice('Board changed. Reopen it before sharing.')
+      return reply('Board changed. Reopen it before sharing.')
     }
     const strokes = drawing(m.strokes)
-    if (!strokes) return p.notice('Board not shared. Try fewer lines and keep text appropriate.')
+    if (!strokes) return reply('Board not shared. Try fewer lines and keep text appropriate.')
     const packet = {
       type: 'board',
       id: p.id,
@@ -332,6 +338,7 @@ export class Walk {
     if (this.boards.size > 32) this.removeBoard(this.boards.keys().next().value)
     for (const q of this.players.values())
       if (q.watching === key && boardKey(q.pose) === key) this.snapshot(q, key)
+    reply()
   }
   projectile(p, m, now) {
     if (!['snow', 'ball'].includes(m.kind) || !allow(p, 'throw', now, 550)) return

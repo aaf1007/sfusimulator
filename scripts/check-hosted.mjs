@@ -166,12 +166,24 @@ try {
     await q.see('.campus-panel', 'Edit board')
     await q.hit('.dismiss')
   }
-  await a.page.keyboard.press('k')
-  await a.hit('[data-tool=type]')
-  await a.el('.type-box input').fill('Meet in AQ 3182')
+  // Both players begin on an empty board. The second editor gets a
+  // preview of both labels before deciding whether to publish the update.
+  for (const [q, text] of [
+    [a, 'Meet in AQ 3182'],
+    [b, 'Bring your notes'],
+  ]) {
+    await q.page.keyboard.press('k')
+    await q.hit('[data-tool=type]')
+    await q.el('.type-box input').fill(text)
+  }
+  await b.btn('Share')
+  await b.el('.board-editor .paper').waitFor({ state: 'detached' })
   await a.btn('Share')
-  await b.see('#message', 'shared a board')
+  await a.see('.share-status', 'Board changed')
+  await a.btn('Share')
+  await b.see('#message', aName + ' shared a board')
   await b.page.keyboard.press('k')
+  await b.hit('.undo-stroke')
   assert.equal(await b.el('.undo-stroke').isDisabled(), false)
   await b.capture('board')
   await b.hit('.dismiss')
