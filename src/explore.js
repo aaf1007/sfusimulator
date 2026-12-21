@@ -351,6 +351,15 @@ export function explorer({ camera, atlas, data, walking, setFloor, outfit, setti
     if (p.level !== 'AQ-04' || p.room || currentFlight(p)) return
     return entrances.find((q) => q.gallery && drag(p, q.gallery.x, q.gallery.z) < 1.718)
   }
+  function atEntrance() {
+    const inside = exitPosition?.inside
+    if (!inside || p.level !== inside.level || p.room || p.arrival || !p.grounded) return false
+    return (
+      drag(p, inside.x, inside.z) < 1.72 &&
+      !currentFlight(p) &&
+      !crossesWall(p, inside.x, inside.z, 0.06)
+    )
+  }
   function exit(door = galleryDoor()) {
     if (!p.plan) return
     const place = door ? { x: door.x, y: door.y, z: door.z, yaw: door.yaw + PI } : exitPosition
@@ -419,7 +428,7 @@ export function explorer({ camera, atlas, data, walking, setFloor, outfit, setti
       const plan = atlas.indoors[level],
         same = p.level && p.level.split('-')[0] === level.split('-')[0]
       const door = fromDoor || atlas.closestDoor(level, item.x, item.z, item, { forExit: true })
-      if (!same || !exitPosition) {
+      if (fromDoor || !same || !exitPosition) {
         exitPosition = fromDoor
           ? { x: p.x, y: p.y, z: p.z, yaw: fromDoor.yaw + PI }
           : door
@@ -510,6 +519,9 @@ export function explorer({ camera, atlas, data, walking, setFloor, outfit, setti
           tilt = lane < 0 ? 0.167 : -0.163
         }
         locate(x, z, yaw, tilt, 'first')
+        // Street and floor plans have different origins. Pair the return
+        // with this lobby, including the wing chosen by walking directions.
+        if (fromDoor && !g) exitPosition.inside = { level, x, z }
       }
     }
     p.current = item
@@ -925,6 +937,7 @@ export function explorer({ camera, atlas, data, walking, setFloor, outfit, setti
         }
       }
       if (seat) p.hint = { type: 'seat', text: 'Take a seat', target: seat }
+      else if (atEntrance()) p.hint = { type: 'exit', text: 'Go outside' }
       return
     }
     p.hint = outdoorInteraction(p)

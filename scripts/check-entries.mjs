@@ -107,7 +107,15 @@ try {
         check(pin && inside.wingAt(p.x, p.z) === inside.wingFor(pin), 'Wrong corridor for ' + id)
       }
       check(!space.solid(p.x, p.y, p.z, 0.238), 'Arrival inside wall')
-      game.exit()
+      // The return prompt waits out the arrival fade. Existing nearby
+      // seats and floor controls still take priority over a shortcut out.
+      if (!door.gallery) check(p.hint?.type !== 'exit', 'Immediate return during arrival')
+      for (let j = 0; j < 12; j++) game.update(1 / 30, 0, { x: 0, z: 0, rise: 0, fast: false })
+      if (p.hint?.type === 'exit') game.act()
+      else {
+        check(['levels', 'seat', 'passage', 'shop'].includes(p.hint?.type), 'Missing return prompt')
+        game.exit()
+      }
       update(0.02)
       check(
         !p.plan &&
