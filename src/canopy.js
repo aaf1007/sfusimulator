@@ -12,6 +12,8 @@ export function treeSize(x, z, height) {
     const h = height * (z < 224 ? 0.28 : 0.47)
     return [h, h * 0.612]
   }
+  // Leave the TASC 2 level sign readable from the east path.
+  if (x === 146 && z === 190) return [height, height * 0.38]
   // Thin overhanging crowns beside entrances and access paths.
   const pruned =
     (x === -604 && z === -54) ||

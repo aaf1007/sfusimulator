@@ -17,6 +17,7 @@ try {
     const halpern = atlas.index.get('point/aq-halpern')
     const starts = new Map([
       ['AQ north gallery', { level: 'AQ-04', area: { entry: [-23.81, -61.564, 0] } }],
+      ['TASC 2 east walk', { x: 150.34, z: 192.63, yaw: Math.PI / 2 }],
       ['TASC 2 west passage', { level: 'TASC2-9000', area: { entry: [60.1, 160.7, 0] } }],
       ['Above Halpern door', { id: 'upper', title: 'Upper landing', x: halpern.x, z: halpern.z, y: 0.809 }],
       ['RCB garden', { title: 'RCB garden', x: -55, y: -0.032, z: -91 }],
@@ -334,6 +335,8 @@ try {
       // Ascend and descend the west core from the halls on both sides.
       test('South sidewalk', 'TASC2-7000/7520', { hz, limit: 98, door: [63.18, 228.38] })
       test('South sidewalk', 'TASC2-8000', { hz, fast: true, limit: 98, door: [63.18, 228.38] })
+      test('TASC 2 east walk', 'point/tasc-2-east', { hz, limit: 8 })
+      test('TASC 2 east walk', 'TASC2-7000/7540', { hz, fast: true, limit: 68, door: [145.11, 191.39] })
       test('TASC 2 north', 'TASC2-6000', { hz, limit: 120, door: [108.22, 177.44] })
     }
     // The two paths cross above the Halpern door. Exercise the upper
