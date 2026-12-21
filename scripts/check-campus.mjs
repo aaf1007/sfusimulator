@@ -227,9 +227,14 @@ try {
         [-343.392, 80.892],
         [-315.43, 80.03],
       ]),
-      // The field gates must leave room to turn into the seating aisles.
-      ...[-453.42, -421.87, -417.55, -374.7, -372.17, -344.29].map((x) => [x, 77.675, x, 80.55]),
-      [-459.72, 82.66, -459.72, 72.97],
+      // Each side flight climbs from field level to the walk in front of
+      // a wing. Both sides of each passage reach the doors below the
+      // lookouts, and the east flights reach the terrace.
+      ...[-453.66, -421.79].map((x) => [x, 76.1, x, 80.55]),
+      ...[-459.72, -455.5].map((x) => [x, 82.66, x, 72.97]),
+      ...[-420.5, -417.4].map((x) => [x, 82.3, x, 75.3, -19.28]),
+      ...[-374.6, -372.2].map((x) => [x, 82.3, x, 76.3]),
+      [-343.39, 82.3, -343.39, 72.3],
       [-493, 82.05, -320, 82.05],
       [-451, 62.13, -327.2, 62.13],
       [-327.37, 62.13, -327.37, 22.1],

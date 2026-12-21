@@ -12,7 +12,8 @@ const centre = -396,
 const landing = first + 0.047,
   edge = 80.891
 const concrete = 0xbcb6ab,
-  trim = 0x343741
+  trim = 0x343741,
+  red = 0xa8232e
 function handrail(start, end, diameter) {
   beam(start, end, diameter, trim)
   railBarrier(start, end, diameter)
@@ -29,7 +30,14 @@ function row(x, y, z, n, width, colour, j) {
     box(u - spacing * 0.5, y + 0.63, z - 0.032, 0.057, 0.06, 0.392, trim, 'seat')
     box(u - spacing * 0.5, y + 0.313, z - 0.104, 0.041, 0.588, 0.115, trim, 'seat')
     if (k === 0 || k === n - 1)
-      benches.push({ x: u, z, angle: PI, y: y + 1.178, outdoor: true, stadium: true })
+      benches.push({
+        x: u,
+        z,
+        angle: PI,
+        y: y + 1.178,
+        outdoor: true,
+        stadium: true,
+      })
   }
   box(x + width * 0.5, y + 0.624, z - 0.033, 0.057, 0.059, 0.392, trim, 'seat')
   box(x, y + 0.3, z - 0.091, width, 0.117, 0.174, trim, 'plain')
@@ -222,86 +230,181 @@ function fieldSteps() {
   }
 }
 
-// Recess the field stairs between the seating banks. The strip between
-// the concrete and lane eight remains open for the length of the track.
-function fieldGate(left, right, x, width, { front = edge, west = front } = {}) {
-  const top = 78.39,
-    foot = front - 0.072,
-    back = 76.7
-  const h = landing - turf
-  const plinth = (a, b, z1, z2) => {
-    slab((a + b) / 2, landing, (z1 + z2) / 2, b - a, z2 - z1, concrete, 'tile', h + 0.12)
-    // Stop the wall below the top tread. A player's toes touch this
-    // face just before their centre reaches that tread.
-    const base = h - 0.22
-    block((a + b) / 2, turf + base / 2, (z1 + z2) / 2, b - a, base, z2 - z1)
+// A concrete panel from the ground to a sloping top. Each segment of
+// the profile is closed beneath so the rake above cannot be seen through.
+function panel(x, z1, y1, z2, y2, colour = stone, thick = 0.17) {
+  const geo = new BoxGeometry(thick, 1, z2 - z1)
+  const positions = geo.attributes.position
+  for (let j = 0; j < positions.count; j++) {
+    const top = positions.getZ(j) < 0 ? y1 : y2
+    positions.setY(j, positions.getY(j) < 0 ? -0.05 : top - turf)
   }
-  plinth(left, right, back, top)
-  plinth(left, x - width / 2, top, west)
-  plinth(x + width / 2, right, top, front)
-  stair(x, (top + foot) / 2, landing, turf, foot - top, width, 'z', 9)
-  for (const s of [-1, 1]) {
-    const u = x + s * (width / 2 - 0.053)
-    handrail([u, landing + 0.94, top + 0.035], [u, turf + 0.94, foot - 0.035], 0.049)
-    for (let i = 0; i <= 3; i++) {
-      const t = 0.025 + (0.95 * i) / 3
-      box(u, landing - h * t + 0.44, top + (foot - top) * t, 0.045, 1.066, 0.045, trim, 'plain')
-    }
+  geo.computeVertexNormals()
+  shape(geo, x, turf, (z1 + z2) / 2, 1, 1, 1, colour, 'stone')
+  const base = Math.min(y1, y2) - turf
+  block(x, turf + base / 2, (z1 + z2) / 2, thick, base, z2 - z1)
+  if (Math.abs(y1 - y2) > 0.01) {
+    const depth = Math.abs(y1 - y2) + 0.16
+    slopedBlock([x, y1 - depth / 2, z1], [x, y2 - depth / 2, z2], thick, depth)
   }
 }
 
-function sideStair(x, width, upper) {
-  const top = 73.36,
-    foot = 76.715
-  stair(x, (top + foot) / 2, upper, landing, foot - top, width, 'z', 15)
-  slab(x, upper, 72.88, width, 0.96, concrete)
-  // The other rail follows the retaining wall at the end of the stand.
-  const u = x - Math.sign(x - centre) * (width / 2 - 0.12)
-  handrail([u, upper + 1, top], [u, landing + 1, foot], 0.055)
-  for (let j = 0; j <= 4; j++) {
-    const t = j / 4
-    box(u, upper + (landing - upper) * t + 0.44, top + (foot - top) * t, 0.052, 1.13, 0.052, trim, 'plain')
-  }
+// Close the open end of a seating bank below its cheek wall, from the
+// top walk to the front row. The cheek covers the upper edge.
+function skirt(x, rows, apron, colour = concrete) {
+  const back = startZ + 0.5 * pitch - rows * pitch,
+    front = startZ + pitch / 2
+  const top = first + (rows - 1) * rise - 0.3
+  panel(x, apron, top, back, top, colour, 0.18)
+  panel(x, back, top, front, first - 0.3, colour, 0.18)
 }
 
-// Retain the open ends of each seating bank down to the field. The
-// sloping wall follows the stair, leaving both turning landings clear.
-function wingEdge(x, upper, front = edge) {
-  const profile = [
-    [72.4, upper],
-    [73.36, upper],
-    [76.715, landing],
-    [front - 0.136, landing],
-  ]
+// A stair stringer with a concrete cap and a dark rail. The profile
+// lists the walking height at each break in slope.
+function stringer(x, profile) {
   for (let i = 1; i < profile.length; i++) {
     const [z1, y1] = profile[i - 1],
       [z2, y2] = profile[i]
-    const top1 = [x, y1 + 0.197, z1],
-      top2 = [x, y2 + 0.197, z2]
-    // Match the top to the slope without tilting the ends or leaving
-    // a triangular opening beneath the stair on the field side.
-    const panel = new BoxGeometry(0.17, 1, z2 - z1)
-    const positions = panel.attributes.position
-    for (let j = 0; j < positions.count; j++) {
-      const top = positions.getZ(j) < 0 ? y1 : y2
-      positions.setY(j, positions.getY(j) < 0 ? -0.05 : top + 0.16 - turf)
-    }
-    panel.computeVertexNormals()
-    const z = (z1 + z2) / 2
-    shape(panel, x, turf, z, 1, 1, 1, stone, 'stone')
-    const base = Math.min(y1, y2) - turf
-    block(x, turf + base / 2, z, 0.17, base, z2 - z1)
-    const depth = Math.abs(y1 - y2) + 0.32
-    slopedBlock([x, y1 + 0.16 - depth / 2, z1], [x, y2 + 0.16 - depth / 2, z2], 0.17, depth)
-    beam(top1, top2, 0.076, concrete)
+    panel(x, z1, y1 + 0.16, z2, y2 + 0.16)
+    beam([x, y1 + 0.197, z1], [x, y2 + 0.197, z2], 0.076, concrete)
     handrail([x, y1 + 1.06, z1], [x, y2 + 1.06, z2], 0.055)
-    const posts = Math.ceil((z2 - z1) / 1.32)
+    const posts = Math.ceil(Math.abs(z2 - z1) / 1.32)
     for (let k = 0; k < posts; k++) {
       const t = k / posts
       box(x, y1 + (y2 - y1) * t + 0.57, z1 + (z2 - z1) * t, 0.043, 1.02, 0.041, trim, 'plain')
     }
   }
-  box(x, landing + 0.57, front - 0.136, 0.043, 1.02, 0.041, trim, 'plain')
+  const [z, y] = profile.at(-1)
+  box(x, y + 0.57, z, 0.043, 1.02, 0.041, trim, 'plain')
+}
+
+// Frameless glass with a dark top rail.
+function glassRail(x1, z1, x2, z2, y) {
+  const length = Math.hypot(x2 - x1, z2 - z1),
+    angle = Math.atan2(z1 - z2, x2 - x1)
+  const x = (x1 + x2) / 2,
+    z = (z1 + z2) / 2
+  box(x, y + 0.53, z, length, 1.0, 0.024, 0x839797, 'glass', angle)
+  box(x, y + 1.06, z, length + 0.02, 0.05, 0.07, trim, 'plain', angle)
+  railBarrier([x1, y + 1.06, z1], [x2, y + 1.06, z2], 0.07)
+}
+
+// Paving that rises gently toward the stand, clear of the graded bank.
+function ramp(x, width, z1, y1, z2, y2) {
+  const slope = (y2 - y1) / (z2 - z1),
+    z = (z1 + z2) / 2,
+    y = (y1 + y2) / 2
+  floor(x, z, width, z2 - z1, y, 0, slope, 0.1)
+  box(x, y - 0.05, z, width, 0.1, Math.hypot(z2 - z1, y2 - y1), concrete, 'tile', 0, -Math.atan(slope))
+}
+
+// A narrow flight beside the end of a wing rises south from field
+// level to the walk in front of the seats. Turn onto the walk at the top.
+const foot = 76.4,
+  head = 78.92
+function sideSteps(left, right, wallX, ground, walk) {
+  const x = (left + right) / 2,
+    width = right - left
+  stair(x, (foot + head) / 2, ground, landing, head - foot, width, 'z', 9, 0xd4cdc3)
+  // The landing overlaps the end of the walk across the cheek wall.
+  const a = Math.min(left, walk),
+    b = Math.max(right, walk)
+  slab((a + b) / 2, landing, (head + edge) / 2, b - a, edge - head, concrete, 'stone', 0.37)
+  wall(
+    x,
+    turf + (landing - 0.37 - turf) / 2,
+    (head + 80.45) / 2,
+    width,
+    landing - 0.37 - turf,
+    80.45 - head,
+    0x7f7f79,
+  )
+  stringer(wallX, [
+    [foot, ground],
+    [head, landing],
+    [edge, landing],
+  ])
+}
+
+// A field-level passage between two banks ends at a pair of doors
+// beneath a lookout. The deck is level with the top of the wings and
+// a straight flight climbs from it to the concourse behind the stand.
+const climb = 68.2,
+  rim = 63.37
+function lookout(left, right, deck, upper, options) {
+  const { tunnel, lip, grade, stairLeft, stairRight, colour, mass, sides, linings } = options
+  const x = (left + right) / 2,
+    width = right - left
+  ramp(x, width, tunnel, turf + grade, 80, turf + 0.02)
+  slab(x, turf + 0.02, 80.46, width, 0.92, concrete, 'tile', 0.1)
+  // Line the passage below the deck and the cheek walls of the banks.
+  const rake = (z) => first + ((startZ + pitch / 2 - z) * rise) / pitch - 0.35
+  for (const [u, s] of linings)
+    panel(
+      u + s * 0.1,
+      tunnel,
+      Math.min(deck - 0.42, rake(tunnel)),
+      startZ + pitch / 2,
+      rake(80.09),
+      colour,
+      0.02,
+    )
+  // Rooms below the deck. The doors open onto the passage.
+  wall(x, turf + (deck - 0.4 - turf) / 2, (rim + tunnel) / 2, width, deck - 0.4 - turf, tunnel - rim, colour)
+  box(x, turf + 1.16, tunnel + 0.035, 1.92, 2.32, 0.06, trim, 'plain')
+  for (const s of [-1, 1]) box(x + s * 0.46, turf + 1.12, tunnel + 0.07, 0.82, 2.18, 0.03, 0x3a4c58, 'glass')
+  box(x, turf + 2.52, tunnel + 0.04, 0.9, 0.22, 0.04, 0x1c2228, 'lit')
+  slab(x, deck, (climb + lip) / 2, width, lip - climb, concrete, 'tile', 0.4)
+  for (let k = 0; k < 2 * Number(lip - tunnel > 0.5); k++)
+    box(x + (k - 0.5) * width * 0.45, deck - 0.415, tunnel + 0.45, 0.62, 0.03, 0.16, 0xffe3a6, 'lit')
+  glassRail(left, lip - 0.03, right, lip - 0.03, deck)
+  for (const [u, z] of sides) glassRail(u, z, u, lip - 0.06, deck)
+  // The flight to the concourse is cut between concrete walls.
+  const sx = (stairLeft + stairRight) / 2
+  stair(sx, (rim + climb) / 2, upper, deck, climb - rim, stairRight - stairLeft, 'z', 17, 0xd4cdc3)
+  for (const [a, b] of [
+    [mass ? left : stairLeft - 0.16, stairLeft],
+    [stairRight, mass ? right : stairRight + 0.16],
+  ]) {
+    wall(
+      (a + b) / 2,
+      (upper + 1.07 + turf) / 2,
+      (rim + climb) / 2,
+      b - a,
+      upper + 1.07 - turf,
+      climb - rim,
+      concrete,
+    )
+    const u = a < sx ? b - 0.06 : a + 0.06
+    beam([u, upper + 0.9, rim], [u, deck + 0.9, climb], 0.03, trim)
+  }
+}
+
+// The east stair rises north from the track to a landing, then turns
+// up a second flight to the terrace behind the east wing.
+function eastSteps(left, right, upper) {
+  const x = (left + right) / 2,
+    width = right - left
+  const ground = turf + 0.02,
+    riser = (upper - ground) / 24,
+    mid = ground + 10 * riser
+  const lower = 80.1,
+    turn = 77.1,
+    back = 76,
+    top = 72.44
+  slab(x, ground, (lower + 80.92) / 2, width, 80.92 - lower, concrete, 'tile', 0.1)
+  stair(x, (turn + lower) / 2, mid, ground, lower - turn, width, 'z', 10, 0xd4cdc3)
+  slab(x, mid, (back + turn) / 2, width, turn - back, concrete, 'stone', 0.3)
+  wall(x, turf + (mid - 0.3 - turf) / 2, (back + turn) / 2, width, mid - 0.3 - turf, turn - back, 0x7f7f79)
+  stair(x, (top + back) / 2, upper, mid, back - top, width, 'z', 14, 0xd4cdc3)
+  stringer(-340.58, [
+    [72.4, upper],
+    [top, upper],
+    [back, mid],
+    [turn, mid],
+    [lower, ground],
+  ])
+  return { mid, riser }
 }
 
 // The four runs reverse at the ends of the east terrace. Use the same
@@ -465,39 +568,58 @@ export function grandstand() {
   const top = section(centre, 41.6, 3, 16, 24)
   const wing = section(-437.73, 30.22, 2, 8, 21) + 0.075
   section(-358.27, 26.8, 2, 8, 21)
-  fieldGate(-456.99, -452.84, -454.99, 2.1)
-  fieldGate(-422.62, -416.8, -419.73, 2.95)
-  fieldGate(-375.2, -371.67, -373.435, 1.48)
-  // The path bends inwards at the east end before it meets the track.
-  const eastFront = 80.52
-  fieldGate(-344.87, -340.49, -342.8, 2.12, { front: eastFront, west: 80.61 })
-  sideStair(-454.915, 4.15, wing)
-  sideStair(-342.68, 4.38, wing)
-  wingEdge(-456.9, wing)
-  wingEdge(-340.58, wing, eastFront)
+  // Close the open ends of the banks from the ground to the cheek walls.
+  // The passages between the banks are lined in red at the east gate.
+  skirt(-452.865, 8, 72.4)
+  skirt(-422.595, 8, 72.4)
+  skirt(-416.825, 16, rim)
+  skirt(-375.175, 16, rim)
+  skirt(-371.695, 8, 72.4)
+  skirt(-344.955, 8, 72.4)
+  const upper = top + 0.075
+  // West gate. The plaza runs level to the wall below the concourse.
+  // It rises a little toward the wall, over the foot of the graded bank.
+  slab(-454.97, turf + 0.012, 78.66, 4.04, 4.52, concrete, 'tile', 0.1)
+  ramp(-460.23, 14.56, 72.4, turf + 0.452, foot, turf + 0.012)
+  sideSteps(-454.36, -452.955, -454.45, turf + 0.012, -452.7)
+  sideSteps(-422.49, -421.09, -421, turf + 0.085, -422.76)
+  lookout(-422.62, -416.8, wing, upper, {
+    tunnel: 75,
+    lip: 75.9,
+    grade: 0.11,
+    stairLeft: -420.6,
+    stairRight: -418,
+    colour: 0x8a8d86,
+    mass: true,
+    sides: [
+      [-422.44, 73.59],
+      [-416.98, 73.3],
+    ],
+    linings: [[-416.825, -1]],
+  })
+  lookout(-375.2, -371.67, wing, upper, {
+    tunnel: 76,
+    lip: 76,
+    grade: 0.25,
+    stairLeft: -374.93,
+    stairRight: -372.08,
+    colour: red,
+    sides: [
+      [-375.02, 73.3],
+      [-371.85, 73.59],
+    ],
+    linings: [
+      [-375.175, 1],
+      [-371.695, -1],
+    ],
+  })
+  eastSteps(-344.85, -340.67, wing)
+  // Glass closes each drop from the decks and walks to a lower floor.
+  glassRail(-452.8, 72.45, -452.8, 73.59, wing)
+  glassRail(-344.9, 72.7, -344.9, 73.59, wing)
+  // The panels stop short of the front edge, clear of the trackside path.
+  for (const x of [-416.77, -375.23, -371.64, -344.9]) glassRail(x, 80.1, x, 80.58, landing)
   fieldSteps()
-  for (let [x, w] of [
-    [-419.71, 5.82],
-    [-373.435, 3.53],
-  ]) {
-    stair(x, 71.832, top + 0.063, first, 9.84, w - 0.041, 'z', 33)
-    for (let s of [-1, 1]) {
-      const u = x + s * (w * 0.5 - 0.195)
-      handrail([u, top + 1.008, 66.912], [u, first + 0.946, 76.752], 0.061)
-      for (let j = 0; j < 8; j++)
-        box(
-          u,
-          first + 0.389 + (rise * 15 * j) / 7,
-          76.75 - (j * 9.84) / 7,
-          0.046,
-          1.087,
-          0.061,
-          trim,
-          'plain',
-        )
-    }
-    slab(x, top + 0.074, 63.61, w, 6.647, concrete, 'tile')
-  }
   concourse(top + 0.075, wing)
   pressBox(top + 0.075)
   canopy()
