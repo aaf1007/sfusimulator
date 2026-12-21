@@ -486,6 +486,27 @@ try {
           issues.push({ cause: 'SECB guard landing', x, z, hz, at: [p.x, p.y, p.z] })
       }
     }
+    // A sprint jump into either Education stringer used to leave the
+    // player balancing on the lip of the concrete below the handrail.
+    for (const [x, z, yaw] of [
+      [3.991, -98.051, 2.404],
+      [3.15, -83.97, 0],
+    ]) {
+      for (const hz of [20, 24, 60]) {
+        game.go({ x, z, yaw })
+        for (let i = 0; i < hz * 2.6; i++) {
+          if (i === Math.ceil(0.1 * hz)) game.jump()
+          tick(i < hz * 1.2 ? 1 : 0, true, 1 / hz)
+        }
+        const gap = p.y - space.supportHeight(p.x, p.z, p.y, 0.06)
+        if (!p.grounded || blocked() || gap > 0.06 || Math.hypot(x - p.x, z - p.z) < 0.7)
+          issues.push({ cause: 'Education rail landing', x, z, hz, gap })
+        const start = [p.x, p.z]
+        for (let i = 0; i < hz; i++) tick(-1, false, 1 / hz)
+        if (!p.grounded || blocked() || Math.hypot(p.x - start[0], p.z - start[1]) < 1.5)
+          issues.push({ cause: 'Education rail retreat', x, z, hz })
+      }
+    }
     // Step off the west side of the RCB 6100 staircase and double back.
     // The landing must support both feet beside the lowest tread.
     for (const hz of [24, 60]) {

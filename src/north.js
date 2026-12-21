@@ -2,7 +2,7 @@
 // University Drive. Each wing is referenced to a roof datum in metres.
 // Much of the exposed roof of one range is a terrace of the next.
 import { PI, box, wall, slab, cyl, beam, sign, spot, stair } from './kit.js'
-import { block, terrain, railBarrier, slopedBlock } from './space.js'
+import { block, terrain, railBarrier } from './space.js'
 import { deciduous, bench, bin, flowers, lamp } from './garden.js'
 import { entry } from './mall.js'
 import { gardenWater } from './garden-water.js'
@@ -495,8 +495,6 @@ function educationWalk(court, terrace) {
     const width = Math.hypot(dx, dz)
     const centre = [(head + foot) / 2, (start + finish) / 2]
     const rise = terrace - court
-    const from = [foot, court, start],
-      to = [head, terrace, finish]
     for (let i = 0; i <= 8; i++) {
       const t = i / 8
       cyl(
@@ -513,8 +511,9 @@ function educationWalk(court, terrace) {
     }
     for (const h of [0.34, 0.719, 1.044])
       beam([foot, court + h, start], [head, terrace + h, finish], 0.035, black)
-    railBarrier([foot, court + 1.044, start], [head, terrace + 1.044, finish], 0.092)
-    slopedBlock(from, to, 0.208, 0.482)
+    // The concrete stringer extends a few centimetres past the posts.
+    // Treat them as one barrier so a jump cannot snag that narrow lip.
+    railBarrier([foot, court + 1.044, start], [head, terrace + 1.044, finish], 0.092, 0.208)
     box(
       centre[0],
       court + rise / 2,
