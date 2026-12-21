@@ -43,6 +43,11 @@ async function visitor(touch) {
         const received = new Map()
         this.addEventListener('message', (e) => {
           const packet = window.decodeFrame(received, JSON.parse(e.data))
+          if (packet.type === 'frame' && net.delayed) {
+            net.delayed.push(e)
+            e.stopImmediatePropagation()
+            return
+          }
           if (packet.type === 'roster') net.roster = packet.players
           else net[packet.type + 's']?.push(packet)
         })
@@ -179,6 +184,47 @@ async function delayedMeet(event) {
   }
 }
 
+// The roster can announce a player before the first 100 ms pose update.
+// Deliver the invitation first, then the frame that would usually move a
+// new arrival away from the other guest at the pond.
+async function invitedAtSpawn() {
+  const { page, click, button, see, wait } = await visitor(true)
+  const host = new Player()
+  try {
+    await host.enter({ mode: 'public' })
+    const hold = Promise.withResolvers()
+    page.on('websocket', (socket) => {
+      socket.on('framesent', ({ payload }) => {
+        const message = JSON.parse(payload)
+        if (message.type === 'hold') hold.resolve(message.pose)
+      })
+    })
+    await page.evaluate(() => {
+      net.delayed = []
+    })
+    await click('.online-start')
+    await button('Join public campus')
+    await wait(() => net.delayed.length > 0)
+    const id = await page.evaluate(() => net.welcomes[0].id)
+    host.send({ type: 'challenge', kind: 'tag', peer: id })
+    await see('.match-banner', 'invited')
+    await page.evaluate(() => {
+      for (const event of net.delayed) net.socket.onmessage(event)
+      delete net.delayed
+    })
+    await click('.match-banner')
+    await button('Accept')
+    await wait(() => net.rounds.length || net.results.length)
+    const position = await Promise.race([hold.promise, delay(2000)])
+    assert.ok(position, 'Missing starting position')
+    assert.ok(Math.hypot(position.x - pond.x, position.z - pond.z) < 0.1, 'Moved after invitation')
+    assert.deepEqual(await page.evaluate(() => net.results), [])
+  } finally {
+    host.leave()
+    await page.context().close()
+  }
+}
+
 // The first guest meets the runner on the garden walk by the west
 // bench of the Blue Pyramid. A stale sit action would cancel the chase.
 async function gardenBench() {
@@ -218,6 +264,7 @@ async function gardenBench() {
 }
 
 try {
+  await invitedAtSpawn()
   await gardenBench()
   for (const event of ['move', 'leave', 'change floor', 'round']) await delayedMeet(event)
   console.log('Delayed Meet follows room changes and preserves routes. Active rounds block fast travel')

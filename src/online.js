@@ -192,6 +192,9 @@ export function onlineCampus(view) {
           )
           return
         }
+        // The first peer frame can arrive after an invitation. Moving
+        // apart then would look like fast travel at the starting line.
+        spawning = false
         state.challenge = { ...m, peer: m.peer ?? m.from, outgoing, expires: performance.now() + 15000 }
         if (refresh && state.tab !== 'campus') {
           if (!outgoing) state.notice = m.name + ' invited you to play. Open Campus to respond.'
