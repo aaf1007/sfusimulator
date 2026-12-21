@@ -75,6 +75,8 @@ After a successful build, run `python3 scripts/archive.py` to create two ZIP fil
 | `SFU-Simulator-Source.zip` | Source, prepared assets, documentation, tests, and build scripts. Run `npm ci` after extracting. |
 | `SFU-Simulator-Friends.zip` | Standalone game, local multiplayer host, and [hosting instructions](../FRIENDS.md). The host needs Node.js. |
 
+Neither archive includes the repository's `.github/` folder, so the [deployment workflow](online.md#automatic-deployment) stays with the upstream repository. You can run the script again from an extracted Source archive after building.
+
 ## Compare room outlines
 
 [Room-footprints.csv](../Room-footprints.csv) lists simulated seat counts and the overlap between each game floor plan and its published room boundary. This checks the transfer of a drawing into the game. It cannot establish current building dimensions or furniture placement. See [how the comparison works](../DATA.md#how-closely-do-the-room-outlines-match) for exceptions.
