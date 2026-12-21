@@ -27,22 +27,21 @@ function idleHeartbeat(...players) {
 function campus() {
   const reports = []
   const walk = new Walk({ release: () => {}, report: (...r) => reports.push(r) })
-  function join(name, pose) {
+  function join(name, pose, { id = token(), now = 0 } = {}) {
     const events = []
-    const id = token(),
-      user = walk.join(
-        { name, id, expires: Infinity },
-        (m) => events.push(m),
-        () => {},
-        0,
-      )
+    const user = walk.join(
+      { name, id, expires: Infinity },
+      (m) => events.push(m),
+      () => {},
+      now,
+    )
     function send(m, now = 100) {
       walk.receive(user, JSON.stringify(m), now)
     }
     function move(pose, now) {
       send({ type: 'pose', pose }, now)
     }
-    move(pose, 0)
+    move(pose, now)
     return { id, user, send, move, events, last: (type) => events.findLast((e) => e.type === type) }
   }
   const a = join('PlayerA', at(0)),
@@ -54,7 +53,7 @@ function campus() {
     runner.send({ type: 'answer', accept: true, invitation }, 200)
     return runner.last('round')
   }
-  return { a, b, c, start, walk, reports }
+  return { a, b, c, start, walk, reports, join }
 }
 test('A duplicate acceptance during the countdown leaves the same round running', () => {
   const { a, b, start } = campus()
@@ -452,6 +451,57 @@ for (const role of ['chaser', 'runner']) {
     assert.match(staying.last('notice').text, /left/)
   })
 }
+for (const reconnect of ['disconnect', 'replace']) {
+  test(`A new socket keeps the original invitation deadline after ${reconnect}`, () => {
+    const { a, b, c, walk, join } = campus()
+    a.move(at(1), 100)
+    a.send({ type: 'challenge', peer: b.id, kind: 'tag' }, 100)
+    const first = b.last('challenge').invitation
+    if (reconnect === 'disconnect') walk.leave(a.user, 'Disconnected')
+    const back = join('PlayerA', at(2), { id: a.id, now: 110 })
+    assert.equal(back.user.pose.x, 2)
+    assert.equal(b.last('challengeEnded').invitation, first)
+    const offer = { type: 'challenge', peer: c.id, kind: 'hide' }
+    back.move(at(2), 12000)
+    c.move(at(5), 12000)
+    back.send(offer, 12099)
+    assert.match(back.last('notice').text, /Wait before challenging/)
+    assert.equal(c.last('challenge'), undefined)
+    back.send(offer, 12100)
+    assert.equal(c.last('challenge').from, a.id)
+    assert.notEqual(c.last('challenge').invitation, first)
+  })
+}
+test('Reused seats have independent cooldowns and a returning player can immediately watch a board', () => {
+  const { a, b, walk, join } = campus()
+  const pose = { ...at(1), level: 'AQ-03', room: '3182' }
+  const watch = { type: 'watch', key: 'AQ-03/3182', on: true }
+  const chat = { type: 'chat', text: 'Welcome' }
+  a.move(pose, 100)
+  a.send(watch, 100)
+  a.send(chat, 100)
+  walk.leave(a.user, 'Disconnected')
+  const other = join('NewPlayer', at(0), { now: 110 })
+  assert.equal(other.user.slot, a.user.slot)
+  other.send(chat, 110)
+  assert.equal(b.last('chat').id, other.id)
+  const back = join('PlayerA', pose, { id: a.id, now: 120 })
+  back.send(watch, 120)
+  assert.equal(back.user.watching, watch.key)
+  back.send(chat, 120)
+  assert.match(back.last('notice').text, /moment to reply/)
+  walk.leave(back.user, 'Disconnected')
+  walk.tick(1300)
+  assert.equal(walk.cooldowns.size, 0)
+})
+test('Closing an empty room discards any remaining cooldowns', () => {
+  const { a, b, c, walk } = campus()
+  a.send({ type: 'challenge', peer: b.id, kind: 'tag' })
+  walk.leave(a.user, 'Disconnected')
+  assert.equal(walk.cooldowns.size, 1)
+  for (const p of [b, c]) walk.leave(p.user, 'Disconnected')
+  assert.equal(walk.cooldowns.size, 0)
+})
 test('Chat ignores forged identity and enforces proximity, cooldowns, blocking and report evidence', () => {
   const { a, b, c, walk, reports } = campus()
   c.move(at(28), 200)

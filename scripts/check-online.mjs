@@ -71,6 +71,15 @@ try {
   b.send({ type: 'cancel', invitation })
   await wait(() => a.messages.some((m) => m.type === 'result'), 'round cancellation')
   assert.ok(!outsider.messages.some((m) => m.type === 'result'))
+  const challenger = a.identity.id
+  await a.enter({ mode: 'private', room })
+  assert.equal(a.identity.id, challenger)
+  a.send({ type: 'challenge', peer: originalID, kind: 'hide' })
+  await wait(
+    () => a.messages.some((m) => m.text?.includes('Wait before challenging')),
+    'rejoin cooldown',
+  )
+  assert.equal(b.messages.filter((m) => m.type === 'challenge').length, 1)
   await a.post('friend', { action: 'block', peer: originalID })
   await wait(
     () => a.roster.length === 1 && b.roster.length === 1 && outsider.roster.length === 2,

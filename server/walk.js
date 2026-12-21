@@ -42,6 +42,7 @@ export class Walk {
     this.release = release
     this.report = report
     this.players = new Map()
+    this.cooldowns = new Map()
     this.boards = new Map()
     this.serial = 0
     this.dirty = false
@@ -67,7 +68,7 @@ export class Walk {
       delivered: now,
       moved: now,
       last: now,
-      next: new Map(),
+      next: this.cooldowns.get(grant.id) ?? new Map(),
       messages: [],
       count: 0,
       window: now,
@@ -76,6 +77,7 @@ export class Walk {
       notice: (text) => send({ type: 'notice', text }),
       canSee: (other) => !!other && !p.blocked.has(other.id) && !other.blocked.has(p.id),
     }
+    this.cooldowns.delete(p.id)
     this.players.set(p.id, p)
     p.send({
       type: 'welcome',
@@ -91,6 +93,19 @@ export class Walk {
   leave(p, reason, code = 1000) {
     if (!p || this.players.get(p.id) !== p) return
     this.players.delete(p.id)
+    if (this.players.size) {
+      // Keep social limits with the player, but let a new socket immediately
+      // send its first pose and subscribe to the board in its new room.
+      const next = new Map()
+      for (const action of ['invite', 'chat', 'throw', 'board', 'report']) {
+        const until = p.next.get(action)
+        if (until > p.last) next.set(action, until)
+      }
+      if (next.size) this.cooldowns.set(p.id, next)
+    } else {
+      this.cooldowns.clear()
+      this.boards.clear()
+    }
     finish(p.round, 'Player left')
     if (p.invite) {
       const { chaser, runner } = p.invite
@@ -100,7 +115,6 @@ export class Walk {
     }
     p.close(code, reason)
     this.release(p)
-    if (!this.players.size) this.boards.clear()
     this.roster()
   }
   roster() {
@@ -303,6 +317,10 @@ export class Walk {
     }
   }
   tick(now) {
+    for (const [id, next] of this.cooldowns) {
+      for (const [action, until] of next) if (until <= now) next.delete(action)
+      if (!next.size) this.cooldowns.delete(id)
+    }
     // Expire both sides before awarding any catches, regardless of join order.
     for (const p of this.players.values()) {
       if (now > p.expires || now - p.last > 24000) this.leave(p, 'Session timed out', 4002)
