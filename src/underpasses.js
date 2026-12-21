@@ -149,7 +149,19 @@ export function inSouthCorridor(x, z, y) {
   return !!corridorAt(x, z, y)
 }
 
-const bends = [southCorridor, southBalcony]
+// At field level the G2 side flight and the stadium passage beside it
+// meet below the lookout deck, round the foot of the stair stringer.
+// The grid holds the deck there. Keep the lower turn in both directions.
+const sideFlightFoot = {
+  exits: [
+    [-421.5, 76],
+    [-420.5, 76],
+  ],
+  turn: [-421, 75.7],
+  ceiling: -15.65,
+}
+
+const bends = [southCorridor, southBalcony, sideFlightFoot]
 const same = (a, b) => a[0] === b[0] && a[1] === b[1]
 export function passageTurn(a, b) {
   for (const {
