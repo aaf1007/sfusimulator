@@ -36,7 +36,7 @@ export class Campus extends DurableObject {
     const arriving = { id: grant.id }
     this.arrivals.add(arriving)
     try {
-      const blocked = await this.directory().seatBlocks(grant.room, grant.id, grant.lease)
+      const blocked = await this.directory().confirmSeat(grant.room, grant.id, grant.lease)
       if (!blocked || !this.arrivals.has(arriving) || Date.now() >= grant.expires)
         return new Response('Seat expired', { status: 403 })
       // An older confirmation must not evict a replacement that won the race.
@@ -95,8 +95,15 @@ export class Campus extends DurableObject {
       players.map((p) => p.lease),
     )
     for (const p of players) {
-      if (!renewed.leases.includes(p.lease)) this.walk.leave(p, 'Seat closed', 4001)
-      else p.expires = Math.max(p.expires, Math.min(p.sessionExpires, renewed.expires))
+      if (this.walk.players.get(p.id) !== p) continue
+      if (renewed.leases.includes(p.lease)) {
+        p.expires = Math.max(p.expires, Math.min(p.sessionExpires, renewed.expires))
+        continue
+      }
+      // Confirmation can swap the lease while its reply is in flight.
+      // Let join replace the socket without extending its old deadline.
+      if (![...this.arrivals].some((arrival) => arrival.id === p.id))
+        this.walk.leave(p, 'Seat closed', 4001)
     }
   }
   tick() {

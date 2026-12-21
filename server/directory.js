@@ -171,6 +171,21 @@ export class Directory {
     if (!replacing) this.usage = null
     return { room: campus.id, number: campus.number, private: isPrivate, lease }
   }
+  prepare(player, reservation, now) {
+    // Exchange the single-use browser token for the room's ticket. Keep the
+    // active lease renewable until the replacement reaches the room.
+    return this.query(
+      `UPDATE seats SET pending=?
+       WHERE player=? AND pending=? AND deadline>?
+       AND EXISTS (SELECT 1 FROM rooms WHERE id=seats.room AND expires>?)
+       RETURNING room,pending AS lease`,
+      token(),
+      player,
+      reservation,
+      now,
+      now,
+    )[0]
+  }
   claim(player, lease, now) {
     return this.query(
       `UPDATE seats SET claimed=1,expires=?,lease=pending,pending=NULL,deadline=NULL

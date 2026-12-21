@@ -126,8 +126,9 @@ export class Lobby extends DurableObject {
     const now = Date.now()
     const user = this.people.lookup(secret, now)
     if (!user || user.suspended > now || !validToken(lease)) return null
-    const room = this.rooms.claim(user.id, lease, now)
-    if (!room) return null
+    const ticket = this.rooms.prepare(user.id, lease, now)
+    if (!ticket) return null
+    const { room } = ticket
     const campus = this.query(
       'SELECT number,private,expires FROM rooms WHERE id=? AND expires>?',
       room,
@@ -140,13 +141,15 @@ export class Lobby extends DurableObject {
       expires: Math.min(user.expires, now + seatLifetime),
       sessionExpires: user.expires,
       room,
-      lease,
+      lease: ticket.lease,
       private: !!campus.private,
       number: campus.number,
     }
   }
-  seatBlocks(room, player, lease) {
-    return this.people.seatBlocks(room, player, lease, Date.now())
+  confirmSeat(room, player, lease) {
+    const now = Date.now()
+    if (this.rooms.claim(player, lease, now) !== room) return null
+    return this.people.seatBlocks(room, player, lease, now)
   }
   keep(room, leases) {
     const now = Date.now()

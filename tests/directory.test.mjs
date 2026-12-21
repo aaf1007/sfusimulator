@@ -99,6 +99,37 @@ test('An abandoned replacement does not evict the original socket', () => {
   d.release(first.room, player.id, first.lease, 92000)
   assert.equal(d.browse(92001).total, 0)
 })
+test('A handoff stays pending through a renewal until the room confirms it', () => {
+  const d = directory()
+  const player = { id: token() }
+  const first = d.reserve(player, { mode: 'public' }, 0)
+  const { room } = first
+  assert.equal(d.claim(player.id, first.lease, 1), room)
+  const next = d.reserve(player, { mode: 'public', room }, 39000)
+  assert.equal(d.prepare(token(), next.lease, 39001), undefined)
+  const ticket = d.prepare(player.id, next.lease, 39002)
+  assert.equal(ticket.room, room)
+  assert.notEqual(ticket.lease, next.lease)
+  assert.equal(d.prepare(player.id, next.lease, 39003), undefined)
+  assert.equal(d.claim(player.id, next.lease, 39004), undefined)
+  assert.deepEqual(d.keep(room, [first.lease], 40000), [first.lease])
+  assert.equal(d.claim(player.id, ticket.lease, 40001), room)
+  assert.equal(d.claim(player.id, ticket.lease, 40002), undefined)
+  d.release(room, player.id, first.lease, 40003)
+  assert.deepEqual(d.keep(room, [first.lease, ticket.lease], 80000), [ticket.lease])
+})
+test('Losing a ticket in transit leaves the original lease renewable', () => {
+  const d = directory()
+  const player = { id: token() }
+  const first = d.reserve(player, { mode: 'public' }, 0)
+  const { room } = first
+  d.claim(player.id, first.lease, 1)
+  const next = d.reserve(player, { mode: 'public', room }, 30000)
+  const ticket = d.prepare(player.id, next.lease, 49000)
+  assert.equal(d.claim(player.id, ticket.lease, 50000), undefined)
+  assert.deepEqual(d.keep(room, [first.lease], 51000), [first.lease])
+  assert.equal(d.browse(92000).total, 1)
+})
 test('The original socket may close between reservation and replacement', () => {
   const d = directory()
   const p = { id: token() }
