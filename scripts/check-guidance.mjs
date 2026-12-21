@@ -25,6 +25,7 @@ try {
       ['Science Road', { x: 298.02, z: 195.55, y: -10.43 }],
       ['South sidewalk', { x: 56.4, z: 245.07 }],
       ['South crossing', { x: 79.56, z: 245.68 }],
+      ['TASC 2 north', { x: 104, z: 175 }],
       ['Inside rain garden', { x: 215, z: -107, yaw: 0 }],
       ['Lower arcade', { title: 'Lower arcade', x: -177.5, z: 14.5, y: -5.08 }],
       [
@@ -308,6 +309,10 @@ try {
       test('Science Road', 'TASC1-7000/7006', { hz, fast: true, door: [289.44, 195.44] })
       test('South sidewalk', 'point/tasc-2-south', { hz, fast: true, limit: 27 })
       test('South crossing', 'TASC2-6000', { hz, door: [63.18, 228.38] })
+      // Ascend and descend the west core from the halls on both sides.
+      test('South sidewalk', 'TASC2-7000/7520', { hz, limit: 98, door: [63.18, 228.38] })
+      test('South sidewalk', 'TASC2-8000', { hz, fast: true, limit: 98, door: [63.18, 228.38] })
+      test('TASC 2 north', 'TASC2-6000', { hz, limit: 120, door: [108.22, 177.44] })
     }
     // The two paths cross above the Halpern door. Exercise the upper
     // terrace, the lower approach and the full walk between the two.
