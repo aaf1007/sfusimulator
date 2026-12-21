@@ -8,6 +8,7 @@ try {
   const results = await page.evaluate(async () => {
     const { guidance } = await import('/src/guide.js')
     const { currentFlight } = await import('/src/flights.js')
+    const { wingFor } = await import('/src/inside.js')
     const { elevatorStop } = await import('/src/elevators.js')
     const { transportLift } = await import('/src/transport-lift.js')
     const { game, atlas, space } = window.qa
@@ -176,6 +177,13 @@ try {
       if (status === 'arrived' && taken !== rides.length) status = 'missed elevator'
       if (status === 'arrived' && pin.entrance && p.hint?.target?.guideName !== pin.aliases)
         status = 'out of reach of signed door'
+      if (status === 'arrived' && pin.area && p.level === pin.level) {
+        const stop = wingFor(pin).areas.find((q) => q.area === pin.area)
+        if (!stop) status = 'no stop for area'
+        else if (space.crossesWall(p, stop.x, stop.z, 0.045)) status = 'obstructed arrival'
+        else if (space.inPolygon(stop.x, stop.z, pin.area.p) && !space.inPolygon(p.x, p.z, pin.area.p))
+          status = 'outside destination'
+      }
       const wrongDeck = !pin.level && pin.y != null && Math.abs(p.y - pin.y) > 0.25
       const error = status !== 'arrived' || p.level !== (pin.level ?? null) || wrongDeck
       results.push({
@@ -319,6 +327,19 @@ try {
         test(from, 'point/balcony', { hz, fast: true })
         test('point/balcony', from, { hz, fast: true })
       }
+    }
+    // Approach lounges from the corridor and exhibits from around a partition.
+    // At staffed desks the visitor stop must still work outside the counter.
+    for (const hz of [24, 60]) {
+      for (const area of [
+        'SH-02/202',
+        'LIB-05/5102',
+        'GAM-1000/1009',
+        'FPGH-1000/1002.2',
+        'LIB-03/3001',
+        'SUB-3000/3100',
+      ])
+        test(area.split('/')[0], 'area/' + area, { hz, fast: hz === 24 })
     }
     // These wings reconnect on another floor. Stopping at the first
     // stair would leave the player on the right level in the wrong wing.
