@@ -22,6 +22,9 @@ try {
       ['Strand court', { x: 77.6, z: -53.12, y: -2.851 }],
       ['Above Saywell west', { x: 75.52, z: -66.82, y: 2.083 }],
       ['Clinic stairhead', { x: 188.45, z: -64.91, y: 3.124 }],
+      ['Science Road', { x: 298.02, z: 195.55, y: -10.43 }],
+      ['South sidewalk', { x: 56.4, z: 245.07 }],
+      ['South crossing', { x: 79.56, z: 245.68 }],
       ['Inside rain garden', { x: 215, z: -107, yaw: 0 }],
       ['Lower arcade', { title: 'Lower arcade', x: -177.5, z: 14.5, y: -5.08 }],
       [
@@ -299,6 +302,12 @@ try {
       test('point/clinic', 'Above Saywell west', { hz, fast: true, limit: 142 })
       test('Inside rain garden', 'SWH-100/9152', { hz })
       test('Inside rain garden', 'BLU-100/9920', { hz, fast: true })
+    }
+    for (const hz of [24, 60]) {
+      test('Science Road', 'point/tasc-1-east', { hz, limit: 13 })
+      test('Science Road', 'TASC1-7000/7006', { hz, fast: true, door: [289.44, 195.44] })
+      test('South sidewalk', 'point/tasc-2-south', { hz, fast: true, limit: 27 })
+      test('South crossing', 'TASC2-6000', { hz, door: [63.18, 228.38] })
     }
     // The two paths cross above the Halpern door. Exercise the upper
     // terrace, the lower approach and the full walk between the two.

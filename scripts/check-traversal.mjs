@@ -600,19 +600,82 @@ try {
       [-343.39, 80.892],
       [-315.43, 80.03],
     ]
-    for (const [[x, z], ...turns] of [stadium, [...stadium].reverse()]) {
+    function walkApproach(name, [[x, z], ...turns]) {
       game.go({ x, z, yaw: 0 })
-      if (Math.hypot(p.x - x, p.z - z) > 0.05) issues.push({ cause: 'stadium approach', x, z })
-      path: for (const [u, v] of turns) {
+      if (Math.hypot(p.x - x, p.z - z) > 0.05) issues.push({ cause: 'approach start', name, x, z })
+      for (const [u, v] of turns) {
         let steps = 0
         while (Math.hypot(p.x - u, p.z - v) > 0.18) {
           if (++steps > 1500 || blocked() || !p.grounded) {
-            issues.push({ cause: 'stadium concourse', x: p.x, z: p.z, u, v })
-            break path
+            issues.push({ cause: 'blocked walk', name, x: p.x, z: p.z, u, v })
+            return
           }
           p.yaw = Math.atan2(p.x - u, p.z - v)
           tick(1, false, 1 / 30)
         }
+      }
+    }
+    walkApproach('stadium', stadium)
+    walkApproach('stadium', [...stadium].reverse())
+    // Both TASC doors have a stair approach and a second way around it.
+    // Check the far end of each corridor, including the return outdoors.
+    for (const [name, level, landing, approaches] of [
+      [
+        'TASC 1 east',
+        'TASC1-7000',
+        [283.83, 196.45],
+        [
+          [[298.02, 195.55]],
+          [
+            [294.8, 207.4],
+            [292.9, 202.9],
+            [291.9, 198],
+            [291.9, 194.9],
+          ],
+        ],
+      ],
+      [
+        'TASC 2 south',
+        'TASC2-6000',
+        [60.58, 221.45],
+        [
+          [
+            [56.4, 245.07],
+            [56.4, 234.13],
+            [63.55, 234.13],
+          ],
+          [
+            [87.1, 245.9],
+            [83.1, 240.8],
+            [77.3, 238.2],
+            [70, 236.3],
+            [63.6, 235.4],
+          ],
+        ],
+      ],
+    ]) {
+      const door = window.qa.entrances.find((d) => d.guideName === name)
+      if (!door) {
+        issues.push({ cause: 'missing science entrance', name })
+        continue
+      }
+      for (const steps of approaches) {
+        const walk = [...steps, [door.x, door.z]]
+        walkApproach(name, walk)
+        if (p.hint?.target !== door || !game.act()) {
+          issues.push({ cause: 'science entrance prompt', name, hint: p.hint?.text })
+          continue
+        }
+        if (
+          p.level !== level ||
+          Math.hypot(p.x - landing[0], p.z - landing[1]) > 0.1 ||
+          space.solid(p.x, p.y, p.z, 0.244)
+        )
+          issues.push({ cause: 'science landing', name, at: [p.level, p.x, p.z] })
+        game.exit()
+        if (p.level || Math.abs(p.y - door.y) > 0.05 || blocked())
+          issues.push({ cause: 'science exit', name, at: [p.x, p.y, p.z] })
+        walkApproach(name, walk.reverse())
       }
     }
     // These points were inside visible architecture. Keep the old
