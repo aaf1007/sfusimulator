@@ -83,7 +83,7 @@ const positionsExpired = (chaser, runner, now) =>
   now - Math.min(chaser.moved, runner.moved) > idleInterval + positionTimeout
 const stalePositionNotice = 'Player position out of date. Try again in a moment.'
 
-export function challenge(chaser, runner, kind, now) {
+export function challenge(chaser, runner, { kind, syncStart }, now) {
   if (!['tag', 'hide'].includes(kind) || !runner || runner === chaser) return
   expireInvitation(chaser, now)
   expireInvitation(runner, now)
@@ -95,14 +95,14 @@ export function challenge(chaser, runner, kind, now) {
   if (!allow(chaser, 'invite', now, 12000))
     return chaser.notice('Wait before challenging another player.')
   const id = token()
-  const invite = { id, chaser, runner, kind, until: now + 15000 }
+  const invite = { id, chaser, runner, kind, syncStart: syncStart === true, until: now + 15000 }
   chaser.invite = runner.invite = invite
   runner.send({ type: 'challenge', invitation: id, from: chaser.id, kind, name: chaser.name })
   chaser.send({ type: 'challengeSent', invitation: id, peer: runner.id, kind, name: runner.name })
   chaser.notice('Challenge sent to ' + runner.name + '.')
 }
 
-export function answer(runner, { accept, invitation }, now) {
+export function answer(runner, { accept, invitation, syncStart }, now) {
   expireInvitation(runner, now)
   const invite = runner.invite
   // Even the same pair can have a new invitation by the time a reply
@@ -133,8 +133,11 @@ export function answer(runner, { accept, invitation }, now) {
     end = release + (kind === 'tag' ? 45000 : 60000)
   const round = { kind, chaser, runner, accepted: now, start, release, end, invitation: invite.id }
   for (const player of [chaser, runner]) {
+    // Older players cannot confirm where they stopped. Keep the last
+    // server position as their starting line, independently for each peer.
+    const confirm = player === chaser ? invite.syncStart : syncStart === true
     player.round = round
-    player.startPose = player.pose
+    player.startPose = confirm ? null : player.pose
     player.distanceCredit = 1.35
     const other = player === chaser ? runner : chaser
     player.send({
@@ -142,6 +145,7 @@ export function answer(runner, { accept, invitation }, now) {
       invitation: invite.id,
       kind,
       chasing: player === chaser,
+      syncStart: confirm,
       peer: other.id,
       name: other.name,
       now,
@@ -167,20 +171,25 @@ export function checkMove(player, pose, now) {
   if (!inGarden(pose)) return finish(round, 'Left the garden or switched travel mode')
   const release = player === round.chaser ? round.release : round.start
   const origin = player.startPose
-  if (now < release) {
+  if (origin && now < release) {
     if (Math.hypot(origin.x - pose.x, origin.z - pose.z) > 0.45)
       return finish(round, 'Moved before the start')
     return
   }
+  if (!origin && now >= round.start) return finish(round, 'Player lost connection')
   // Carry only a small amount of network jitter across packets. Awarding a
   // fresh allowance with every sample would let many small jumps pass.
-  const elapsed = Math.max(0, now - Math.max(release, player.moved)) / 1000
+  // Check the final walking segment before fixing the starting position.
+  // Once play begins, time spent frozen cannot pay for extra movement.
+  const from = origin ? Math.max(release, player.moved) : player.moved
+  const elapsed = Math.max(0, now - from) / 1000
   const previous = player.pose
   const distance = Math.hypot(previous.x - pose.x, previous.z - pose.z)
   const budget = player.distanceCredit + Math.min(elapsed, 1.25) * 8.3
   if (distance > budget || Math.abs(previous.y - pose.y) > 1.35 + elapsed * 9)
     return finish(round, 'Fast travel interrupted the round')
-  player.distanceCredit = Math.min(1.35, budget - distance)
+  if (!origin) player.startPose = pose
+  else player.distanceCredit = Math.min(1.35, budget - distance)
 }
 
 export function tickRound(round, now) {
@@ -189,6 +198,8 @@ export function tickRound(round, now) {
   // Give both clients a full interval to switch from idle to play.
   const last = Math.max(round.accepted, Math.min(chaser.moved, runner.moved))
   if (now - last > positionTimeout) return finish(round, 'Player lost connection')
+  if (now >= round.start && (!chaser.startPose || !runner.startPose))
+    return finish(round, 'Player lost connection')
   if (now < round.release) return
   if (now >= end) return finish(round, 'Time’s up', runner)
   if (

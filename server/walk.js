@@ -138,8 +138,14 @@ export class Walk {
     if (!m || typeof m !== 'object' || (m.type !== 'board' && raw.length > 1500)) return
     p.last = now
     const compact = Array.isArray(m) && m.length === 2 && m[0] === 'p'
-    if (compact || m.type === 'pose') {
-      if (!allow(p, 'pose', now, 45)) return
+    const hold = m.type === 'hold'
+    if (compact || m.type === 'pose' || hold) {
+      // WebSockets deliver the final walking samples before the hold.
+      // Ignore them until the one matching confirmation, which can arrive
+      // immediately after an ordinary pose and must not be rate-limited.
+      if (p.round && !p.startPose) {
+        if (!hold || m.invitation !== p.round.invitation) return
+      } else if (hold || !allow(p, 'pose', now, 45)) return
       const v = cleanPose(compact ? unpackPose(m[1]) : m.pose)
       if (!v) return
       if (compact && !p.sent) {
@@ -163,7 +169,7 @@ export class Walk {
     const target = this.players.get(m.peer)
     switch (m.type) {
       case 'challenge':
-        if (p.canSee(target)) challenge(p, target, m.kind, now)
+        if (p.canSee(target)) challenge(p, target, m, now)
         else p.notice('Challenge unavailable.')
         break
       case 'answer':

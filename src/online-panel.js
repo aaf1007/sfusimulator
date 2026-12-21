@@ -275,7 +275,12 @@ export function onlinePanel(node, service, { close, meet, play, open }) {
         hint(card, 'Waiting for ' + challenge.name + ' to accept.')
         button(card, 'Withdraw challenge', () => respond({ type: 'cancel' }))
       } else {
-        button(card, 'Accept', () => respond({ type: 'answer', accept: true }), 'accent')
+        button(
+          card,
+          'Accept',
+          () => respond({ type: 'answer', accept: true, syncStart: true }),
+          'accent',
+        )
         button(card, 'Decline', () => respond({ type: 'answer', accept: false }))
       }
     } else
@@ -286,7 +291,7 @@ export function onlinePanel(node, service, { close, meet, play, open }) {
       })
   }
   function challengePlayer(peer, kind) {
-    send({ type: 'challenge', peer, kind })
+    send({ type: 'challenge', peer, kind, syncStart: true })
     state.result = null
     close()
   }

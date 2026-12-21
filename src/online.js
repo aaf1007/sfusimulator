@@ -202,7 +202,7 @@ export function onlineCampus(view) {
         if (state.challenge?.invitation !== m.invitation) return
         state.challenge = null
         break
-      case 'round':
+      case 'round': {
         if (actions.busy()) {
           send({ type: 'cancel', invitation: m.invitation })
           return
@@ -214,7 +214,14 @@ export function onlineCampus(view) {
         state.round = { ...m, offset: m.now - performance.now() }
         boundary = gardenBoundary(gardenLimit)
         p.vx = p.vz = 0
+        // The last walking sample can be a third of a second behind.
+        // Confirm where input actually stopped, before the next frame.
+        if (m.syncStart) send({ type: 'hold', invitation: m.invitation, pose: view.pose() })
+        state.notice = ''
+        const lead = (m.release - m.start) / 1000
+        notify((m.chasing ? m.name + ' gets' : 'You get') + ' a ' + lead + '-second head start.', 2400)
         break
+      }
       case 'result':
         state.result = { ...m, prior: state.round, expires: performance.now() + 9500 }
         endRound()

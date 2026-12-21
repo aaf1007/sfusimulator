@@ -255,6 +255,8 @@ try {
   await b.el('.campus-person').filter({ hasText: aa }).tap()
   assert.equal(await b.el('.campus-actions').getByText('Hide & seek', { exact: true }).count(), 0)
   await b.button('Accept')
+  await a.see('#message', bb + ' gets a 4-second head start.')
+  await b.see('#message', 'You get a 4-second head start.')
   await b.see('.match-banner', 'Run')
   await b.page.keyboard.down('w')
   await b.page.waitForTimeout(450)

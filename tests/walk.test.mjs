@@ -1,6 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { idleInterval } from '../src/pose-clock.js'
+import { packPose } from '../src/pose-stream.mjs'
 import { Walk } from '../server/walk.js'
 import { clearPath } from '../server/chase.js'
 import { token } from '../server/rules.js'
@@ -473,6 +474,91 @@ test('Guests can throw nearby, with bounds on rate, speed, location and audience
   c.send({ ...snow, kind: 'unknown' }, 1200)
   c.send({ ...snow, velocity: [2, 3, 128] }, 1900)
   assert.equal(a.events.filter((m) => m.type === 'throw').length, 1)
+})
+
+// The chaser can still be walking when the runner accepts. The last
+// sample on the server is not necessarily where the countdown held them.
+function movingStart(kind = 'tag') {
+  const { walk, a, b } = campus()
+  a.send({ type: 'challenge', kind, peer: b.id, syncStart: true }, 100)
+  const { invitation } = b.last('challenge')
+  a.move({ ...at(-1), speed: 3 }, 300)
+  b.send({ type: 'answer', invitation, accept: true, syncStart: true }, 520)
+  const hold = (player, x, now) => player.send({ type: 'hold', invitation, pose: at(x) }, now)
+  return { walk, a, b, hold, invitation, start: a.last('round').start }
+}
+
+for (const kind of ['tag', 'hide']) {
+  test(`${kind} holds each player where the countdown reached them`, () => {
+    const { a, b, hold, invitation, start } = movingStart(kind)
+    assert.equal(a.last('round').syncStart, true)
+    assert.equal(b.last('round').syncStart, true)
+    // A sample sent before receiving the round arrives after acceptance.
+    a.move({ ...at(-1.78), speed: 3 }, 535)
+    a.send({ type: 'hold', invitation: invitation + 'old', pose: at(26) }, 538)
+    assert.equal(a.user.pose.x, -1)
+    hold(a, -1.82, 544)
+    hold(b, 1.9, 547)
+    assert.equal(a.user.pose.x, -1.82)
+    assert.equal(b.user.pose.x, 1.9)
+    a.move(at(-1.82), start - 1)
+    b.move(at(1.9), start - 1)
+    assert.equal(a.last('result'), undefined)
+    // A duplicate confirmation cannot move the chaser during the head start.
+    hold(a, -3, start)
+    assert.equal(a.user.pose.x, -1.82)
+    a.move(at(-3), start + 150)
+    assert.equal(b.last('result').reason, 'Moved before the start')
+    assert.equal(a.last('result').reason, 'Moved before the start')
+    hold(a, -5, start + 200)
+    assert.equal(a.user.pose.x, -3)
+  })
+}
+
+test('A hold replaces a compact walking sample and leaves the full sprint budget at release', () => {
+  const { a, b, hold, start, walk } = movingStart()
+  const { release } = a.last('round')
+  const step = (player, x, now) => player.send(['p', packPose({ ...at(x), speed: 7 })], now)
+  step(a, -2.1, 530)
+  hold(a, -3, 540)
+  hold(b, 1, 550)
+  assert.equal(a.user.pose.x, -3)
+  step(a, -3, start - 1)
+  step(b, 1, start - 1)
+  walk.tick(start)
+  step(b, 1.87, start + 100)
+  for (let i = 1; i <= 4; i++) {
+    step(a, -3, start + i * 1000 - 40)
+    step(b, 1.87 + i * 5, start + i * 1000)
+    walk.tick(start + i * 1000)
+  }
+  step(a, -4.3, release + 50)
+  walk.tick(release + 50)
+  assert.equal(a.last('result'), undefined)
+  assert.equal(a.user.pose.x, -4.3)
+})
+
+test('A player cannot use the countdown to teleport or withhold their starting position', () => {
+  const far = movingStart()
+  far.hold(far.a, 32, 540)
+  assert.equal(far.b.last('result').reason, 'Fast travel interrupted the round')
+  const late = movingStart()
+  late.hold(late.b, 1, 600)
+  late.a.move(at(-1), late.start - 1)
+  late.walk.tick(late.start)
+  assert.equal(late.b.last('result').reason, 'Player lost connection')
+})
+
+test('The starting position can be confirmed alongside a player on an older client', () => {
+  const { a, b } = campus()
+  a.send({ type: 'challenge', kind: 'tag', peer: b.id }, 100)
+  const { invitation } = b.last('challenge')
+  b.send({ type: 'answer', invitation, accept: true, syncStart: true }, 500)
+  b.send({ type: 'hold', invitation, pose: at(2) }, 530)
+  assert.equal(b.user.pose.x, 2)
+  assert.equal(a.last('result'), undefined)
+  a.move(at(-0.6), 600)
+  assert.equal(b.last('result').reason, 'Moved before the start')
 })
 
 test('Small repeated steps cannot escape the pre-race hold or accumulate teleport distance', () => {
