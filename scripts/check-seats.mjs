@@ -22,6 +22,11 @@ try {
     for (const [id, zone] of Object.entries(indoors)) {
       I.loadFloor(zone)
       const grid = I.walkGrid
+      function canSelect(seat, cell) {
+        const [x, z] = position(grid, cell)
+        const pose = { x, z, y: space.floorAt(x, z), yaw: Math.atan2(x - seat.x, z - seat.z) }
+        return I.nearestSeat(pose, { withinReach: true }) === seat
+      }
       if (id === 'EDB-02' || id === 'WMC-02')
         for (let q of zone.areas) {
           const n = { 8515: 30, 8620: 32, 2800: 32 }[q.id]
@@ -75,6 +80,12 @@ try {
           }
           const cell = nearest(grid, x, z, s.desk ? 1.05 : 1.67, part)
           if (cell && !reason) reachable++
+          // A chair in reach of a wall can be in a different aisle from the
+          // door. Check that a walk from the door can offer this exact seat.
+          if (['AQ-03/3144', 'AQ-06/6001.1', 'AQ-06/6090', 'LIB-05/5046'].includes(name)) {
+            const approach = nearest(grid, x, z, s.desk ? 1.053 : 1.68, part, (i) => canSelect(s, i))
+            if (!part || !approach) bad.push([name, j, 'seat cut off from the door'])
+          }
         }
         const report = { id: name, type: r.type, chairs: seats.length, reachable, reasons }
         if (Object.keys(reasons).length) issues.push(report)
@@ -91,10 +102,7 @@ try {
       for (const [i, s] of shared.entries()) {
         const { x, y, z } = s
         const approach = nearest(grid, x, z, s.desk ? 1.053 : 1.68, 0, (cell) => {
-          if (!aisles.has(grid.parts[cell])) return false
-          const [u, v] = position(grid, cell)
-          const p = { x: u, z: v, y: space.floorAt(u, v), yaw: Math.atan2(u - x, v - z) }
-          return I.nearestSeat(p, { withinReach: true }) === s
+          return aisles.has(grid.parts[cell]) && canSelect(s, cell)
         })
         let reason
         if (space.roomAt(x, z) || !space.insidePlanBounds(x, z)) reason = 'outside'

@@ -898,11 +898,12 @@ try {
       }
     }
     // Fill all seven guest slots in a lift lobby, on the returning
-    // stair and between parked cars. Earlier visitors stay in place.
+    // stair, between parked cars and in a narrow classroom aisle.
     for (const friend of [
       { x: -207.511, y: -9.35, z: 9.709, level: null, mode: 0, a: 0 },
       { x: -193.472, y: 0, z: -38.548, level: 'LIB-03', mode: 0, a: 0 },
       { x: -194.112, y: -1.91, z: -42.077, level: 'LIB-03', mode: 0, a: 0 },
+      { x: -67.54, y: 0, z: -173.714, level: 'RCB-07', room: '5125', mode: 0, a: 0 },
     ]) {
       const party = [friend]
       const radius = friend.level ? 0.244 : space.outdoorRadius
@@ -925,6 +926,17 @@ try {
         if (p.level !== friend.level || distance() > 0.3 || Math.abs(p.y - friend.y) > 0.3)
           issues.push({ cause: 'cannot reach group', friend, slot, at: [p.x, p.y, p.z] })
         meetings++
+      }
+    }
+
+    function checkSeatedView(friend, slot) {
+      const face = camera.position.clone().set(friend.x, friend.y + 1.24, friend.z)
+      const n = Math.ceil(camera.position.distanceTo(face) / 0.055)
+      for (let j = 1; j <= n; j++) {
+        const pt = camera.position.clone().lerp(face, j / n)
+        if (!space.solid(pt.x, pt.y - 0.09, pt.z, 0.035, 0.19)) continue
+        issues.push({ cause: 'friend is hidden', friend, slot, at: [p.x, p.y, p.z] })
+        break
       }
     }
 
@@ -960,14 +972,55 @@ try {
             issues.push({ cause: 'wrong seating area', friend, slot, at })
           if (doorBetween(p.x, p.z, x, z))
             issues.push({ cause: 'door obscures friend', friend, slot, at })
-          const face = camera.position.clone().set(x, y + 1.24, z)
-          const n = Math.ceil(camera.position.distanceTo(face) / 0.055)
-          for (let j = 1; j <= n; j++) {
-            const pt = camera.position.clone().lerp(face, j / n)
-            if (!space.solid(pt.x, pt.y - 0.09, pt.z, 0.035, 0.19)) continue
-            issues.push({ cause: 'friend is hidden', friend, slot, at })
-            break
-          }
+          checkSeatedView(friend, slot)
+          meetings++
+        }
+      }
+    }
+    // A full party can fit around the same desk or bleacher row without
+    // guests sharing a spot. Use the precision of poses on the wire.
+    const { benches: outdoorSeats } = await import('/src/garden.js')
+    const mm = (a) => Math.round(a * 1000) / 1000
+    for (const [level, room] of [
+      ['AQ-03', 'C9001'],
+      ['AQ-03', '3144'],
+      ['AQ-06', '6090'],
+      ['WMC-03', '3520'],
+      ['TASC2-7000', '7520'],
+      ['LIB-05', '5046'],
+      [null, null],
+    ]) {
+      if (level) game.go(atlas.index.get('floor/' + level))
+      const seats = level
+        ? inside.studentSeats.filter((s) => s.room?.id === room)
+        : outdoorSeats.filter((s) => s.stadium)
+      if (!seats.length) issues.push({ cause: 'missing group seats', level, room })
+      for (const seat of new Set([seats.at(0), seats.at(Math.floor(seats.length / 2)), seats.at(-1)])) {
+        if (!seat) continue
+        const friend = {
+          level,
+          room,
+          mode: 2,
+          x: mm(seat.x),
+          y: mm(seat.y - 1.18),
+          z: mm(seat.z),
+          a: mm(seat.angle ?? seat.view ?? 0),
+        }
+        const party = [friend]
+        const radius = level ? 0.244 : space.outdoorRadius
+        for (let slot = 1; slot <= 7; slot++) {
+          game.meet(friend, slot, party)
+          for (let i = 0; i < 6; i++) tick(0)
+          const { x, y, z } = p
+          if (
+            p.level !== level ||
+            space.solid(x, y, z, radius) ||
+            Math.hypot(x - friend.x, z - friend.z) > 5.8 ||
+            party.some((q) => Math.hypot(x - q.x, z - q.z) < radius * 2)
+          )
+            issues.push({ cause: 'invalid seating group', friend, slot, at: [x, y, z] })
+          checkSeatedView(friend, slot)
+          party.push({ level, x: mm(x), y: mm(y), z: mm(z), mode: 0 })
           meetings++
         }
       }
