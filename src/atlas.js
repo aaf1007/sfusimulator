@@ -686,11 +686,11 @@ export function atlas(indoors, outlines = [], sports = []) {
     // A walk via the garden can save a long detour around the AQ. A direct
     // visit to Shrum 9000 should leave through a door on its own concourse.
     const concourse = forExit && aim && shrumConcourse(level, aim.z, aim.room)
-    // The bookstore and mall entrances face stacked walks. Either
-    // entrance leads to the MBC lifts, so compare both on the way in.
-    const stacked = !forExit && level.startsWith('MBC-')
+    // MBC and TASC 2 have entrances on different levels linked by
+    // stairs and lifts. A flight inside can save a long walk outside.
+    const compareFloors = !forExit && (level.startsWith('MBC-') || level.startsWith('TASC2-'))
     const onFloor = entries.filter((q) =>
-      q.gallery ? !concourse && (level !== 'AQ-04' || q.gallery.south) : stacked || q.level === level,
+      q.gallery ? !concourse && (level !== 'AQ-04' || q.gallery.south) : compareFloors || q.level === level,
     )
     const matched = onFloor.filter(
       (d) => d.wingRooms?.includes(aim?.room?.id) || (d.wingArea && d.wingArea === aim?.area?.id),
@@ -706,7 +706,7 @@ export function atlas(indoors, outlines = [], sports = []) {
     return list.map((door) => {
       const walk = aim?.room || aim?.area ? Math.hypot(door.x - aim.x, door.z - aim.z) * 1.24 : 0
       // Prefer the right storey when the extra walk is less than a flight of stairs.
-      const stairs = stacked && door.level !== level ? 12 : 0
+      const stairs = compareFloors && door.level !== level ? 12 : 0
       return { door, inside: walk + stairs }
     })
   }

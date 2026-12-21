@@ -136,7 +136,9 @@ core(
   '6000 7000 8000 9000',
   [3.561, 3.58, 3.61],
   [
-    [53.588, 196.538, 'w', 4.443, 2.614],
+    // 6170.1 meets the back of 6107.7 on Level 6000. Leave the south
+    // side of the stairwell open so walkers can reach the first tread.
+    [53.588, 196.161, 'w', 4.443, 1.968],
     [118.319, 205.172, 's', 4.72, 2.86],
   ],
 )
