@@ -17,6 +17,11 @@ try {
     Object.defineProperty(performance, 'now', { value: () => now })
     const halpern = atlas.index.get('point/aq-halpern')
     const starts = new Map([
+      ['RCB upper gallery', { x: -16.36, y: -3.51, z: -99.63 }],
+      ['RCB lower gallery', { x: -16.36, y: -6.33, z: -99.63 }],
+      ['Education terrace', { x: 13, y: -0.27, z: -98 }],
+      ['Education stair', { x: 10.72, y: 2.08, z: -66.6 }],
+      ['North court', { x: 0, y: -2.69, z: -92 }],
       ['AQ north gallery', { level: 'AQ-04', area: { entry: [-23.81, -61.564, 0] } }],
       ['TASC 2 east walk', { x: 150.34, z: 192.63, yaw: Math.PI / 2 }],
       ['TASC 2 west passage', { level: 'TASC2-9000', area: { entry: [60.1, 160.7, 0] } }],
@@ -207,6 +212,18 @@ try {
         distance: Math.round(distance),
         where: error ? [p.x, p.z, step.title, p.path?.slice(0, 5)] : undefined,
       })
+    }
+    // The west door opens onto Education 9000. For the lab directly
+    // below it, take the elevator instead of circling to the far entrance.
+    for (const hz of [24, 60]) {
+      const fast = hz === 24
+      for (const from of ['North court', 'Education stair', 'Education terrace']) {
+        const west = { hz, fast, door: [17.945, -97.924], via: 'EDB-03' }
+        test(from, 'EDB-02/8504', { ...west, rides: ['EDB-02'], limit: 125 })
+        test(from, 'EDB-03/9651', { ...west, limit: 85 })
+      }
+      for (const from of ['RCB upper gallery', 'RCB lower gallery', 'North court'])
+        test(from, 'RCB-07/7200', { hz, fast, door: [-20.81, -97.22], limit: 85 })
     }
     for (const [a, b] of [
       ['SUB-1000', 'SUB-5000'],

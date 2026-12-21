@@ -360,7 +360,9 @@ try {
     // the visible rail even where the neighbouring lawn is several metres below.
     let rails = 0
     for (const [centre, start, end, offset] of [
-      [0, -83.9, -68.39, 8.02],
+      [0, -83.9, -68.39, 7.65],
+      [10.757, -78.903, -74.14, 2.405],
+      [-6.29, -98.404, -94.964, 1.28],
       [-236.5, -34.05, -18.49, 2.94],
       [-236.5, 18.49, 34.05, 2.94],
       [-463.76, -17.9, -9.6, 1.49],
@@ -409,6 +411,11 @@ try {
       [-81, -71, Math.PI / 2, 0, -6.43],
       [-16, -119.5, Math.PI / 2, 0, -2.83],
       [-79, 76.5, Math.PI * 0.75, 0.2, -6.01],
+      // Running jumps from the Education terrace must stop before
+      // both the lower court and the light well beside the entrance.
+      [8.9, -104, 0, 0.2, -0.28],
+      [15.25, -105.25, -Math.PI / 2, 0.2, -0.28],
+      [15.25, -106.54, -Math.PI / 2, 0.2, -0.28],
     ]) {
       for (const hz of [20, 30, 60]) {
         game.go({ x, z, yaw })
@@ -1562,7 +1569,7 @@ try {
   })
   const { crossings, meetings, rails, jumps, benches, walks, issues } = result
   console.log({ crossings, meetings, rails, jumps, benches, walks, failures: issues.length })
-  assert.equal(rails, 150)
+  assert.equal(rails, 178)
   assert.ok(walks >= 62)
   assert.equal(benches, 6)
   assert.ok(crossings >= 124)

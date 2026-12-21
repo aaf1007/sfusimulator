@@ -5,6 +5,7 @@ import { entrances } from './mall.js'
 import { busBays } from './bus-bays.js'
 import {
   balconyAt,
+  theatreGallery,
   balconyLevel,
   onSquareGallery,
   stadiumRoof,
@@ -705,7 +706,7 @@ export function atlas(indoors, interiors, outlines = [], sports = []) {
     const concourse = forExit && aim && shrumConcourse(level, aim.z, aim.room)
     // An indoor flight can save a long walk around these buildings.
     const compareFloors =
-      !forExit && ['MBC-', 'TASC2-', 'SSB-', 'BLU-'].some((prefix) => level.startsWith(prefix))
+      !forExit && ['MBC-', 'TASC2-', 'SSB-', 'BLU-', 'EDB-'].some((prefix) => level.startsWith(prefix))
     const onFloor = entries.filter((q) =>
       q.gallery ? !concourse && (level !== 'AQ-04' || q.gallery.south) : compareFloors || q.level === level,
     )
@@ -742,6 +743,9 @@ export function atlas(indoors, interiors, outlines = [], sports = []) {
     if (x > 68 && x < 192.74 && z > -68.09 && z < -65.78 && y > 1.94 && y < 3.27)
       return ['Saywell Hall', 'AQ walkway']
     const balcony = balconyAt({ x, z, y })
+    if (balcony === theatreGallery) return ['Robert C. Brown Hall', 'Blue level · Theatre gallery']
+    if (y < -6 && x >= -21.06 && x <= -4.88 && z >= -100.75 && z <= -95.62)
+      return ['Images Theatre', 'Red level · Pond walk']
     if (balcony)
       return balcony.side > 0
         ? ['Convocation Mall Balcony', 'South viewing balcony']

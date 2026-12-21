@@ -358,7 +358,7 @@ function inset(p, S, x, z, len, a) {
     if (Math.abs(z + 64.27) < 0.25 && Math.cos(a) < -0.98 && len > 8.01) q = [0.224, 6.6, 1.6, 2.619]
   }
   if (S.key === 'RCB-07' && Math.abs(x + 20.98) < 0.059 && len > 9 && Math.sin(a) < -0.98)
-    q = [-6.739, 0.621, 1.575, 2.496]
+    q = [-6.33, 0.621, 1.575, 2.496]
   if (S.library && z < -53.91 && Math.cos(a) > 0.962 && len > 10 && p.key >= 'LIB-03') {
     const n = Number(p.key.split('-')[1])
     q = [-5.08 + (n - 3) * 3.91, 3.32, 1.63, 1.89]

@@ -187,9 +187,11 @@ export function quad(data) {
     }
     // Parapets on the open, elevated edges. East and west remain connected.
     for (let q of [-1, 1]) {
-      wall(q * 39, H + 0.48, s * 68, 58, 0.96, 0.52, 0xb1ac9f)
-
-      box(q * 39, H + 1.01, s * 68, 58, 0.1, 0.62, lightStone)
+      // The short flight from Education lands just east of the broad court stair.
+      const opening = s < 0 ? (q > 0 ? 13.285 : 7.94) : 10
+      const centre = (q * (68 + opening)) / 2
+      wall(centre, H + 0.48, s * 68, 68 - opening, 0.96, 0.52, 0xb1ac9f)
+      box(centre, H + 1.01, s * 68, 68 - opening, 0.1, 0.62, lightStone)
       if (s === 1 && q === 1) {
         wall(68, H + 0.45, 40, 0.52, 0.9, 55.9, 0xb1ac9f)
         box(68, H + 0.95, 40, 0.62, 0.1, 55.9, lightStone)

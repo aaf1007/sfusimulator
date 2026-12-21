@@ -118,6 +118,9 @@ shelf(-148,-72,-140,-54,-14.10-1.27*np.clip((Z+73)/12,0,1),4)
 # North terrace, sunken garden and steps below the Education Building.
 shelf(-24,-101,-8,-76,-7.451,5)
 shelf(-4,-96,8,-83,-3.775,3)
+# Keep the interpolated ground below the lower theatre gallery and both
+# flights. The court and the planter cover the upper walking surfaces.
+shelf(-24,-104,-4,-88,-7.451,4)
 shelf(-12,-148,8,-116,-7.967,4)
 shelf(-8,-152,6,-145,-8.384,4)
 shelf(-4,-80,10,-72,-4.15,4)
