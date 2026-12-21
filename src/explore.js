@@ -855,6 +855,8 @@ export function explorer({ camera, atlas, data, walking, setFloor, outfit, setti
   function sit(target) {
     if (!p.seat) seatFrom = { x: p.x, y: p.y, z: p.z, yaw: p.yaw, pitch: p.pitch, mode: p.mode }
     const [yaw, pitch] = seatedView(target)
+    // The player may still be holding the movement that brought them to the seat.
+    seatFrom.waitForRelease = true
     p.seat = target
     p.mode = 'first'
     p.x = target.x
@@ -1183,7 +1185,10 @@ export function explorer({ camera, atlas, data, walking, setFloor, outfit, setti
     const { x, z, rise, fast } = input
     const mag = Math.min(1, Math.hypot(x, z))
     p.arrival = Math.max(0, p.arrival - dt)
-    if (p.seat && mag > 0.16) stand()
+    if (p.seat) {
+      if (mag <= 0.16) seatFrom.waitForRelease = false
+      else if (!seatFrom.waitForRelease) stand()
+    }
     const flight = p.mode === 'fly'
     const velocity = flight ? (fast ? 45 : 15) : p.plan ? (fast ? 4.52 : 2.36) : fast ? 6.72 : 2.94
     const ux = x * Math.cos(p.yaw) - z * Math.sin(p.yaw),
