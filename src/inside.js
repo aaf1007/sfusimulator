@@ -862,10 +862,22 @@ export function visitRoom(r) {
     const seats = studentSeats.filter((s) => s.room === r)
     const clearOfChairs = (x, z) => seats.every((s) => (s.x - x) ** 2 + (s.z - z) ** 2 >= 0.5 ** 2)
     if (!clearOfChairs(px, pz)) {
-      const cell = nearest(walkGrid, px, pz, 3.4, portal, (i) => {
-        const [x, z] = position(walkGrid, i)
-        return clearOfChairs(x, z) && roomAt(x, z) === r && validSpot(x, z, 0.435) && clearView(x, z)
-      })
+      // Prefer enough space for a classmate to walk up beside us without
+      // crossing a table. Keep some distance from the teaching wall.
+      const depth = Math.max(1.86, Math.hypot(px - fx, pz - fz) - 1.8)
+      const nearby = (x, z) => Math.hypot(px - x, pz - z) <= 2.3 && Math.hypot(x - fx, z - fz) >= depth
+      const aisle = (radius, accept = () => true) =>
+        nearest(walkGrid, px, pz, 3.4, portal, (i) => {
+          const [x, z] = position(walkGrid, i)
+          return (
+            accept(x, z) &&
+            clearOfChairs(x, z) &&
+            roomAt(x, z) === r &&
+            validSpot(x, z, radius) &&
+            clearView(x, z)
+          )
+        })
+      const cell = aisle(0.8, nearby) || aisle(0.62, nearby) || aisle(0.435)
       if (cell) [px, pz] = position(walkGrid, cell)
     }
   }
