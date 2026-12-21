@@ -32,7 +32,8 @@ export function controls(canvas, game, settings, actions) {
   let dx = 0,
     dz = 0,
     run = false,
-    lastPad = null,
+    samples = [],
+    activePad = null,
     device = null
   function useDevice(next) {
     if (device === next) return
@@ -247,29 +248,43 @@ export function controls(canvas, game, settings, actions) {
     { passive: false },
   )
   function controller() {
-    let pad
+    let pads
     try {
-      pad = navigator.getGamepads?.().find((p) => p && p.connected !== false)
+      pads = navigator.getGamepads?.()
     } catch {}
-    if (!pad) {
-      if (lastPad) lastPad.index = null
+    const last = samples
+    samples = []
+    let selected
+    for (const pad of pads ?? []) {
+      if (!pad || pad.connected === false) continue
+      const { index, id } = pad
+      const prior = last[index]
+      const same = prior && prior.id === id
+      const buttons = pad.buttons.map((b) => !!b.pressed)
+      // A first press can wake the title. On reconnect or slot reuse,
+      // take the buttons already held as the starting state.
+      const held = same ? prior.buttons : game.p.ready && activePad !== null ? buttons : []
+      const down = (i) => buttons[i] && !held[i]
+      // Use the radius of each stick so diagonals share its dead zone.
+      const axis = (i) =>
+        Math.hypot(pad.axes[i] || 0, pad.axes[i ^ 1] || 0) > 0.145 ? pad.axes[i] || 0 : 0
+      const moving = !!(axis(0) || axis(1) || axis(2) || axis(3))
+      const pressed = buttons.some((_, i) => down(i))
+      samples[index] = { id, buttons, moving }
+      // A fresh input takes over. Keep sampling the other controllers
+      // so a held stick or button cannot keep stealing control back.
+      const fresh = pressed || (moving && !(same && prior.moving))
+      if (!selected || (fresh && !selected.fresh) || (index === activePad && fresh === selected.fresh)) {
+        selected = { index, fresh, moving, axis, button: (i) => !!buttons[i], down }
+      }
+    }
+    if (!selected) {
       if (device === 'pad') useDevice(matchMedia('(pointer: coarse)').matches ? 'touch' : 'keys')
       return
     }
-    const buttons = pad.buttons.map((b) => !!b.pressed)
-    // The first press can wake the game on its title screen. When a pad
-    // reconnects or takes over, held buttons belong to the previous session.
-    const switched = lastPad && (lastPad.index !== pad.index || lastPad.id !== pad.id)
-    const previous = switched ? buttons : lastPad?.buttons
-    lastPad = { index: pad.index, id: pad.id, buttons }
-    // Apply each dead zone to a stick, so diagonal input starts at the same radius.
-    const axis = (i) =>
-      Math.hypot(pad.axes[i] || 0, pad.axes[i ^ 1] || 0) > 0.145 ? pad.axes[i] || 0 : 0
-    const down = (i) => buttons[i] && !previous?.[i]
-    // An idle controller must not replace keyboard or touch hints.
-    // Check the title and menus too, including the first press of A.
-    if (axis(0) || axis(1) || axis(2) || axis(3) || buttons.some((_, i) => down(i))) useDevice('pad')
-    return { axis, button: (i) => !!buttons[i], down }
+    activePad = selected.index
+    if (selected.fresh || selected.moving) useDevice('pad')
+    return selected
   }
   function readMenu() {
     const pad = controller()
