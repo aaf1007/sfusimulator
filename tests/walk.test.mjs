@@ -561,6 +561,41 @@ test('Replacing the only socket keeps the room live until the last player really
   assert.equal(walk.boards.size, 0)
   assert.equal(walk.cooldowns.size, 0)
 })
+for (const transition of ['replacement', 'leave', 'slot reuse']) {
+  test(`Reporting after a socket ${transition} keeps evidence only for a continuous visit`, () => {
+    const { a, b, walk, join, reports } = campus()
+    a.send({ type: 'chat', text: 'Remember this message' }, 200)
+    assert.equal(a.last('chat').text, 'Remember this message')
+    assert.deepEqual(a.user.messages, [])
+    if (transition !== 'replacement') walk.leave(b.user, 'Left campus')
+    const next = join('PlayerB', at(1), {
+      id: transition === 'slot reuse' ? token() : b.id,
+      now: 300,
+    })
+    assert.equal(next.user.slot, b.user.slot)
+    assert.equal(next.last('chat'), undefined)
+    b.send({ type: 'report', peer: a.id, reason: 'Unsafe chat' }, 400)
+    assert.equal(reports.length, 0)
+    next.send({ type: 'report', peer: a.id, reason: 'Unsafe chat' }, 500)
+    assert.deepEqual(
+      JSON.parse(reports[0][3]).messages.map((message) => message.text),
+      transition === 'replacement' ? ['Remember this message'] : [],
+    )
+  })
+}
+
+test('Replacement keeps only recent evidence and each report includes the latest four messages', () => {
+  const { a, b, join, reports } = campus()
+  for (let i = 0; i < 6; i++) a.send({ type: 'chat', text: 'Hello ' + i }, 200 + 1300 * i)
+  const next = join('PlayerB', at(1), { id: b.id, now: 300200 })
+  assert.equal(next.user.messages.length, 5)
+  next.send({ type: 'report', peer: a.id, reason: 'Harassment' }, 300500)
+  assert.deepEqual(
+    JSON.parse(reports[0][3]).messages.map((message) => message.text),
+    ['Hello 2', 'Hello 3', 'Hello 4', 'Hello 5'],
+  )
+})
+
 test('Chat ignores forged identity and enforces proximity, cooldowns, blocking and report evidence', () => {
   const { a, b, c, walk, reports } = campus()
   c.move(at(28), 200)

@@ -117,7 +117,7 @@ npm run moderate -- remove-feedback 215
 | --- | --- |
 | Preferences, outfits, visited places and personal bests | Browser local storage until the player clears site data. Photos leave the game only when saved by the player. |
 | Room occupancy and game position | The directory holds short leases. Movement and games live in the active room’s memory. No coordinate history is recorded. |
-| Chat and drawings | Each connected player has a short rolling message buffer. A room retains the latest drawing for up to 32 classrooms, for 15 minutes or until the room empties. Reports are the exception. |
+| Chat and drawings | The room keeps each connected player's last 24 messages from other players as report evidence. Replacing a live connection keeps recent evidence without replaying chat. Leaving clears that player's buffer. A room retains the latest drawing for up to 32 classrooms, for 15 minutes or until the room empties. Reports are the exception. |
 | Session | A seven-day HTTP-only, same-site cookie. Production uses a secure host-only cookie. Guest records expire with the session unless suspended. A join refused for capacity creates no guest record. |
 | Profile and relationships | Persistent username, credential ID, public key, passkey counter, last sign-in, friends and blocks. The private key remains with the authenticator. |
 | Reports | Reporter and subject identifiers, time, reason and limited evidence, removed after 14 days or on dismissal. |

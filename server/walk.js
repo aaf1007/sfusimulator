@@ -26,6 +26,7 @@ const reasons = ['Harassment', 'Unsafe chat', 'Inappropriate board', 'Disruptive
 
 // Pose, outfit and board subscriptions start fresh on each socket.
 // Social limits, including the short repeat window, belong to the player.
+const reportWindow = 5 * 60 * 1000
 const socialLimits = new Set(['invite', 'chat', 'throw', 'board', 'report'])
 
 function expireLimits(next, now) {
@@ -79,7 +80,8 @@ export class Walk {
       moved: now,
       last: now,
       next: this.cooldowns.get(grant.id) ?? new Map(),
-      messages: [],
+      // Carry only report evidence across a live connection swap. Never replay chat.
+      messages: old ? old.messages.filter((q) => now - q.at < reportWindow) : [],
       count: 0,
       window: now,
       send,
@@ -250,7 +252,7 @@ export class Walk {
       case 'report': {
         if (!target || target === p || !reasons.includes(m.reason)) return
         if (!allow(p, 'report', now, 15000)) return p.notice('Please wait before reporting again.')
-        const evidence = p.messages.filter((q) => q.id === target.id && now - q.at < 300000).slice(-4)
+        const evidence = p.messages.filter((q) => q.id === target.id && now - q.at < reportWindow).slice(-4)
         const board = this.boards.get(p.watching)?.packet
         const record = { messages: evidence }
         if (m.reason === 'Inappropriate board' && board?.id === target.id && p.canSee(target))
@@ -275,8 +277,10 @@ export class Walk {
     const packet = { type: 'chat', id: p.id, name: p.name, text, at: now }
     for (const q of this.players.values()) {
       if (!canReceiveNearby(q, p, now, 18)) continue
-      q.messages.push(packet)
-      if (q.messages.length > 24) q.messages.shift()
+      if (q !== p) {
+        q.messages.push(packet)
+        if (q.messages.length > 24) q.messages.shift()
+      }
       q.send(packet)
     }
   }
