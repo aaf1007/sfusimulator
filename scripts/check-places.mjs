@@ -131,6 +131,8 @@ try {
       ['Textbooks', 'area/MBC-01/1010'],
       ['SWH west', 'point/saywell-west'],
       ['SWH 9000 entrance', 'point/saywell-west'],
+      ['South Sciences west', 'point/south-sciences-west'],
+      ['South Sciences 6000 entrance', 'point/south-sciences-west'],
       ['TASC 1 east', 'point/tasc-1-east'],
       ['TASC 2 south', 'point/tasc-2-south'],
       ['TASC 1 7000 entrance', 'point/tasc-1-east'],
@@ -349,6 +351,7 @@ try {
         const site = {
           'saywell-north': 'Saywell Hall',
           'saywell-west': 'Saywell Hall',
+          'south-sciences-west': 'South Sciences Building',
           'tasc-1-east': 'Technology and Science Complex 1',
           'tasc-2-south': 'Technology and Science Complex 2',
           'shrum-9000': 'Shrum Science Centre',

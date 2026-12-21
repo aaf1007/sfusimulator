@@ -617,9 +617,31 @@ try {
     }
     walkApproach('stadium', stadium)
     walkApproach('stadium', [...stadium].reverse())
-    // Both TASC doors have a stair approach and a second way around it.
+    // The TASC and South Sciences doors have stepped and level approaches.
     // Check the far end of each corridor, including the return outdoors.
     for (const [name, level, landing, approaches] of [
+      [
+        'South Sciences west',
+        'SSB-02',
+        [-111.5, 205],
+        [
+          [
+            [-126.51, 230.2],
+            [-126.55, 219.9],
+            [-123.03, 219.87],
+            [-123, 216.83],
+            [-120.1, 216.85],
+            [-120.1, 213.12],
+            [-116.97, 213.12],
+            [-116.97, 205.36],
+          ],
+          [
+            [-117.1, 180.3],
+            [-117, 205.36],
+          ],
+          [[-126.5, 205.36]],
+        ],
+      ],
       [
         'TASC 1 east',
         'TASC1-7000',

@@ -23,6 +23,8 @@ try {
       ['Above Saywell west', { x: 75.52, z: -66.82, y: 2.083 }],
       ['Clinic stairhead', { x: 188.45, z: -64.91, y: 3.124 }],
       ['Science Road', { x: 298.02, z: 195.55, y: -10.43 }],
+      ['South Sciences stairs', { x: -126.55, z: 230.2 }],
+      ['South Sciences road', { x: -58.7, z: 232 }],
       ['South sidewalk', { x: 56.4, z: 245.07 }],
       ['South crossing', { x: 79.56, z: 245.68 }],
       ['TASC 2 north', { x: 104, z: 175 }],
@@ -305,6 +307,10 @@ try {
       test('Inside rain garden', 'BLU-100/9920', { hz, fast: true })
     }
     for (const hz of [24, 60]) {
+      test('South Sciences stairs', 'point/south-sciences-west', { hz, limit: 37 })
+      test('South Sciences stairs', 'SSB-02/6176', { hz, limit: 90, door: [-115.05, 205.36] })
+      test('South Sciences stairs', 'SSB-03/7121', { hz, fast: true, limit: 125, door: [-115.05, 205.36] })
+      test('South Sciences road', 'SSB-02', { hz, limit: 54, door: [-58.7, 226.34] })
       test('Science Road', 'point/tasc-1-east', { hz, limit: 13 })
       test('Science Road', 'TASC1-7000/7006', { hz, fast: true, door: [289.44, 195.44] })
       test('South sidewalk', 'point/tasc-2-south', { hz, fast: true, limit: 27 })
