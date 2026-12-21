@@ -1,22 +1,12 @@
 import { openCorner, walkingGrid } from '../src/walking-grid.mjs'
 import { idleInterval } from '../src/pose-clock.js'
-import { gardenLimit } from '../src/party-protocol.mjs'
+import { inGarden } from '../src/party-protocol.mjs'
 import rows from './arena.json' with { type: 'json' }
 import { allow, nearby, token } from './rules.js'
 
 const arena = rows.map((row) => atob(row))
 const centre = (arena.length - 1) / 2
 const cell = (n) => Math.round(n / walkingGrid.step) + centre
-export function inGarden(p) {
-  return (
-    p &&
-    !p.level &&
-    !p.room &&
-    !p.ride &&
-    !p.mode &&
-    Math.max(Math.abs(p.x), Math.abs(p.z)) <= gardenLimit
-  )
-}
 
 // Walk the same half-metre cells and blocked edges used by the offline route
 // planner. A tag may not cross a hedge, the pond wall or a change of floor.
@@ -166,6 +156,15 @@ export function finish(round, reason, winner = null) {
 }
 
 export function checkMove(player, pose, now) {
+  // An invitation is valid only while both players remain on foot in
+  // the garden. Free both slots even if a client misses its withdrawal.
+  const invite = player.invite
+  if (invite && !inGarden(pose)) {
+    clearInvitation(invite)
+    const other = player === invite.chaser ? invite.runner : invite.chaser
+    other.notice(player.name + ' left the garden or switched travel mode.')
+    return
+  }
   const round = player.round
   if (!round) return
   if (!inGarden(pose)) return finish(round, 'Left the garden or switched travel mode')

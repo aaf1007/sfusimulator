@@ -265,23 +265,28 @@ export function onlinePanel(node, service, { close, meet, play, open }) {
         : 'Stay on foot in the AQ garden. The runner gets a 4-second head start. Tag within 45 seconds to win.',
     )
     if (challenge) {
-      const respond = (packet) => {
+      const decline = () => {
         if (state.challenge !== challenge) return
-        if (!send({ ...packet, invitation: challenge.invitation })) return message('Try again in a moment.')
-        state.challenge = null
+        if (!service.withdrawChallenge()) return message('Try again in a moment.')
         close()
       }
       if (challenge.outgoing) {
         hint(card, 'Waiting for ' + challenge.name + ' to accept.')
-        button(card, 'Withdraw challenge', () => respond({ type: 'cancel' }))
+        button(card, 'Withdraw challenge', decline)
       } else {
         button(
           card,
           'Accept',
-          () => respond({ type: 'answer', accept: true, syncStart: true }),
+          () => {
+            if (state.challenge !== challenge) return
+            if (!send({ type: 'answer', invitation: challenge.invitation, accept: true, syncStart: true }))
+              return message('Try again in a moment.')
+            state.challenge = null
+            close()
+          },
           'accent',
         )
-        button(card, 'Decline', () => respond({ type: 'answer', accept: false }))
+        button(card, 'Decline', decline)
       }
     } else
       button(card, 'End round', () => {

@@ -184,6 +184,46 @@ async function delayedMeet(event) {
   }
 }
 
+// Delay delivery to the game while the socket observer records the real
+// acceptance. Starting a ride must withdraw the offer before any move.
+async function rideDuringAcceptance() {
+  const { page, click, button, see, el, wait, choose, game } = await visitor(false)
+  const runner = new Player()
+  try {
+    await click('.online-start')
+    await button('Join public campus')
+    await see('.cloud-party', '1 / 8')
+    await runner.enter({ mode: 'public' })
+    await choose(runner.identity.name)
+    await button('Tag')
+    await see('.match-banner', 'Waiting')
+    await page.evaluate(() => {
+      const { socket } = net
+      const receive = socket.onmessage
+      const pending = []
+      socket.onmessage = (event) => pending.push(event)
+      net.resume = () => {
+        socket.onmessage = receive
+        for (const event of pending) socket.onmessage(event)
+      }
+    })
+    await acceptInvitation(runner)
+    await wait(() => net.rounds.length === 1)
+    await game('skate')
+    await see('.interact', 'Step off board')
+    await wait(() => net.results.length === 1)
+    assert.equal(await page.evaluate(() => net.results[0].reason), 'Round cancelled')
+    await el('.match-banner').waitFor({ state: 'hidden' })
+    await page.evaluate(() => net.resume())
+    await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))))
+    assert.ok(await el('.match-banner').isHidden(), 'A withdrawn challenge reappeared')
+    await see('.interact', 'Step off board')
+  } finally {
+    runner.leave()
+    await page.context().close()
+  }
+}
+
 // The roster can announce a player before the first 100 ms pose update.
 // Deliver the invitation first, then the frame that would usually move a
 // new arrival away from the other guest at the pond.
@@ -265,6 +305,7 @@ async function gardenBench() {
 
 try {
   await invitedAtSpawn()
+  await rideDuringAcceptance()
   await gardenBench()
   for (const event of ['move', 'leave', 'change floor', 'round']) await delayedMeet(event)
   console.log('Delayed Meet follows room changes and preserves routes. Active rounds block fast travel')

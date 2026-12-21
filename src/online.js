@@ -1,5 +1,5 @@
 import { packPose, readFrame, samePose } from './pose-stream.mjs'
-import { gardenLimit } from './party-protocol.mjs'
+import { gardenLimit, inGarden } from './party-protocol.mjs'
 import { gardenBoundary } from './challenge-world.js'
 import { idleInterval, poseInterval } from './pose-clock.js'
 import { icon } from './icons.js'
@@ -54,6 +54,7 @@ export function onlineCampus(view) {
     lastPacket = 0,
     lastResponse = 0
   let lastSample,
+    withdrawn,
     boundary,
     spawning = false,
     waitingForFocus = false
@@ -92,7 +93,7 @@ export function onlineCampus(view) {
     endRound()
     banner.hidden = true
     view.remove()
-    lastSample = null
+    lastSample = withdrawn = null
     spawning = false
     lastPacket = nextPose = 0
   }
@@ -116,9 +117,27 @@ export function onlineCampus(view) {
     update()
     if (message) notify(message, 4400)
   }
+  function available(pose = view.pose()) {
+    return !actions.busy() && inGarden(pose)
+  }
+  function decline({ invitation, outgoing }) {
+    if (!outgoing) return send({ type: 'answer', invitation, accept: false })
+    if (!send({ type: 'cancel', invitation })) return false
+    // The other player may already have accepted. A late countdown
+    // for this invitation must not close a new activity or freeze input.
+    withdrawn = invitation
+    return true
+  }
+  function withdrawChallenge() {
+    if (!state.challenge || !decline(state.challenge)) return false
+    state.challenge = null
+    update()
+    return true
+  }
   function sendPose(now, force = false) {
     if (!state.me || (!force && now < nextPose)) return
     const pose = view.pose()
+    if (state.challenge && !available(pose)) withdrawChallenge()
     const unchanged = samePose(lastSample, pose)
     nextPose = now + 48
     const gap = unchanged
@@ -192,12 +211,8 @@ export function onlineCampus(view) {
         // look like fast travel just as a multiplayer round starts.
         spawning = false
         const outgoing = m.type === 'challengeSent'
-        if (actions.busy()) {
-          send(
-            outgoing
-              ? { type: 'cancel', invitation: m.invitation }
-              : { type: 'answer', invitation: m.invitation, accept: false },
-          )
+        if (!available()) {
+          decline({ invitation: m.invitation, outgoing })
           return
         }
         state.challenge = { ...m, peer: m.peer ?? m.from, outgoing, expires: performance.now() + 15000 }
@@ -211,7 +226,8 @@ export function onlineCampus(view) {
         state.challenge = null
         break
       case 'round': {
-        if (actions.busy()) {
+        if (m.invitation && m.invitation === withdrawn) return
+        if (!available()) {
           send({ type: 'cancel', invitation: m.invitation })
           return
         }
@@ -235,6 +251,7 @@ export function onlineCampus(view) {
         break
       }
       case 'result':
+        if (!state.round) return
         state.result = { ...m, prior: state.round, expires: performance.now() + 9500 }
         endRound()
         state.tab = 'campus'
@@ -410,7 +427,7 @@ export function onlineCampus(view) {
     if (!document.hidden && waitingForFocus && state.request) retryJoin(generation)
   })
   addEventListener('pagehide', () => leave())
-  const service = { state, game, view, board, send, join, leave, notify, wave, update }
+  const service = { state, game, view, board, send, join, leave, notify, wave, update, withdrawChallenge }
   update()
   return {
     board,
@@ -459,8 +476,6 @@ export function onlineCampus(view) {
       state.tab = state.me ? 'chat' : 'campus'
       actions.open('friends')
     },
-    withdrawChallenge() {
-      if (state.challenge?.outgoing) send({ type: 'cancel', invitation: state.challenge.invitation })
-    },
+    withdrawChallenge,
   }
 }

@@ -20,6 +20,17 @@ const decimal = (x, min, max) => Number.isFinite(x) && min <= x && x <= max
 const valid = (v, length) => Number.isInteger(v) && v >= 0 && v < length
 const label = (v) => typeof v === 'string' && /^[A-Z0-9. -]{0,18}$/i.test(v)
 
+export function inGarden(p) {
+  return (
+    p &&
+    !p.level &&
+    !p.room &&
+    !p.ride &&
+    !p.mode &&
+    Math.max(Math.abs(p.x), Math.abs(p.z)) <= gardenLimit
+  )
+}
+
 export function cleanPose(v) {
   if (!v || typeof v !== 'object') return null
   const { x, y, z, a, look, stride, speed, tilt, air, level, room, mode, wear, wave } = v

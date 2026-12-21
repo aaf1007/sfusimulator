@@ -171,6 +171,39 @@ test('Ending hide and seek before release immediately restores throws and nearby
   assert.equal(a.last('chat').id, b.id)
 })
 
+for (const [activity, change] of [
+  ['sitting', { mode: 2 }],
+  ['skating', { ride: 2 }],
+  ['cycling', { ride: 1 }],
+  ['flying', { mode: 1 }],
+  ['going indoors', { level: 'AQ-03' }],
+  ['leaving the garden', { z: 49.1 }],
+]) {
+  for (const role of ['runner', 'chaser']) {
+    test(activity + ' by the ' + role + ' releases both players before acceptance', () => {
+      const { a, b, c } = campus()
+      a.send({ type: 'challenge', kind: 'tag', peer: b.id })
+      const { invitation } = b.last('challenge')
+      const leaving = role === 'runner' ? b : a
+      const staying = role === 'runner' ? a : b
+      leaving.move({ ...at(1), ...change }, 200)
+      for (const player of [a, b]) {
+        assert.equal(player.user.invite, null)
+        assert.equal(player.last('challengeEnded').invitation, invitation)
+      }
+      // An answer may still be on the wire when the next challenge arrives.
+      c.send({ type: 'challenge', kind: 'hide', peer: staying.id }, 250)
+      const next = staying.last('challenge').invitation
+      b.send({ type: 'answer', accept: true, invitation }, 300)
+      assert.equal(staying.user.invite.id, next)
+      assert.equal(a.last('round'), undefined)
+      assert.equal(b.last('round'), undefined)
+      staying.send({ type: 'answer', accept: true, invitation: next }, 350)
+      assert.equal(c.last('round').invitation, next)
+    })
+  }
+}
+
 for (const reason of ['flight', 'ride', 'teleport', 'disconnect', 'blocked', 'indoors']) {
   test(reason + ' ends a chase without a winner', () => {
     const { a, b, start, walk } = campus()
