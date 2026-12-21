@@ -2,6 +2,7 @@ import * as T from 'three'
 import { addMesh, group } from './kit.js'
 import { addLight } from './illumination.js'
 import { passages } from './passages.js'
+import { exitWindow } from './windows.js'
 
 // The same uniforms update already mounted doors when the view arrives.
 const atlas = { value: null }
@@ -105,4 +106,41 @@ export function mountPassages(doors, coordinates) {
     const [x, z] = point(0, 0.537)
     addLight(x, z, 2.73, 1.891, 0.738, g.yaw)
   }
+}
+
+// Street doors have push bars on the hall side. Keep them behind the
+// player's clearance at the wall, even in the single-leaf vestibules.
+export function mountExit(exit, coordinates) {
+  const { x, z, yaw, radius, label: destination } = exit
+  const { part, label, point } = coordinates(x, z, yaw)
+  const width = radius * 2,
+    leaves = Math.round(width / 0.965),
+    leaf = width / leaves
+  const frame = 0x354049,
+    edge = 0x59636a,
+    metal = 0xc0bfb4
+  part(0, 1.198, 0.081, width + 0.135, 2.396, 0.085, frame)
+  part(0, 0.012, 0.145, width + 0.024, 0.024, 0.275, metal)
+  part(0, 2.329, 0.132, width + 0.138, 0.172, 0.163, edge)
+  exitWindow(exit, point, leaves)
+  for (let i = 0; i <= leaves; i++) {
+    const u = leaf * i - radius
+    part(u, 1.134, 0.141, 0.097, 2.246, 0.115, frame)
+    part(u + 0.038, 1.148, 0.202, 0.011, 2.185, 0.012, edge)
+    if (i === leaves) continue
+    const mid = u + leaf / 2
+    part(mid, 2.222, 0.153, leaf - 0.078, 0.084, 0.089, frame)
+    part(mid, 0.173, 0.151, leaf - 0.081, 0.283, 0.092, edge)
+    part(mid, 0.142, 0.204, leaf - 0.131, 0.187, 0.013, metal)
+    part(mid, 1.023, 0.166, leaf - 0.075, 0.142, 0.09, frame)
+    part(mid, 1.025, 0.226, leaf - 0.14, 0.077, 0.059, metal)
+    part(mid, 1.437, 0.137, leaf - 0.091, 0.033, 0.007, 0xece8d9)
+    part(mid + (i % 2 ? 1 : -1) * 0.247, 2.22, 0.22, 0.245, 0.077, 0.091, metal)
+  }
+  const sign = Math.min(2.08, width + 0.341)
+  part(0, 2.633, 0.109, sign + 0.073, 0.352, 0.16, frame)
+  label('EXIT', 0.24 - sign / 2, 2.633, 0.197, 0.48, 0.282, '#086448', '#ffffff')
+  label(destination, 0.24, 2.633, 0.197, sign - 0.48, 0.282, '#273036', '#fffdf6')
+  const [u, v] = point(0, 0.537)
+  addLight(u, v, 2.73, 1.891, 0.738, yaw)
 }

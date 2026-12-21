@@ -72,6 +72,7 @@ function westDoor() {
   const door = entry('SWH-100', 'SWH  /  9000', 75.52, court, -67.93, 0, 'single')
   door.landing = [74.651, -69.52, 0]
   door.guideName = 'Saywell west'
+  door.foyer = { x: 74.65, z: -67.66, label: 'West court' }
   door.subtitle = 'Strand Hall court · Saywell Hall'
   box(74.427, court + 1.003, -67.866, 0.155, 0.229, 0.082, steel, 'plain')
   cyl(74.427, court + 1.003, -67.812, 0.068, 0.068, 0.034, 0x24669e, 'plain', 14, 0, PI / 2)

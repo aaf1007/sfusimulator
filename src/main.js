@@ -3,6 +3,7 @@ import { countEvent } from './online-api.js'
 import { tourController } from './tour.js'
 import { campusAssets } from './assets.js'
 import { entryViews } from './thresholds.js'
+import { linkExits } from './passages.js'
 import { showRooms } from './visibility.js'
 import { updateScreens } from './boards.js'
 import { cloudAtlas } from './clouds.js'
@@ -168,6 +169,7 @@ export async function boot(progress) {
   southeast()
   technology()
   saywellWalk()
+  linkExits(indoors, entrances)
   for (const mirror of gardenMirrors) reflection(mirror, renderer, () => settings.quality)
   reflection(ballroomWindow, renderer, () => settings.quality)
   roofTerrace(indoors['TC-RF'])

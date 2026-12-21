@@ -79,6 +79,7 @@ function northLanding(entry) {
   const door = entry('AQ-02', 'AQ  /  2000', -70.752, -6, z, -PI / 2, 1)
   door.landing = [-69.23, -68.72, -PI / 2]
   door.guideName = 'AQ Halpern'
+  door.foyer = { x: -70.61, z: -68.61, label: 'Halpern', width: 1.01 }
   door.subtitle = 'Halpern Centre path · AQ 2000'
 
   cover(-76.385, -70.357, -73.456, -68.514, balcony, 0xbbb7b0, 'walkStone', 0.467)

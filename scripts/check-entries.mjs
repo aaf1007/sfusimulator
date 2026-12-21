@@ -111,6 +111,25 @@ try {
       // seats and floor controls still take priority over a shortcut out.
       if (!door.gallery) check(p.hint?.type !== 'exit', 'Immediate return during arrival')
       for (let j = 0; j < 12; j++) game.update(1 / 30, 0, { x: 0, z: 0, rise: 0, fast: false })
+      if (door.foyer) {
+        const face = p.plan.exits.find((v) => v.door === door)
+        check(p.hint?.type === 'exit', 'Missing lobby return')
+        p.yaw = face.yaw
+        // Walk back up to the inside face. Moving past the place where
+        // the player entered must still offer this particular exit.
+        const u = face.x + Math.sin(face.yaw) * 0.79,
+          v = face.z + Math.cos(face.yaw) * 0.79
+        for (let j = 0; j < 80 && Math.hypot(p.x - u, p.z - v) > 0.14; j++) {
+          p.yaw = Math.atan2(p.x - u, p.z - v)
+          game.update(1 / 30, 0, { x: 0, z: 1, rise: 0, fast: false })
+        }
+        check(Math.hypot(p.x - u, p.z - v) < 0.18, 'Obstructed foyer')
+        p.yaw = face.yaw
+        update(0.02)
+        check(p.hint?.target === door && p.hint.type === 'exit', 'Wrong street exit')
+        const pane = scene.getObjectByName('View outside')
+        check(pane?.material.map?.isRenderTargetTexture, 'Missing exterior through the glass')
+      }
       if (p.hint?.type === 'exit') game.act()
       else {
         check(['levels', 'seat', 'passage', 'shop'].includes(p.hint?.type), 'Missing return prompt')

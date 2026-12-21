@@ -14,6 +14,29 @@ let publicWindows = []
 export function clearWindows() {
   publicWindows = []
 }
+// The room plans and the street model can be metres apart. Project the
+// view through the actual outside doors from the same position relative
+// to the inside glass. Clip beyond the outer hardware.
+export function exitWindow({ door, yaw, radius, outside }, point, leaves) {
+  const [u, v] = point(0, 0.128)
+  const width = 2 * radius - 0.093,
+    h = 1.955,
+    center = 1.245
+  const panel = addMesh(new T.PlaneGeometry(width, h), opaque, group('indoors'), false, false)
+  panel.name = 'View outside'
+  panel.position.set(u, center, v)
+  panel.rotation.y = yaw
+  publicWindows.push({
+    u,
+    v,
+    center,
+    h,
+    panel,
+    outside,
+    n: leaves,
+    window: [u, v, yaw, width, 0.19, door.y],
+  })
+}
 export function commonWindow(
   F,
   x,
@@ -500,7 +523,8 @@ export function windowView(renderer, exterior, forest, water, settings, showers)
         live.map = image.texture
         project.uniforms.image.value = image.texture
       }
-      eye.position.set(x, y + elevation, z)
+      const { outside } = aperture
+      eye.position.set(outside ? outside.x + dx : x, y + elevation, outside ? outside.z + dz : z)
       if (curved) {
         image.setSize(1024, 624)
         eye.quaternion.copy(camera.quaternion)
@@ -545,11 +569,18 @@ export function windowView(renderer, exterior, forest, water, settings, showers)
       try {
         lighting(day)
         showers(true, settings.quality, eye)
-        detailRange(x, y + elevation, z, settings.quality)
-        forest(x, y + elevation, z, settings.quality)
-        water.visible = (x + 30.6) ** 2 + z ** 2 < 119 ** 2
+        const pos = eye.position
+        detailRange(pos.x, pos.y, pos.z, settings.quality)
+        forest(pos.x, pos.y, pos.z, settings.quality)
+        water.visible = (pos.x + 30.6) ** 2 + pos.z ** 2 < 119 ** 2
         renderer.setRenderTarget(image)
-        if (!curved) windowWell.set(u, v, elevation - 0.046, Math.hypot(w / 2, clearance) + 3.38)
+        if (!curved)
+          windowWell.set(
+            outside?.x ?? u,
+            outside?.z ?? v,
+            elevation - 0.046,
+            Math.hypot(w / 2, clearance) + 3.38,
+          )
         renderer.render(scene, eye)
         // The main pass must clip the outer wall. Fill the narrow depth
         // interval it omitted with the same textured ground seen outside.

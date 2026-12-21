@@ -292,6 +292,7 @@ function eastCourt() {
   const door = entry('TASC1-7000', 'TASC 1  /  7000', 287.96, court, 195.44, PI / 2, 1)
   door.landing = [283.83, 196.45, PI / 2]
   door.guideName = 'TASC 1 east'
+  door.foyer = { x: 285.53, z: 196.64, label: 'East steps' }
   door.subtitle = 'East court · Technology and Science Complex 1'
 }
 
@@ -322,6 +323,7 @@ function southCourt() {
   const door = entry('TASC2-6000', 'TASC 2  /  6000', 63.18, court, 226.901, 0, 1)
   door.landing = [60.58, 221.45, 0]
   door.guideName = 'TASC 2 south'
+  door.foyer = { x: 60.58, z: 223.3, label: 'South walk' }
   door.subtitle = 'South walk · Technology and Science Complex 2'
 }
 

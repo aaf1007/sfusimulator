@@ -6,6 +6,7 @@ import { group, scene, night, time } from './kit.js'
 import { lighting } from './sky.js'
 import { withLobby, currentFloor } from './inside.js'
 import { openDoors } from './doors.js'
+import { streetGlass } from './passages.js'
 import { showRooms } from './visibility.js'
 import { indoorUniforms } from './illumination.js'
 import { supportsHDR, reflection } from './rendering.js'
@@ -170,9 +171,8 @@ export function openings(entrances) {
     else if (level === 'HAL-01') pane = { x: -88.225, y: y + 1.373, z, w: 3.065, h: 2.551 }
     else if (w)
       pane = {
-        x: x - Math.sin(a) * 1.317,
+        ...streetGlass(door),
         y: y + (door.low ? 0.997 : 1.17),
-        z: z - Math.cos(a) * 1.317,
         w: w - 0.103,
         h: door.low ? 1.857 : 2.236,
       }

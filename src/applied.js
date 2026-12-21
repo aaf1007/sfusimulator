@@ -167,6 +167,7 @@ function east() {
   const vestibule = entry('ASB-09', 'ASB  /  9000', 230.318, level, 75.64, PI / 2, 1)
   vestibule.landing = [225, 77.25, PI / 2]
   vestibule.guideName = 'ASB northeast'
+  vestibule.foyer = { x: 229.49, z: 76.67, label: 'East walk' }
   vestibule.subtitle = 'Northeast doors · Applied Sciences Building'
   box(231.616, 1.955, 86.685, 3.97, 0.209, 6.786, 0x516369, 'skylight')
   for (let s of [-1, 1]) {
