@@ -128,14 +128,15 @@ function commons(coordinates, seats, r) {
   block(cx, 0.234, cz, 0.935, 0.436, 0.935, 0)
   spot(cx, 0, cz, 1.63, 1.63)
   kitchenette(coordinates)
-  // High table and stools along the east side of the lounge.
-  part(56.645, 1.024, -50.325, 0.802, 0.094, 2.505, birch, 'oak', 0, true)
+  // Keep the aisle between the high table and the seminar room open.
+  const counterX = 56.109
+  part(counterX, 1.024, -50.325, 0.802, 0.094, 2.505, birch, 'oak', 0, true)
   for (let j of [-1, 1]) {
-    cyl(56.645, 0.49, -50.325 + j * 0.827, 0.063, 0.063, 0.98, chrome, 'inside')
-    cyl(56.645, 0.036, -50.325 + j * 0.827, 0.261, 0.264, 0.052, chrome, 'inside', 18)
+    cyl(counterX, 0.49, -50.325 + j * 0.827, 0.063, 0.063, 0.98, chrome, 'inside')
+    cyl(counterX, 0.036, -50.325 + j * 0.827, 0.261, 0.264, 0.052, chrome, 'inside', 18)
   }
   for (let j of [-1, 0, 1]) {
-    const x = 55.926,
+    const x = counterX - 0.719,
       z = -50.325 + j * 0.803
     cyl(x, 0.69, z, 0.214, 0.218, 0.049, birch, 'oak', 18)
     cyl(x, 0.344, z, 0.033, 0.044, 0.665, chrome, 'inside')
@@ -145,7 +146,7 @@ function commons(coordinates, seats, r) {
     seats.push({ x, y: 1.402, z, angle: -PI / 2, room: r, desk: true })
   }
   workstation(coordinates(55.997, -43.92, PI), seats, r, PI, 3, 0.94)
-  seminar(coordinates, seats, r, 59.964, -51.335, 2.526, 3)
+  seminar(coordinates, seats, r, 59.79, -51.52, 2.22, 3)
   screen(coordinates(62.265, -51.862, -PI / 2), 1.28)
   part(57.533, 1.595, -52.255, 0.082, 3.191, 2.27, 0xeee8db, 'plaster', 0, true)
   part(57.533, 2.787, -50.461, 0.1, 0.808, 1.413, 0xeee8db)
@@ -214,12 +215,12 @@ export function printLab(coordinates, seats) {
 
 // These are small single-occupant rooms. Keep the desk against the exterior
 // wall, with enough clearance behind the seat to walk in through the door.
-export function readingRoom(r, F, seats) {
+export function readingRoom(r, F, seats, coordinates) {
   const { part, point } = F
   const [, , yaw, width, d] = r.fit,
     corner = r.id === '5046'
   const size = corner ? 1.157 : Math.min(1.638, width - 0.569)
-  const center = 0
+  const center = corner ? 0.21 : 0
   part(center, 0.735, 0.262, size, 0.056, 0.674, 0xd8c09c, 'oak', 0, true)
   part(center, 0.701, 0.266, size + 0.006, 0.017, 0.675, 0x625247)
   for (let s of [-1, 1]) {
@@ -229,9 +230,14 @@ export function readingRoom(r, F, seats) {
   }
   const [u, v] = point(center, 0.298)
   spot(u, 0, v, size + 0.216, 1.317, yaw)
-  const [x, z] = point(center, 0.876)
-  taskChair(F, center, 0.876, 0x475762)
-  seats.push({ x, y: 1.174, z, angle: yaw, room: r, desk: true })
+  // The window bay in 5046 is too shallow for a chair behind the
+  // desk. Sit around the end, in the wider part of the room.
+  const seatU = corner ? 1.2 : center,
+    seatV = corner ? 0.6 : 0.876
+  const [x, z] = point(seatU, seatV)
+  const angle = yaw + Math.atan2(seatU - center, seatV - 0.262)
+  taskChair(coordinates(x, z, angle), 0, 0, 0x475762)
+  seats.push({ x, y: 1.174, z, angle, room: r, desk: true })
   part(center + 0.118, 0.775, 0.374, 0.38, 0.023, 0.254, ink)
   for (let s of [-1, 1]) {
     part(center + 0.118 + s * 0.093, 0.788, 0.375, 0.181, 0.009, 0.249, 0xfffcf1)

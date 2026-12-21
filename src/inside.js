@@ -414,6 +414,8 @@ function classroom(r, F, high, look) {
   const arranged = furniture(r, coordinates, studentSeats)
   for (let [k, [v, l, h]] of rows.entries()) {
     if (arranged || h - l < 2.21) continue
+    // Leave a continuous aisle behind the single row in shallow AQ labs.
+    if (lab && d < 2) v = 0.61
     if (small && !lab) {
       if (clear((l + h) * 0.5, v, Math.min(2.31, (h - l) * 0.46)))
         desk(F, (l + h) * 0.5, v, Math.min(2.31, (h - l) * 0.46), 0, false, 0xa87848, r)
@@ -493,7 +495,7 @@ function buildRoom(r) {
   }
   if (r.type === 'single') {
     roomShell(r, 0xe4ded1, 3.01, 0, 0x726b64)
-    readingRoom(r, F, studentSeats)
+    readingRoom(r, F, studentSeats, coordinates)
     glazing(r, coordinates)
     return
   }

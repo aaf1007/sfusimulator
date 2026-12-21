@@ -1,7 +1,7 @@
 import { canUseTransportLift, transportLift, transportStopAt } from './transport-lift.js'
 import { boardIn } from './boards.js'
 import { doorBetween } from './doors.js'
-import { nearest, position } from './navigation.js'
+import { component, nearest, position } from './navigation.js'
 import { balconyAt, stadiumRoof, inSouthCorridor } from './underpasses.js'
 import { strideLength } from './gait.js'
 import { nearPassage, shrumConcourse } from './passages.js'
@@ -33,6 +33,7 @@ import {
   nearestSeat,
   arrival,
   validSpot,
+  walkGrid,
   visitRoom,
   roomName,
   landings,
@@ -547,17 +548,20 @@ export function explorer({ camera, atlas, data, walking, setFloor, outfit, setti
     const tag = head && p.plan && new V(x, head.y - seatedEye + seatedTag, z)
     const target = { x, y: deck, z }
     const room = p.plan && roomAt(x, z, p.plan)
+    // A narrow gap behind a row of desks may clear a standing player
+    // but have no route out. Use the aisle that serves the room entry.
+    const aislePart = room && component(walkGrid, p.x, p.z, 0.4)
     const landing = onSocialLanding(p.level, x, z)
     const flight = !landing && mode === 0 && currentFlight(friend)
     // A guest just beyond the search radius can still overlap a candidate.
     const guests = others.filter((q) => q !== friend && q.level === friend.level && drag(q, x, z) < 6.3)
     const crowded = guests.length > 0
     const width = 2 * (p.plan ? indoorRadius : outdoorRadius)
-    const spacing = flight ? 0.53 : 0.62
-    let visible, overDesk, faceOnly, shared, fallback
+    const spacing = flight || (crowded && room) ? 0.53 : 0.62
+    let approach, doorway, view, faceOnly, fallback
     let bestGap = -1
     for (const radius of meetingRadii({ flight, crowded, spacing })) {
-      if (radius > 3 && bestGap >= width) break
+      if (radius > 3 && (bestGap >= width || (room && view?.free))) break
       // Include the cardinal axes along narrow rows of desks or cars.
       // Refine the angular spacing if part of the row is occupied.
       const aisle = flight || radius < 2 || (crowded && !head)
@@ -569,6 +573,7 @@ export function explorer({ camera, atlas, data, walking, setFloor, outfit, setti
         const angle = start + i * step,
           u = x + radius * Math.sin(angle),
           v = z + radius * Math.cos(angle)
+        let inHall = false
         if (p.plan) {
           const clearance = radius < 2 || crowded ? 0.276 : 0.336
           // Join the same half of the flight or the adjoining landing.
@@ -583,45 +588,69 @@ export function explorer({ camera, atlas, data, walking, setFloor, outfit, setti
           } else if (landing) {
             // The lounge on the SUB stair has its own flat half-landing.
             if (!onSocialLanding(p.level, u, v) || solid(u, deck, v, clearance)) continue
-          } else if (!validSpot(u, v, clearance) || roomAt(u, v, p.plan) !== room) continue
+          } else {
+            if (!validSpot(u, v, clearance)) continue
+            if (aislePart && component(walkGrid, u, v, 0.21) !== aislePart) continue
+            const destination = roomAt(u, v, p.plan)
+            if (destination !== room) {
+              if (!crowded || !room || destination) continue
+              inHall = true
+            }
+          }
         } else {
           if (!clear(u, v, deck)) continue
           if (deck === undefined) return [u, v]
           if (!sameDeck(footing(u, v, deck), deck)) continue
         }
-        fallback ??= [u, v]
+        if (!inHall) fallback ??= [u, v]
         if (p.plan && !landing && !flight && doorBetween(u, v, x, z)) continue
+        // A guest on a different deck doesn't occupy this spot.
+        let gap = spacing
+        for (const guest of guests) {
+          const d = drag(guest, u, v)
+          if (d < gap && Math.abs(guest.y - footing(u, v, deck)) < 1.7) gap = d
+        }
+        const free = gap >= width
+        if (!free && (view?.free || doorway || gap <= bestGap)) continue
         if (head) {
           const from = { x: u, y: footing(u, v, deck), z: v }
           // Allow a desk below the sightline when every view in a
           // lecture hall is too tight for full camera clearance.
           const open = seesPoint(from, head)
           if (!open && !seesPoint(from, head, 0.16)) continue
-          faceOnly ??= [u, v]
+          if (!inHall) faceOnly ??= [u, v]
           if (tag && !seesPoint(from, tag)) continue
-          if (!open) {
-            overDesk ??= [u, v]
+          const t = Math.max(0, 1 - 0.9 / radius)
+          if (!open || !clearWalk(from, mix(u, x, t), mix(v, z, t))) {
+            if (!inHall && (!view || (free && !view.free) || (free === view.free && open && !view.open)))
+              view = { spot: [u, v], open, free }
             continue
           }
-          visible ??= [u, v]
-          const t = Math.max(0, 1 - 0.9 / radius)
-          if (!clearWalk(from, mix(u, x, t), mix(v, z, t))) continue
-        } else if (!flight && !clearWalk(target, u, v)) continue
-        // On a crowded landing prefer the widest remaining gap. A player
-        // on the floor above or below doesn't take up space here.
-        let gap = spacing
-        for (const guest of guests) {
-          const d = drag(guest, u, v)
-          if (d < gap && Math.abs(guest.y - footing(u, v, deck)) < 1.7) gap = d
+        } else if (!flight && !clearWalk(target, u, v)) {
+          // One side of a study table can fill up. A clear view across
+          // it is better than stacking players at the room entrance.
+          if (!room || inHall || !crowded || !free) continue
+          if (view && radius >= view.radius) continue
+          const from = { x: u, y: footing(u, v, deck), z: v }
+          if (seesPoint(from, new V(x, deck + 1.36, z), 0.16)) view = { spot: [u, v], radius, free }
+          continue
+        }
+        // In a full study room, wait just outside the open door if
+        // there is a clear walk to the friend and nobody can fit inside.
+        if (inHall) {
+          if (free) doorway ??= [u, v]
+          continue
         }
         if (gap >= spacing) return [u, v]
         if (gap > bestGap) {
-          shared = [u, v]
+          approach = [u, v]
           bestGap = gap
         }
       }
     }
-    return shared ?? visible ?? overDesk ?? faceOnly ?? fallback
+    if (bestGap >= width) return approach
+    if (view?.free) return view.spot
+    return doorway ?? approach ?? view?.spot ?? faceOnly ?? fallback
   }
   function meet(friend, slot, others = []) {
     // Resolve against local collision geometry. Never take a peer's
