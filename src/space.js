@@ -70,10 +70,10 @@ export function slopedBlock([x, y, z], [endX, endY, endZ], width, height = width
     block(x + dx * t, y + dy * t, z + dz * t, width, span, length + width, angle)
   }
 }
-export function railBarrier(a, b, diameter) {
+export function railBarrier(a, b, diameter, width = diameter) {
   const height = 1.33
   const centre = ([x, y, z]) => [x, y + (diameter - height) / 2, z]
-  slopedBlock(centre(a), centre(b), diameter, height)
+  slopedBlock(centre(a), centre(b), width, height)
 }
 export function floor(x, z, w, d, y, dx = 0, dz = 0, thickness = 0, { secondary = false } = {}) {
   put(x, z, w, d, { x, z, w: w / 2, d: d / 2, y, dx, dz, thickness, secondary })
