@@ -2,6 +2,14 @@ import * as T from 'three'
 import { group, mat } from './kit.js'
 import { clamp, crossesBox, inPolygon } from './space.js'
 
+// Single doors drawn opening into the corridor. The sign selects the
+// jamb along the room wall, before rotating the leaf about its hinge.
+const corridorHinges = new Map([
+  ['RCB 5118', 1],
+  ['RCB 5120', 1],
+  ['RCB 5125', -1],
+])
+
 const cube = new T.BoxGeometry()
 const glaze = new T.MeshBasicMaterial({
   color: 0x88c9d6,
@@ -40,19 +48,24 @@ export function mountDoors(plan) {
                 ? 0xd5973e
                 : paint
       const single = w <= 0.58
-      for (let side of single ? [-1] : [-1, 1]) {
-        const depth = single ? 2 * w - 0.118 : w - 0.077,
+      const outward = single && corridorHinges.get(`${r.b} ${r.id}`)
+      // In the recessed openings the leaf must clear the return wall.
+      const hinge = outward ? w - 0.045 : w
+      for (const side of single ? [outward || -1] : [-1, 1]) {
+        const depth = single ? w + hinge - 0.118 : w - 0.077,
           wid = Math.min(0.213, depth * 0.346)
         const center = depth * 0.613,
           left = center - wid * 0.5,
           right = center + wid * 0.5
         const angle = Math.sin(a),
           c = Math.cos(a)
-        const leaf = { side, depth, hx: x + c * side * w, hz: z - angle * side * w, items: [] }
+        const leaf = { side, depth, hx: x + c * side * hinge, hz: z - angle * side * hinge, items: [] }
         // Use the inside sweep where the survey outline has enough return.
         const xx = x + c * side * (w - 0.157) - angle * depth * 0.77,
           zz = z - angle * side * (w - 0.157) - c * depth * 0.77
-        leaf.direction = Math.min(r.fit[3], r.fit[4]) > 4.21 && inPolygon(xx, zz, r.p) ? -1 : 1
+        const hasRoom = Math.min(r.fit[3], r.fit[4]) > 4.21 && inPolygon(xx, zz, r.p)
+        // Stop a recessed door just before the handle hits the jamb.
+        leaf.sweep = outward ? 1.555 : hasRoom ? -1.581 : 1.581
         function part(u, y, v, width, h, d, color = wood, material = 'veneer') {
           if (!pieces.has(material)) pieces.set(material, [])
           const data = pieces.get(material)
@@ -114,7 +127,7 @@ function opening(door, x, z) {
   return t * t * (3 - 2 * t)
 }
 function leafAngle(door, leaf, t) {
-  return door.a + leaf.direction * leaf.side * t * 1.581
+  return door.a + leaf.sweep * leaf.side * t
 }
 
 // Door leaves swing as the player approaches. Test the view at the new
