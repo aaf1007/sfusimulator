@@ -320,7 +320,32 @@ try {
       check('portico clearance', x, space.solid(x, y, z, space.outdoorRadius), false)
       check('glazed roof', x, roof > 10 && roof < 11.5, true)
     }
-    const custom = new Set(['737379800', '1039764755', '1575167805', '737404600', ...exchangeShelters])
+    // The west canopy spans the garden walk. Only the four round columns
+    // between the doors reach the ground. The outer corners stay clear.
+    for (const z of [-112.7, -106.06, -99.5, -92.98]) {
+      const x = 230.88
+      check('garden column', z, space.solid(x, space.floorAt(x, z), z, 0.06), true)
+    }
+    // The southern walk starts along the curb of the reflecting pool.
+    const rim = space.floorAt(226, -97.02)
+    check('pool curb', 226, space.solid(226, rim, -97.02, space.outdoorRadius), true)
+    check('beside pool', 226, space.solid(226, rim, -97.02, 0.15), false)
+    for (const z of [-110.57, -103.26, -97.02]) {
+      for (let x = z > -98 ? 226.1 : 226; x <= 236.01; x += 0.1) {
+        const y = space.floorAt(x, z)
+        check('Blusson garden approach', [x, z], space.solid(x, y, z, space.outdoorRadius), false)
+        const ceiling = space.overheadHeight(x, y, z, 0.03)
+        if (x >= 227.5) check('garden skylight', [x, z], ceiling > 9.5 && ceiling < 11.3, true)
+      }
+    }
+    const custom = new Set([
+      '737379800',
+      '1039764755',
+      '1575167805',
+      '737404600',
+      '738689798',
+      ...exchangeShelters,
+    ])
     for (const [id, , type, , [ring]] of data.b) {
       if (type !== 'roof' || custom.has(id)) continue
       for (const [x, z] of ring) {

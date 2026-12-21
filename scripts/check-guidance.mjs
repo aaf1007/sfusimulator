@@ -450,7 +450,7 @@ try {
     const blu = atlas.index.get('room/BLU-100/BLU/9920')
     for (const sign of [1, -1]) {
       guide.reset()
-      game.go({ x: 232.99, z: sign > 0 ? -110.57 : -97.02, yaw: sign > 0 ? Math.PI : 0 })
+      game.go({ x: 235.45, z: sign > 0 ? -110.57 : -97.02, yaw: sign > 0 ? Math.PI : 0 })
       const seen = new Set()
       for (let i = 0; i < 137; i++) {
         now += 1000 / 24

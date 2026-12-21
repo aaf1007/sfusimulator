@@ -127,9 +127,9 @@ export function buildings(data, heights) {
       : (overrides[id] ?? Math.max(base + 2.91, height ? height[0] : base + (levels || 2) * 3.43))
     const roof = profile?.roof ?? eaves
     const roofTint = rand(0.82, 1.13)
-    // Blusson has one high glazed canopy. Skip the mapped roof after
-    // sampling its finish so later buildings keep their colours.
-    if (id === '737404600') continue
+    // Both Blusson canopies have their own glass, supports and clearances.
+    // Sample the mapped finish first so later buildings keep their colours.
+    if (id === '737404600' || id === '738689798') continue
     const upper =
       over || house || !height
         ? []

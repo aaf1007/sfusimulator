@@ -261,6 +261,54 @@ function terraces() {
   box(x, h - 0.63, mid, width, 1.127, span + 0.12, concrete, 'aggregate', 0, angle)
   slab(x, lowest, -100.579, 3.858, 5.852, concrete, 'tile', 0.187)
 }
+// The three garden entrances sit between four columns. The eave is
+// cantilevered over the path, with no posts at the corners of the glass.
+const gardenFacade = 237.42
+function gardenCanopy() {
+  const west = 227.16,
+    north = -115.43,
+    south = -90.45
+  const width = gardenFacade - west,
+    depth = south - north
+  const x = (west + gardenFacade) / 2,
+    z = (north + south) / 2
+  const white = 0xe2e4df,
+    edge = 0xbac3c2
+  const column = 230.88,
+    top = 9.984
+  for (const v of [-112.7, -106.06, -99.5, -92.98]) {
+    const y = (lowest + top) / 2,
+      height = top - lowest
+    cyl(column, y, v, 0.148, 0.148, height, white, 'plain', 12)
+    block(column, y, v, 0.296, height, 0.296)
+    cyl(column, lowest + 0.058, v, 0.175, 0.175, 0.116, edge)
+    cyl(column, top - 0.07, v, 0.191, 0.191, 0.14, edge)
+    box(x, top + 0.168, v, width, 0.336, 0.168, white, 'plain')
+  }
+  // Angled metal sunshades run in rows under the transparent panels.
+  // The north bank has a raised section above the continuous front beam.
+  const pitch = depth / 23
+  for (let i = 0; i <= 23; i++) {
+    const v = north + pitch * i
+    box(x, 10.338, v, width, 0.152, 0.055, edge, 'plain')
+    if (i < 23) box(x, 10.159, v + pitch / 2, width, 0.048, 0.636, white, 'plain', 0, 0.424)
+  }
+  const rails = [west + 0.095, column, 234.12, gardenFacade - 0.09]
+  for (const u of rails) {
+    box(u, 10.456, z, 0.185, 0.306, depth + 0.082, white, 'plain')
+    box(u, 10.626, z, 0.198, 0.043, depth + 0.093, edge, 'plain')
+  }
+  const joint = north + 9 * pitch
+  box(x, 10.448, (joint + south) / 2, width, 0.038, south - joint, 0x98bbc6, 'skylight')
+  box(x, 10.958, (north + joint) / 2, width, 0.038, joint - north, 0x98bbc6, 'skylight')
+  for (const v of [north, joint]) box(x, 10.741, v, width, 0.502, 0.094, white, 'plain')
+  for (let i = 0; i <= 9; i++) {
+    box(x, 10.891, north + pitch * i, width, 0.126, 0.065, silver, 'plain')
+  }
+  for (const u of rails) {
+    box(u, 10.798, (north + joint) / 2, 0.115, 0.374, joint - north, edge, 'plain')
+  }
+}
 const black = 0x363d40
 function courtyard(water) {
   terraces()
@@ -326,23 +374,9 @@ function courtyard(water) {
     }
   }
   slab(144.417, lowest, -109.594, 4.19, 4.524, concrete, 'tile', 0.218)
-  slab(230.171, lowest, -103.334, 9.359, 19.252, concrete, 'tile', 0.224)
+  slab(231.454, lowest, -102.923, 11.94, 22.12, concrete, 'tile', 0.224)
   slab(222.604, lowest, -103.125, 6.072, 2.024, concrete, 'tile', 0.222)
-  // Timber pergola and its grid of skylights.
-  for (let i = 0; i < 7; i++) {
-    const u = 226.371 + i * 1.425
-    for (let z of [-114.957, -109.073, -103.104, -97.104, -91.192]) {
-      if (i % 3 !== 0 || Math.abs(z + 103.104) < 0.46 || (i === 3 && z < -94 && z > -114)) continue
-      wall(u, 2.868, z, 0.189, 7.91, 0.193, steel, 'plain')
-    }
-    box(u, 6.879, -103.1, 0.153, 0.566, 25.417, wood, 'cedar')
-  }
-  for (let k = 0; k <= 44; k++) {
-    const z = -115.39 + k * 0.567
-    box(230.533, 7.239, z, 9.288, 0.195, 0.086, offWhite, 'plain')
-    if (k % 11 === 0) box(230.533, 6.534, z, 8.941, 0.364, 0.237, steel, 'plain')
-  }
-  box(230.46, 7.36, -102.931, 9.181, 0.024, 24.962, 0x6d8e93, 'clearRail')
+  gardenCanopy()
   // The staggered terraces along the south edge double as places to sit.
   for (const [x, z] of [
     [151.74, -86.796],
@@ -434,7 +468,7 @@ export function arts(water) {
   range(124.04, 173.409, -83.998, -67.947, 2, 7.534, 'NSw')
   range(173.3, 192.676, -86.161, -67.942, 2, 7.883, 'NSe')
   range(202.238, 275.716, -135.986, -118.939, 3, 11.524, 'nSew')
-  range(234.937, 271.128, -119.046, -85.756, 3, 11.438, 'We', false)
+  range(gardenFacade, 271.128, -119.046, -85.756, 3, 11.438, 'We', false)
   range(202.37, 254.58, -86.09, -68.021, 3, 11.578, 'NSew')
   range(254.503, 278.12, -86.769, -77.72, 3, 11.47, 'NSe', false)
   equipment()
@@ -452,7 +486,7 @@ export function arts(water) {
   entry('SWH-100', 'Saywell Hall', 142.886, lowest, -109.62, PI / 2, 2)
   entry('BLU-200', 'Blusson Hall', 254.991, lobby, -73.31, PI / 2, 2)
   for (const z of [-103.26, -110.57, -97.02])
-    entry('BLU-100', 'Blusson Hall', 234.448, lowest, z, -PI / 2, 2)
+    entry('BLU-100', 'Blusson Hall', gardenFacade - 0.489, lowest, z, -PI / 2, 1)
   entry('BLU-100', 'Blusson Hall', 242.39, lowest, -136.531, PI, 2)
   const northDoor = entry('SWH-100', 'Saywell Hall  /  North', 139.7, lowest, -136.32, PI, 2)
   northDoor.guideName = 'Saywell north'
