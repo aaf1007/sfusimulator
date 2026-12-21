@@ -54,6 +54,8 @@ const pi = PI,
   delta = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b))
 const eye = 1.602
 const followHeight = 1.27
+// A pillar passed mid-turn frees the arm at once. Let it out gradually.
+const releaseSpeed = 16
 const indoorRadius = 0.244
 const ease = (a, b, k, dt) => mix(a, b, 1 - Math.exp(-k * dt))
 const viewDir = new V(),
@@ -185,6 +187,8 @@ export function explorer({ camera, atlas, data, walking, setFloor, outfit, setti
     camY = 0,
     pitchLimit = -Math.PI / 2,
     step = 0.5,
+    lastOrbit = null,
+    turnRate = 0,
     focusSeat
   // The north-side footprints include open-air terraces, long overhangs
   // and underpasses. Use the walls and deck heights when landing there.
@@ -1115,7 +1119,10 @@ export function explorer({ camera, atlas, data, walking, setFloor, outfit, setti
   }
   function cameraUpdate(dt) {
     // Ease back behind the player as soon as they turn or move away.
-    if (p.mode !== 'third') shoulder = meetingLift = 0
+    if (p.mode !== 'third') {
+      shoulder = meetingLift = 0
+      lastOrbit = null
+    }
     if ((shoulder || meetingLift) && (p.speed > 0.01 || p.yaw !== meetingYaw)) {
       meetingYaw = null
       shoulder = Math.abs(shoulder) < 0.001 ? 0 : ease(shoulder, 0, 12, dt)
@@ -1150,13 +1157,22 @@ export function explorer({ camera, atlas, data, walking, setFloor, outfit, setti
         pitch = Math.max(pitch, pitchLimit)
       }
       const orbit = p.yaw + shoulder
+      // Smooth the swing of the view over a few frames so uneven mouse
+      // events do not pump the arm. A flick is over before it can be
+      // anticipated, and a settling update (dt 1) has no history.
+      if (dt > 0 && dt < 1 && lastOrbit !== null) {
+        const rate = clamp(delta(orbit, lastOrbit) / dt, -TAU, TAU)
+        turnRate = ease(turnRate, rate, 20, dt)
+      } else if (dt) turnRate = 0
+      lastOrbit = orbit
       viewDir.set(Math.sin(orbit) * Math.cos(pitch), -Math.sin(pitch), Math.cos(orbit) * Math.cos(pitch))
       const d = cameraDistance(focus, viewDir, indoor?.reach ?? p.zoom, 0.44, {
         stairs: indoor?.proximity,
         dt,
+        turn: turnRate,
         following: p.plan ? null : p,
       })
-      p.distance = Math.min(d, ease(p.distance, d, 10, dt))
+      p.distance = Math.min(d, p.distance + releaseSpeed * dt, ease(p.distance, d, 10, dt))
       camera.position.copy(focus).addScaledVector(viewDir, p.distance)
       if (indoor?.proximity) {
         const lift = stairOffset(indoor, p.distance)

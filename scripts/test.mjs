@@ -13,6 +13,7 @@ const checks = [
   'check-outdoor-seats',
   'check-campus',
   'check-traversal',
+  'check-camera',
   'check-directions',
   'check-places',
   'check-controls',
