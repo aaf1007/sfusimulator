@@ -20,11 +20,15 @@ try {
       axes: [0, 0, 0, 0],
       buttons: Array.from({ length: 16 }, () => ({ pressed: false })),
     }
-    const other = { ...pad, index: 2, buttons: pad.buttons.map(() => ({ pressed: false })) }
+    const other = {
+      ...pad,
+      index: 2,
+      axes: [...pad.axes],
+      buttons: pad.buttons.map(() => ({ pressed: false })),
+    }
     Object.defineProperty(navigator, 'getGamepads', {
       value: () => [null, pad.connected ? pad : null, other.connected ? other : null],
     })
-    other.connected = false
     const tick = (button, pressed = true) => {
       if (button !== undefined) pad.buttons[button].pressed = pressed
       update(1 / 30)
@@ -34,14 +38,17 @@ try {
       if (!ok) throw Error('Controller failed at ' + label)
       checks.push(label)
     }
-    tick(0)
     tick()
-    check(ui.active() && p.grounded, 'play from slot 1 without jumping')
+    other.buttons[0].pressed = true
+    tick()
+    tick()
+    check(ui.active() && p.grounded, 'play from slot 2 with an idle pad in slot 1 without jumping')
     const key = () => document.querySelector('.interact kbd').innerText
     const help = document.querySelector('.instructions')
     check(help.innerText.toLowerCase().includes('left stick'), 'controller hints from the first button')
     check(key() === 'X', 'interact key after controller start')
-    tick(0, false)
+    other.connected = false
+    tick()
     tick(9)
     tick()
     check(ui.paused() && document.querySelector('#finder'), 'Start opens the map once')
@@ -89,6 +96,26 @@ try {
     tick()
     pad.connected = true
     tick()
+    // Both connected. The last deliberate movement owns the camera.
+    const original = p.yaw
+    other.axes[2] = 0.63
+    tick()
+    const turn = p.yaw
+    check(turn !== original, 'second controller turns while first is idle')
+    pad.axes[2] = -0.63
+    tick()
+    check(Math.abs(p.yaw - original) < 1e-6, 'opposite turn takes over without adding both sticks')
+    pad.axes.fill(0)
+    tick()
+    check(Math.abs(p.yaw - original) < 1e-6, 'held stick cannot recapture a released camera')
+    other.axes.fill(0)
+    other.buttons[9].pressed = true
+    tick()
+    check(ui.paused(), 'second controller opens the map')
+    tick(1)
+    tick(1, false)
+    check(ui.active(), 'first controller closes it while the other still holds Start')
+    other.buttons[9].pressed = false
     const yaw = p.yaw
     pad.axes = [0, 0, 0.1, 0.1]
     tick()
