@@ -742,7 +742,9 @@ export function explorer({ camera, atlas, data, walking, setFloor, outfit, setti
     cameraUpdate(0)
   }
   function act(guide) {
-    if (!p.hint) return false
+    // An invitation can be accepted between displaying a bench prompt
+    // and pressing E. Sitting would forfeit the round for both players.
+    if (p.competing || !p.hint) return false
     const { type, target } = p.hint
     if (type === 'rent') return mount(p, 1)
     if (type === 'dismount') return mount(p, 0)
@@ -769,6 +771,7 @@ export function explorer({ camera, atlas, data, walking, setFloor, outfit, setti
   }
   function updateHint() {
     p.hint = null
+    if (p.competing) return
     if (p.mode === 'fly') {
       p.hint = { type: 'land', text: 'Land here' }
       return
@@ -843,7 +846,7 @@ export function explorer({ camera, atlas, data, walking, setFloor, outfit, setti
       return
     }
     p.hint = outdoorInteraction(p)
-    if (!p.challenge && !p.competing && rackNearby(p)) p.hint = { type: 'rent', text: 'Ride a bicycle' }
+    if (!p.challenge && rackNearby(p)) p.hint = { type: 'rent', text: 'Ride a bicycle' }
   }
   function move(x, z, radius) {
     if (x < west || x > east || z < north || z > south) return false

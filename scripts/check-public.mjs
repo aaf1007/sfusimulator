@@ -1,6 +1,7 @@
 // Two guest browsers using the published UI, plus an independent bystander.
 // Only the game server's messages are observed. No QA hooks exist in this build.
 import assert from 'node:assert/strict'
+import { setTimeout as delay } from 'node:timers/promises'
 import { launch } from './browser.mjs'
 import { unpackPose, readFrame } from '../src/pose-stream.mjs'
 import { Player, pond, site } from './online-client.mjs'
@@ -71,6 +72,18 @@ async function visitor(touch) {
   return { page, el, click, button, see, wait, choose, game, eventRequests }
 }
 
+async function acceptInvitation(player) {
+  for (let i = 0; i < 100; i++) {
+    const offer = player.messages.findLast((m) => m.type === 'challenge')
+    if (offer) {
+      player.send({ type: 'answer', invitation: offer.invitation, accept: true })
+      return
+    }
+    await delay(60)
+  }
+  throw Error('No invitation delivered to ' + player.identity.name)
+}
+
 // A public player can move, leave, or accept a Tag invitation while a
 // building is loading. Delay the actual room download across each event.
 async function delayedMeet(event) {
@@ -121,8 +134,7 @@ async function delayedMeet(event) {
       pose = pond
       await wait(() => net.frames.at(-1)?.peers[0]?.pose.level === '')
     } else {
-      const { invitation } = racer.messages.findLast((m) => m.type === 'challenge')
-      racer.send({ type: 'answer', accept: true, invitation })
+      await acceptInvitation(racer)
       await wait(() => net.rounds.length === 1)
       await dialog.waitFor({ state: 'detached' })
     }
@@ -167,7 +179,46 @@ async function delayedMeet(event) {
   }
 }
 
+// The first guest meets the runner on the garden walk by the west
+// bench of the Blue Pyramid. A stale sit action would cancel the chase.
+async function gardenBench() {
+  const { page, click, button, see, el, wait, choose } = await visitor(false)
+  const runner = new Player()
+  let updates
+  try {
+    await click('.online-start')
+    await button('Join public campus')
+    await see('.cloud-party', '1 / 8')
+    await runner.enter({ mode: 'public' })
+    const pose = { ...pond, x: 22.35, y: 0.882, z: -32.09 }
+    updates = setInterval(() => runner.send({ type: 'pose', pose }), 180)
+    await wait(() => Math.abs(net.frames.at(-1)?.peers[0]?.pose.x - 22.35) < 0.01)
+    await choose(runner.identity.name)
+    await button('Meet')
+    await see('.interact', 'Sit on bench')
+    await choose(runner.identity.name)
+    await button('Tag')
+    await see('.match-banner', 'Waiting')
+    await acceptInvitation(runner)
+    await wait(() => net.rounds.length === 1)
+    await page.keyboard.press('e')
+    await el('.interact').waitFor({ state: 'hidden' })
+    await click('.match-banner')
+    await button('End round')
+    await wait(() => net.results.length === 1)
+    assert.equal(await page.evaluate(() => net.results[0].reason), 'Round cancelled')
+    await see('.interact', 'Sit on bench')
+    await page.keyboard.press('e')
+    await see('.interact', 'Stand up')
+  } finally {
+    clearInterval(updates)
+    runner.leave()
+    await page.context().close()
+  }
+}
+
 try {
+  await gardenBench()
   for (const event of ['move', 'leave', 'change floor', 'round']) await delayedMeet(event)
   console.log('Delayed Meet follows room changes and preserves routes. Active rounds block fast travel')
   const a = await visitor(false),
