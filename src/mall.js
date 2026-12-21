@@ -214,8 +214,10 @@ function south() {
   }
   for (let i = 0; i <= 16; i++) {
     const x = -219.2 + i * 5.37
-    if (Math.min(Math.abs(x + 145.17), Math.abs(x + 202)) > 3.815)
-      wall(x, -3.02, 16.64, 0.69, 4.2, 0.89, stone)
+    if (Math.min(Math.abs(x + 145.17), Math.abs(x + 202)) <= 3.815) continue
+    // At the open end the gallery extends over the last pier.
+    const top = i === 16 ? -3.077 : -0.92
+    wall(x, (top - 5.12) / 2, 16.64, 0.69, top + 5.12, 0.89, stone)
   }
   box(-176, 0.07, 17.56, 91, 0.81, 4.81, stone)
   for (let i = 0; i <= 7; i++) {

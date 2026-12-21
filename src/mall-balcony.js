@@ -92,13 +92,30 @@ function mallEntrance(z) {
   sign('↑↓   TC elevator   ↑', x + 0.171, base + 2.607, z, 3.21, 0.433, PI / 2, '#33373a')
 }
 
+function gallerySection({ start, end, centre, width, offset }, previous) {
+  const mid = (start + end) / 2,
+    length = end - start
+  slab(mid, balconyLevel, centre, length, width, 0xbdb9b2, 'deckTile', 0.389, { secondary: true })
+  box(mid, balconyLevel - 0.39, centre, length, 0.026, width - 0.026, 0xb4ada4, 'soffit')
+  for (const side of [-1, 1]) {
+    const z = centre + side * offset
+    box(mid, balconyLevel - 0.151, z, length, 0.519, 0.278, stone, 'aggregate')
+    box(mid, balconyLevel - 0.297, z, length, 0.043, 0.305, shade, 'aggregate')
+    parapet(mid, z, length, 0.22)
+    // Turn the parapet back to the adjoining wall at each setback.
+    if (previous) {
+      const join = previous.centre + side * previous.offset
+      parapet(start, (z + join) / 2, 0.22, Math.abs(z - join) + 0.22)
+    }
+  }
+}
+
 export function mallBalcony() {
-  for (const { side, west, east } of mallWalks) {
-    const z = axis + 14.81 * side,
-      inner = z - 1.94 * side,
-      outer = z + 1.94 * side
+  for (const { side, west, sections } of mallWalks) {
+    const { centre: z, offset, width } = sections[0]
+    const inner = z - offset * side,
+      outer = z + offset * side
     stairs(side)
-    const start = -247.5
     if (side > 0) {
       plinth(-249.65, z - 1.52, 4.3, 1.06, balconyLevel)
       slab(-249.65, balconyLevel, z + 0.53, 4.3, 3.04, 0xbdb9b2, 'deckTile', 0.389, { secondary: true })
@@ -107,14 +124,7 @@ export function mallBalcony() {
       wall(-251.56, -4.573, outer - 0.18, 0.404, 2.953, 0.562, stone, 'aggregate')
       mallEntrance(z)
     } else plinth((-251.8 + west) / 2, z, west + 251.8, 4.1, balconyLevel)
-    const mid = (start + east) / 2,
-      length = east - start
-    slab(mid, balconyLevel, z, length, 4.1, 0xbdb9b2, 'deckTile', 0.389, { secondary: true })
-    box(mid, balconyLevel - 0.39, z, length, 0.026, 4.074, 0xb4ada4, 'soffit')
-    for (const v of [inner, outer]) {
-      box(mid, balconyLevel - 0.151, v, length, 0.519, 0.278, stone, 'aggregate')
-      box(mid, balconyLevel - 0.297, v, length + 0.014, 0.043, 0.305, shade, 'aggregate')
-    }
+    for (const [index, section] of sections.entries()) gallerySection(section, sections[index - 1])
     // Both sides of the exposed end have the same closely spaced piers.
     for (let i = 0; i < 4; i++) {
       const x = -246.52 + i * 6.72
@@ -126,15 +136,13 @@ export function mallBalcony() {
       box(x + 2.33, -3.112, z, 1.631, 0.06, 0.244, steel)
       box(x + 2.33, -3.148, z, 1.462, 0.032, 0.173, 0xffecd0, 'lit')
     }
-    parapet(-251.69, z, 0.22, 4.1)
+    parapet(-251.69, z, 0.22, width)
     parapet(-251.475, inner, 0.65, 0.22)
-    parapet((-248.19 + east) / 2, inner, east + 248.19, 0.22)
-    parapet((-251.8 + east) / 2, outer, east + 251.8, 0.22)
-    if (side < 0) parapet(east - 0.111, z, 0.222, 4.1)
-    else {
-      // Short returns close the offset to the slightly wider AQ walk.
-      parapet(east, 12.798, 0.22, 0.708)
-      parapet(east, 16.848, 0.22, 1.038)
+    parapet(-247.845, inner, 0.69, 0.22)
+    parapet(-249.65, outer, 4.3, 0.22)
+    if (side < 0) {
+      const last = sections.at(-1)
+      parapet(last.end - 0.111, last.centre, 0.222, last.width)
     }
   }
 }

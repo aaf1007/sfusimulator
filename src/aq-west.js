@@ -1,7 +1,15 @@
 // West stair, looking uphill from Freedom Square. X is the long axis of
 // the mall. The bearings of the landing strips come from the orthophoto.
 import { PI, box, wall, slab, stair, sign, seedFor, spot, beam, handrail } from './kit.js'
-import { block } from './space.js'
+import { block, floor, outdoorRadius } from './space.js'
+import {
+  balconyLevel,
+  galleryCentre,
+  galleryEnd,
+  galleryRail,
+  galleryStart,
+  galleryWidth,
+} from './underpasses.js'
 import { deciduous } from './garden.js'
 import { planter } from './mall-court.js'
 
@@ -94,24 +102,29 @@ function northLanding(entry) {
 }
 
 function sideGallery(s, entry) {
-  const z = axis + s * 15.694
+  const z = galleryCentre(s)
   // Recess the 2000-level doors under the two side walks. Only the
   // exposed upper terrace and the lower approach use the same plan.
   cover(-95, -89.031, axis + s * 13.83 - 2.981, axis + s * 13.83 + 2.981, -6)
   const portal = axis + s * 13.488
   wall(-88.861, -4.669, axis + s * 14.684, 0.34, 3.536, 7.451, 0x475159, 'glass')
   entry('AQ-02', 'AQ   /   2000', -89.122, -6, portal, -PI / 2, 1)
-  const start = -129.994,
-    end = -89.021,
+  const start = galleryStart,
+    end = galleryEnd,
     len = end - start
-  slab((start + end) * 0.5, -2.688, z, len, 4.365, 0xbdb9b2, 'deckTile', 0.464)
-  box((start + end) * 0.5, -3.069, z, len, 0.178, 4.332, 0xded8cd, 'soffit')
-  for (let v of [13.594, 17.81]) {
-    const q = axis + s * v
+  // Walkers use the whole slab. Keep only the clear strip between the
+  // parapets on the upper grid, so the narrow path under the north rail
+  // still reaches the two western openings beside the Library.
+  const mid = (start + end) / 2
+  slab(mid, balconyLevel, z, len, galleryWidth, 0xbdb9b2, 'deckTile', 0.464, { secondary: true })
+  const halfRail = 0.125
+  floor(mid, z, len, 2 * (galleryRail - halfRail - outdoorRadius), balconyLevel)
+  box((start + end) * 0.5, -3.069, z, len, 0.178, galleryWidth - 0.033, 0xded8cd, 'soffit')
+  for (const q of [z - galleryRail, z + galleryRail]) {
     box((start + end) * 0.5, -2.899, q, len, 0.658, 0.294, stone, 'aggregate')
     box((start + end) * 0.5, -2.504, q, len, 0.131, 0.36, edge, 'aggregate')
     // Keep the cap above a full jump, including the motor's toe clearance.
-    parapet((start + end) / 2, q, len, 0.219, -2.63, 0.842)
+    parapet(mid, q, len, 2 * halfRail, -2.63, 0.9)
   }
   for (let j = 0; j < 11; j++) {
     const x = start + ((j + 0.115) * len) / 10.85
@@ -125,11 +138,11 @@ function sideGallery(s, entry) {
       box(x + 1.14, -3.189, z, 1.583, 0.084, 0.374, 0x62605d, 'plain')
       box(x + 1.14, -3.241, z, 1.447, 0.024, 0.172, 0xfff0d2, 'lit')
     }
-    box(x, -2.219, axis + s * 13.474, 0.025, 0.701, 0.034, 0x958e81, 'plain')
+    box(x, -2.219, z - s * (galleryRail + 0.134), 0.025, 0.701, 0.034, 0x958e81, 'plain')
   }
   // The north walk ends at the Library overlook. Its opposite number
   // continues west along the viewing balcony.
-  if (s < 0) parapet(start + 0.11, z, 0.22, 4.365, -2.63, 0.842)
+  if (s < 0) parapet(start + 0.11, z, 0.25, galleryWidth, -2.63, 0.9)
   // The raised walk beside the court is a storey lower than the
   // top of the return stairs. Seven risers take it up into the AQ.
   const wing = axis + s * 43.981
@@ -176,7 +189,7 @@ function sideGallery(s, entry) {
   const face = axis + s * stairOffset
   wall(-84.973, -8.352, axis + s * 16.877, 8.157, 10.853, 6.289, 0xa89f91, 'aggregate')
   cover(-89.032, a + 0.018, face - 2.442, face + 2.442, terrace, stone, 'deckTile', 0.553)
-  cover(-89.032, a + 0.018, z - 2.39, z + 2.39, terrace, stone, 'deckTile', 0.518)
+  cover(-89.032, a + 0.018, z - galleryWidth / 2, z + galleryWidth / 2, terrace, stone, 'deckTile', 0.518)
   wall(-87.341, -4.482, axis + s * 18.885, 3.299, 3.058, 2.574, 0xaaa095, 'aggregate')
   parapet(-85.021, axis + s * 19.886, 8.034, 0.237, terrace, 0.945)
   // These steps rest on solid concrete all the way to the lower court.

@@ -12,7 +12,7 @@ try {
   await page.waitForFunction(() => window.ready, null, { timeout: 90000 })
   await page.locator('[data-act=start]').click()
   const result = await page.evaluate(async () => {
-    const { underpasses, clearance } = await import('/src/underpasses.js')
+    const { underpasses, clearance, galleryCentre, galleryRail } = await import('/src/underpasses.js')
     const { game, space, camera } = window.qa
     window.qa.manual = true
     const { p } = game
@@ -489,10 +489,10 @@ try {
     for (const side of [-1, 1]) {
       for (const edge of [-1, 1]) {
         const direction = side * edge
-        const rail = -0.553 + side * (edge < 0 ? 13.594 : 17.81)
+        const rail = galleryCentre(side) + direction * galleryRail
         for (const hz of [24, 60, 90, 165, 240]) {
           const dt = 1 / hz
-          game.go({ x: -115.5, z: -0.553 + side * 15.694, yaw: direction > 0 ? Math.PI : 0 })
+          game.go({ x: -115.5, z: galleryCentre(side), yaw: direction > 0 ? Math.PI : 0 })
           for (let i = 0; i < Math.round(hz * 0.54); i++) tick(1, true, dt)
           game.jump()
           for (let i = 0; i < hz; i++) {
@@ -516,6 +516,8 @@ try {
       [-145.17, 12.5, 'Below balcony'],
       [-171, 14.5, 'Below balcony'],
       [-226, -15, 'Below balcony'],
+      [-127.5, -18.5, 'Below balcony'],
+      [-124, -18.5, 'Below balcony'],
       [-486.9, -32, 'Under footbridge'],
       [-115.5, 14.5, 'Upper level'],
       [-103, -16, 'Upper level'],
@@ -554,12 +556,29 @@ try {
       for (let i = 0; i < 530; i++) tick(1, true, 1 / 24)
       if (side * (p.x - start) < 145 || p.y !== balcony.y)
         issues.push({ cause: 'balcony interrupted', x: p.x, y: p.y })
-      for (const x of [-235, -202, -177.5, -146, -130.5]) {
-        game.go({ x, y: balcony.y, z: balcony.z, yaw: side > 0 ? Math.PI : 0 })
+      // Check both limits of the open walks against the measured rail
+      // positions. The covered section remains narrower beside the piers.
+      for (const [x, z, inner, outer] of [
+        [-235, 15, 12.8, 17.75],
+        [-202, 14.5, 12.56, 16.44],
+        [-177.5, 14.5, 12.56, 16.44],
+        [-146, 14.5, 12.56, 16.44],
+        [-133.28, 15, 12.8, 17.75],
+        [-130.5, 15, 12.8, 17.75],
+        [-115.5, 15, 12.8, 17.75],
+        [-235, -16, -18.85, -13.9],
+        [-115.5, -16, -18.85, -13.9],
+      ]) {
+        game.go({ x, y: balcony.y, z, yaw: side > 0 ? Math.PI : 0 })
         game.jump()
         for (let i = 0; i < 48; i++) tick(1, true, 1 / 24)
-        if (blocked() || !p.grounded || p.y !== balcony.y || Math.abs(p.z - balcony.z) > 1.64)
-          issues.push({ cause: 'balcony rail', x, side, y: p.y, z: p.z })
+        const gap = side > 0 ? outer - p.z : p.z - inner
+        if (blocked() || !p.grounded || p.y !== balcony.y || gap < 0.34 || gap > 0.46)
+          issues.push({ cause: 'balcony rail', x, side, y: p.y, z: p.z, gap })
+        const stop = p.z
+        for (let i = 0; i < 24; i++) tick(-1, false, 1 / 24)
+        if (side * (stop - p.z) < 2 || blocked() || p.y !== balcony.y)
+          issues.push({ cause: 'balcony retreat', x, side, y: p.y, z: p.z })
       }
     }
     const { route, sample } = await import('/src/navigation.js')
@@ -1244,9 +1263,11 @@ try {
           for (const fast of [false, true]) {
             const dt = fast ? 1 / 24 : 1 / 60
             const direction = Math.sign(goal - z)
-            game.go({ x, z, yaw: direction > 0 ? Math.PI : 0 })
+            // Start on the mapped path. Under the Library parapet the
+            // highest surface at these coordinates is a different walk.
+            game.go({ id: 'placed/underpass', x, z, yaw: direction > 0 ? Math.PI : 0 })
             let cause
-            if (Math.hypot(p.x - x, p.z - z) > 0.01) cause = 'wrong start'
+            if (Math.hypot(p.x - x, p.z - z) > 0.01 || p.y >= ceiling) cause = 'wrong start'
             const seconds = Math.max(6, 1 + Math.abs(goal - z) / (fast ? 6.72 : 2.94))
             for (let i = 0; !cause && i < seconds / dt && (goal - p.z) * direction > 0.05; i++) {
               const y = p.y
@@ -1400,14 +1421,16 @@ try {
 
     // Walk the gallery itself and lean against both parapets.
     for (const side of [-1, 1]) {
-      const z = -0.553 + side * 15.694
+      const z = galleryCentre(side)
       game.go({ x: -113, z, yaw: -Math.PI / 2 })
       for (let i = 0; i < 120; i++) tick(1, true)
       if (p.x < -101 || Math.abs(p.y + 2.688) > 0.001) issues.push({ cause: 'gallery', side })
       for (const yaw of [0, Math.PI]) {
         p.yaw = yaw
         for (let i = 0; i < 120; i++) tick(1)
-        if (blocked() || Math.abs(p.z - z) > 1.8 || Math.abs(p.y + 2.688) > 0.001)
+        const edge = z + (yaw === 0 ? -galleryRail : galleryRail)
+        const gap = Math.abs(edge - p.z)
+        if (blocked() || gap < 0.34 || gap > 0.46 || Math.abs(p.y + 2.688) > 0.001)
           issues.push({ cause: 'parapet', side, yaw, at: [p.x, p.y, p.z] })
       }
     }

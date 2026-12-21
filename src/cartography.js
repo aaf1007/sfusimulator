@@ -2,6 +2,7 @@ import { levelsAt } from './flights.js'
 import { treeSize } from './canopy.js'
 import { groveTrees } from './terraces.js'
 import { transportLift } from './transport-lift.js'
+import { galleryCentre, galleryEnd, galleryStart, galleryWidth } from './underpasses.js'
 import { passagesAt } from './passages.js'
 import { inPolygon, clamp } from './space.js'
 import parking from './east-lot.json' with { type: 'json' }
@@ -518,11 +519,11 @@ export function cartography(data, atlas, trees) {
     // The lateral galleries span the square. Show the stairs between
     // them instead of a single barrier across the whole approach.
     for (const side of [-1, 1]) {
-      const z = -0.553 + side * 15.694
+      const z = galleryCentre(side) - galleryWidth / 2
       ctx.fillStyle = '#b6a89a'
-      ctx.fillRect(-129.994, z - 2.1825, 40.973, 4.365)
+      ctx.fillRect(galleryStart, z, galleryEnd - galleryStart, galleryWidth)
       ctx.fillStyle = '#f1e7d7'
-      ctx.fillRect(-129.994, z - 1.831, 40.973, 3.662)
+      ctx.fillRect(galleryStart, z + 0.35, galleryEnd - galleryStart, galleryWidth - 0.7)
     }
     ctx.fillStyle = '#c5b6a5'
     for (const [start, end, count] of [

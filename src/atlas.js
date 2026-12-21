@@ -3,7 +3,13 @@ import { PI } from './kit.js'
 import { shrumConcourse } from './passages.js'
 import { entrances } from './mall.js'
 import { busBays } from './bus-bays.js'
-import { balconyAt, balconyLevel, stadiumRoof, inSouthCorridor } from './underpasses.js'
+import {
+  balconyAt,
+  balconyLevel,
+  onSquareGallery,
+  stadiumRoof,
+  inSouthCorridor,
+} from './underpasses.js'
 import { park as parkCourt, school as schoolCourt } from './bolton.js'
 import { transportLift } from './transport-lift.js'
 import { exteriors } from './landmarks.js'
@@ -803,7 +809,7 @@ export function atlas(indoors, outlines = [], sports = []) {
       return ['Gaglardi Way', 'Under the Rotunda']
     if (x > -291 && x < -255 && z > -60 && z < -42)
       return ['Transportation Centre', x < -272 ? 'Bay 1 · Outbound' : 'Bay 2 · To SFU Exchange']
-    if (x >= -130.102 && x <= -89.021 && Math.abs(Math.abs(z + 0.553) - 15.694) < 2.183)
+    if (onSquareGallery(x, z))
       return ['Freedom Square', y > -3.3 ? (z < 0 ? 'North walkway' : 'South walkway') : 'Lower court']
     if (x > 17 && x < 40 && z < -18.4 && z > -41) return ['Quadrangle Garden', 'Northeast grove']
     if (x >= -68.4 && x <= 68.6 && Math.abs(z) <= 68.6) {

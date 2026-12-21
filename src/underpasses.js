@@ -1,12 +1,42 @@
 // The mall's ordinary paths pass underneath these walks. Only the
 // south balcony has a second exit at the Freedom Square end.
 export const balconyLevel = -2.688
+// The four exposed parapet lines are about 4.95 m apart in each pair.
+// Keep the walls, floor edges, map and location labels on the same axes.
+export const galleryRail = 2.475
+export const galleryWidth = 2 * (galleryRail + 0.15)
+export const galleryStart = -129.994
+export const galleryEnd = -89.021
+export const galleryCentre = (side) => -0.553 + side * 15.82
+
+export function onSquareGallery(x, z) {
+  return x >= galleryStart && x <= galleryEnd && Math.abs(z - galleryCentre(z < 0 ? -1 : 1)) <= galleryWidth / 2
+}
+
+// Only the open sections have the full width. The narrower passages
+// line up with the stair landings and the colonnade above the doors.
+function mallSections(side) {
+  const exposed = { centre: galleryCentre(side), width: galleryWidth, offset: galleryRail }
+  const arcade = { centre: -0.311 + 14.81 * side, width: 4.1, offset: 1.94 }
+  const sections = [
+    { start: -247.5, end: -243.5, ...arcade },
+    { start: -243.5, end: -221.52, ...exposed },
+  ]
+  if (side > 0) {
+    sections.push(
+      { start: -221.52, end: -135.5, ...arcade },
+      { start: -135.5, end: galleryStart, ...exposed },
+    )
+  }
+  return sections
+}
+
 // The southern stair joins the gallery above the eastbound TC corridor.
 // Its last grid cell is the landing at z=13, before the two decks overlap.
 const southBalcony = {
   side: 1,
   west: -251.8,
-  east: -129.994,
+  sections: mallSections(1),
   z: 14.5,
   exits: [
     [-249.5, 13],
@@ -17,11 +47,15 @@ const southBalcony = {
 }
 export const mallWalks = [
   southBalcony,
-  { side: -1, west: -247.5, east: -221.52, z: -15, exits: [[-249.5, -15]] },
+  { side: -1, west: -247.5, sections: mallSections(-1), z: -15, exits: [[-249.5, -15]] },
 ]
 export function balconyAt({ x, y, z }) {
   if (y == null || y < balconyLevel - 0.25) return
-  return mallWalks.find((walk) => x >= walk.west && x <= walk.east && Math.abs(z - walk.z) < 2.2)
+  for (const walk of mallWalks) {
+    if (x < walk.west) continue
+    const section = walk.sections.find(({ end }) => x <= end)
+    if (section && Math.abs(z - section.centre) <= section.width / 2) return walk
+  }
 }
 
 // The west portion of the stadium concourse occupies the roof of

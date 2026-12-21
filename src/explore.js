@@ -2,7 +2,7 @@ import { canUseTransportLift, transportLift, transportStopAt } from './transport
 import { boardIn } from './boards.js'
 import { doorBetween } from './doors.js'
 import { component, nearest, position } from './navigation.js'
-import { balconyAt, stadiumRoof, inSouthCorridor } from './underpasses.js'
+import { balconyAt, onSquareGallery, stadiumRoof, inSouthCorridor } from './underpasses.js'
 import { strideLength } from './gait.js'
 import { nearPassage, shrumConcourse } from './passages.js'
 import { crossFlight, currentFlight, onFlight, onSocialLanding } from './flights.js'
@@ -326,7 +326,7 @@ export function explorer({ camera, atlas, data, walking, setFloor, outfit, setti
     const y = exteriorFloor(x, z)
     const top = exteriorFloor(x, z, Infinity, true)
     if (top - y > 1.25) {
-      pin.title = balconyAt({ x, y: top, z }) ? 'Below balcony' : 'Under footbridge'
+      pin.title = balconyAt({ x, y: top, z }) || onSquareGallery(x, z) ? 'Below balcony' : 'Under footbridge'
     } else if (exteriorFloor(x, z, y - headHeight, true) <= y - headHeight) {
       pin.title = 'Upper level'
     }
