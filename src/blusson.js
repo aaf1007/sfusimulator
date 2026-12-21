@@ -182,18 +182,20 @@ export function gardenAtrium(plan, coordinates, seats) {
   const west = coordinates(239.61, -101.98, PI / 2)
   const centre = y0 + high / 2
   west.part(0, centre, 0, 31.62, high, 0.127, concrete, 'cast', 0, true)
+  const doors = (plan.exits || []).filter((d) => d.door.foyer.glazed)
   commonWindow(
     west,
     239.61,
     -101.98,
     PI / 2,
     31.13,
-    6.34,
+    doors.length ? 0.31 : 3.44,
     -0.886 - y0,
     centre,
     high - 0.33,
     0x845939,
     18,
+    doors,
   )
   box(243.61, top + 0.056, -101.98, 8.17, 0.18, 32.99, concrete, 'cast')
   for (const z of [-117.78, -86.18]) {
@@ -203,6 +205,7 @@ export function gardenAtrium(plan, coordinates, seats) {
   for (let i = 0; i <= 6; i++) {
     const z = -86.41 - i * 5.19
     box(239.98, centre, z, 0.307, high, 0.242, oak, 'oak')
+    block(239.98, centre, z, 0.307, high, 0.242)
     box(243.79, top - 0.21, z, 7.79, 0.438, 0.276, concrete, 'cast')
   }
   for (const y of [y0, y1, y2]) {
