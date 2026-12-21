@@ -306,6 +306,47 @@ const pullInSpeed = 20
 // Whether a velocity carries a sample away from the faces it lies outside.
 const recedes = (q, u, v, side, end, vx, vz) =>
   (side > 0 && u * (vx * q.c - vz * q.s) > 0) || (end > 0 && v * (vx * q.s + vz * q.c) > 0)
+// A sidestep carries each sample of the arm straight across it. Find how
+// far a point moving that way travels, either way, before it meets a wall
+// widened by a radius.
+function crossing(q, a, b, ax, az, radius) {
+  const u = a * q.c - b * q.s,
+    v = a * q.s + b * q.c
+  let near = -Infinity,
+    far = Infinity
+  for (const [at, step, half] of [
+    [u, -az * q.c - ax * q.s, q.w + radius],
+    [v, ax * q.c - az * q.s, q.d + radius],
+  ]) {
+    if (Math.abs(step) < 1e-9) {
+      if (Math.abs(at) >= half) return [Infinity, Infinity]
+      continue
+    }
+    const lo = (-half - at) / step,
+      hi = (half - at) / step
+    near = Math.max(near, Math.min(lo, hi))
+    far = Math.min(far, Math.max(lo, hi))
+  }
+  if (near >= far) return [Infinity, Infinity]
+  return [near >= 0 ? near : far > 0 ? 0 : Infinity, far <= 0 ? -far : near < 0 ? 0 : Infinity]
+}
+// Return how much of a sample's clearance from a wall a sidestep leaves
+// once the body stands against it, less what a slight turn sweeps there,
+// or -1 if the sidestep carries the sample to the wall first.
+function sidestepRoom(q, x, z, clearance, { actor, ax, az, station }) {
+  const [ahead, behind] = crossing(q, x - q.x, z - q.z, ax, az, 0.13)
+  if (ahead < Infinity || behind < Infinity) {
+    if (actor.y + footClearance >= q.max || actor.y + headHeight <= q.min) return -1
+    const [stop, retreat] = crossing(q, actor.x - q.x, actor.z - q.z, ax, az, outdoorRadius)
+    if (stop > ahead || retreat > behind) return -1
+  }
+  const a = actor.x - q.x,
+    b = actor.z - q.z
+  const side = Math.abs(a * q.c - b * q.s) - q.w - outdoorRadius,
+    end = Math.abs(a * q.s + b * q.c) - q.d - outdoorRadius
+  const free = side > 0 && end > 0 ? Math.sqrt(side * side + end * end) : Math.max(0, side, end)
+  return clearance - free - 0.2 * station
+}
 function wallClearance(x, y, z, below, gap, sweep = null) {
   // Over low walls the top edge matters more than the sides. Keep
   // the vertical margin short even at the far end of the camera arm.
@@ -348,6 +389,16 @@ function wallClearance(x, y, z, below, gap, sweep = null) {
             recedes(q, u, v, side, end, sweep.actor.vx, sweep.actor.vz) &&
             recedes(q, u, v, side, end, sweep.vx, sweep.vz)
           if (receding) edge = Math.max(rise, horizontal * (spread / sweep.turn))
+          else if (spread > sweep.motion) {
+            // Near the player a sidestep either passes the wall or stops the
+            // body against it first. In the room that leaves, keep only the
+            // margins for motion and turning, never less than a reachable wall.
+            const room = sidestepRoom(q, x, z, horizontal, sweep)
+            if (room > 0) {
+              sweep.held = Math.min(sweep.held, edge)
+              edge = Math.max(edge, room * (spread / sweep.motion))
+            }
+          }
         }
         if (edge <= 0) return 0
         if (edge < gap) gap = edge
@@ -364,7 +415,19 @@ export function cameraDistance(
   belowLimit = 0.44,
   { stairs = 0, following = null, dt = 0, turn = 0 } = {},
 ) {
-  const sweep = following && { actor: following, vx: 0, vz: 0, turn: 0, spread: 0 }
+  const level = Math.hypot(dir.x, dir.z) || 1
+  const sweep = following && {
+    actor: following,
+    ax: dir.x / level,
+    az: dir.z / level,
+    vx: 0,
+    vz: 0,
+    turn: 0,
+    station: 0,
+    motion: 0,
+    spread: 0,
+    held: Infinity,
+  }
   let strafe = 0
   let shortest = 0.05
   if (following) {
@@ -399,6 +462,9 @@ export function cameraDistance(
       sweep.vx = following.vx + dir.z * swing
       sweep.vz = following.vz - dir.x * swing
       const motion = Math.max(sweep.turn, lateral / pullInSpeed)
+      sweep.station = t
+      sweep.motion = motion
+      sweep.held = Infinity
       // A sprint from rest is still gaining speed while a short arm pulls
       // in, so it needs less room there. A long arm needs room for about
       // sprinting speed against the pull-in speed.
@@ -412,8 +478,11 @@ export function cameraDistance(
         // Room for a sidestep from rest can bring the camera in, but never
         // into a close-up. Settled and steady frames keep the same room,
         // so a view chosen with a settled camera holds once frames resume.
-        const approach = Math.max(1.3, end + gap / sweep.spread)
-        const reach = Math.min(approach, end + gap / motion)
+        // Standing still keeps a little more of the view. Walls the body
+        // shields from a sidestep keep their full margins for motion.
+        const closest = following.vx || following.vz ? 1.3 : 1.6
+        const approach = Math.max(closest, end + gap / sweep.spread)
+        const reach = Math.min(approach, end + Math.min(gap, sweep.held) / motion)
         limit = Math.min(limit, Math.max(shortest, reach))
       }
     } else if (stairs) {

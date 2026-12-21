@@ -210,16 +210,22 @@ try {
     }
     // Strafe down the SUB bridge with the camera looking across each
     // glass panel. The cap must block a sprinting jump but leave the
-    // view above it clear all the way to the AQ end.
+    // view above it clear all the way to the AQ end. The walk starts
+    // beside the SUB facade, where a camera at rest stays in for a
+    // sudden turn: it must open out within half a second, without
+    // pulling back in on the way, and then stay out.
     for (const side of [-1, 1]) {
       const z = 64.098
       game.go({ x: -96.79, y: 2.23, z: z + side * 1.5, yaw: side === 1 ? 0 : Math.PI, pitch: -0.168 })
+      let previous = 2.3
       for (let i = 0; i < 130; i++) {
         game.update(1 / 20, i / 20, { x: side, z: 0, rise: 0, fast: false })
-        if (!game.model.root.visible || p.distance < 3.9) {
+        const opening = i < 10 && p.distance < 3.9
+        if (!game.model.root.visible || p.distance < (opening ? previous : 3.9)) {
           issues.push({ cause: 'SUB railing hides player', x: p.x, z: p.z, distance: p.distance })
           break
         }
+        previous = p.distance
       }
       if (p.x < -78 || !p.grounded || blocked()) issues.push({ cause: 'SUB crossing', side, x: p.x })
       for (const x of [-96, -87, -78]) {
