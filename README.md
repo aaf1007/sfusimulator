@@ -8,11 +8,9 @@ https://github.com/user-attachments/assets/439c1b09-4a77-4b26-b0bf-83ba7fe1ba2e
 
 ## Quick start
 
-Use Node.js 22.12 or newer, npm, and a browser with WebGL 2 and hardware acceleration enabled.
+Use Node.js 22.12 or newer, npm, and a browser with WebGL 2 and hardware acceleration enabled. Clone this repository, then run these commands from its folder:
 
 ```sh
-git clone https://github.com/aaf1007/sfusimulator.git
-cd sfusimulator
 npm ci
 npm run dev
 ```
@@ -76,7 +74,7 @@ One world unit represents one metre. The model combines 177 building outlines, 9
 
 Some doors, stairs, furnishings, and connections are estimates. See the [coverage and source notes](DATA.md) and [room-by-room measurements](Room-footprints.csv) for what was modeled and how it was checked. For an actual visit, use [SFU’s campus maps](https://www.sfu.ca/fs/campus-maps.html).
 
-**Found a mismatch?** Open the game menu and choose **Copy location**. Paste the result into a [new issue](https://github.com/aaf1007/sfusimulator/issues/new) with a screenshot and a description of what you expected to see.
+**Found a mismatch?** Open the game menu and choose **Copy location**. Paste the result into a new issue in this repository with a screenshot and a description of what you expected to see.
 
 ## Development
 

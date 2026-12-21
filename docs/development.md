@@ -71,7 +71,7 @@ Turn on **2024 outline** to compare boundaries. Hide **Furniture** to inspect th
 
 ### Record the campus tour
 
-These scripts render a one-minute version of the 21-stop tour at 60 fps. The 36-second [README demo](https://github.com/aaf1007/sfusimulator#readme) is a separate edit. Recording requires Playwright, FFmpeg with libx264, NumPy, and SciPy.
+These scripts render a one-minute version of the 21-stop tour at 60 fps. The 36-second [README demo](../README.md) is a separate edit. Recording requires Playwright, FFmpeg with libx264, NumPy, and SciPy.
 
 ```sh
 node scripts/film.mjs --stills
