@@ -1,6 +1,7 @@
-import { PI, box, wall, cyl, sign, spot, metal, layer } from './kit.js'
+import { PI, box, wall, cyl, sign, spot, metal, layer, slab } from './kit.js'
+import { ramp } from './science-fabric.js'
 import { busBays } from './bus-bays.js'
-import { block, terrain } from './space.js'
+import { block, floorAt, terrain } from './space.js'
 import { bench, bin, lamp } from './garden.js'
 
 const ink = 0x19242e,
@@ -88,7 +89,7 @@ function bus(x, z, yaw, rapid = false) {
 }
 function bay({ key, pole: [x, z], approach, number, route, stop, link }) {
   const yaw = Math.atan2(approach[0] - x, approach[1] - z)
-  const y = terrain(x, z),
+  const y = floorAt(x, z),
     s = Math.sin(yaw),
     c = Math.cos(yaw),
     name = 'BAY  ' + number,
@@ -127,15 +128,31 @@ function bay({ key, pole: [x, z], approach, number, route, stop, link }) {
   block(x, y + 1, z, 0.19, 2, 0.19)
   if (link) stops.push({ x, y, z, yaw, link, key })
 }
+// The 4 m terrain grid carries the road under the wheels. Each island
+// sits one kerb above it and drops to the crossings at both ends.
+function loadingIsland(x, width, y) {
+  const north = -38.4,
+    south = -16.6,
+    run = 2,
+    concrete = 0xcac5bc
+  const length = south - north
+  const centre = (north + south) / 2
+  slab(x, y, centre, width, length, concrete)
+  ramp(x, north - run / 2, width, run, terrain(x, north - run), y, false, concrete)
+  ramp(x, south + run / 2, width, run, y, terrain(x, south + run), false, concrete)
+  for (const side of [-1, 1])
+    box(x + side * (width / 2 - 0.075), y, centre, 0.15, 0.018, length, 0xaca69b, 'stone')
+  box(x + width / 2 - 0.21, y + 0.004, centre, 0.087, 0.01, length, 0xe2b657, 'plain')
+}
 function shelter(x, z) {
-  const y = terrain(x, z)
+  const y = floorAt(x, z)
   bench(x, y, z, PI / 2, 3.38, true)
-  bin(x, terrain(x, z - 3.61), z - 3.61)
+  bin(x, floorAt(x, z - 3.61), z - 3.61)
   const glass = 0x8da9b5
   for (const side of [-1, 1]) {
     const edge = z + side * 2.55
     wall(x - 0.63, y + 1.48, edge, 0.115, 2.96, 0.12, metal)
-    wall(x + 0.68, y + 1.56, edge, 0.1, 2.83, 0.12, metal)
+    wall(x + 0.68, y + 1.49, edge, 0.1, 2.98, 0.12, metal)
     wall(x + 0.03, y + 1.42, edge, 1.25, 2.42, 0.048, glass, 'clearRail')
     for (const h of [0.21, 1.21, 2.64]) box(x + 0.03, y + h, edge, 1.36, 0.06, 0.084, metal, 'plain')
   }
@@ -150,11 +167,15 @@ export function transit() {
   layer('out')
   bus(267, -26.74, 0.005)
   bus(277.55, -31.55, 0.012, true)
+  loadingIsland(262.5, 4.95, 4.15)
+  loadingIsland(274.38, 2.84, 4.08)
+  loadingIsland(282.37, 2.88, 4.08)
+  loadingIsland(290.39, 2.83, 4.07)
   for (const platform of busBays) bay(platform)
   // Leave a continuous path along the kerb from either end of each island.
   shelter(261.95, -28.03)
-  shelter(272.94, -27.72)
-  shelter(281.03, -22.55)
-  shelter(289.22, -21.83)
+  shelter(273.68, -27.72)
+  shelter(281.65, -22.55)
+  shelter(289.7, -21.83)
   for (let i = 0; i < 4; i++) lamp(296.18, terrain(296.18, -48 + i * 12), -48 + i * 12, 6.32)
 }

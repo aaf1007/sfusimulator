@@ -31,14 +31,19 @@ try {
       ([, , path, name]) => name === 'Science Road' && path[0][0] < 202.6 && path.at(-1)[0] > 202.6,
     )
     check('road', 'Science Road width', crossing?.[1], 4.5)
-    // Sample the central four metres. land.js draws asphalt where green exceeds 0.5.
+    // land.js draws asphalt where the green channel exceeds 0.5.
     const streets = await createImageBitmap(await (await fetch('/streets.webp')).blob())
-    const tile = new OffscreenCanvas(10, 8).getContext('2d')
-    tile.drawImage(streets, (200 + 1500) * 2, (172.5 + 640) * 2, 10, 8, 0, 0, 10, 8)
+    for (const [name, x, z, w, d] of [
+      ['Science Road', 200, 172.5, 5, 4],
+      ['Exchange north crossing', 264, -44, 26, 3],
+      ['Exchange south crossings', 270, -13, 22, 12],
+    ]) {
+      const tile = new OffscreenCanvas(w * 2, d * 2).getContext('2d')
+      tile.drawImage(streets, -(x + 1500) * 2, -(z + 640) * 2)
+      const rgba = tile.getImageData(0, 0, w * 2, d * 2).data
+      check('asphalt', name, rgba.every((v, i) => i % 4 !== 1 || v >= 128), true)
+    }
     streets.close()
-    const rgba = tile.getImageData(0, 0, 10, 8).data
-    const paved = rgba.every((v, i) => i % 4 !== 1 || v >= 128)
-    check('road', 'Science Road asphalt', paved, true)
     // Check the built scene too. Tall UniverCity towers used to disappear
     // when a terrace was more than 23 metres above the base of the building.
     const roofs = await (await fetch('/roofs.json')).json()
@@ -469,6 +474,17 @@ try {
       outdoorInteraction({ x: -279, y: space.floorAt(-279, -49.6), z: -49.6 })?.type === 'bus',
       false,
     )
+    // Both buses stand level. Check both tyre tracks over the full
+    // wheelbase so a sloping island cannot lift one side off the road.
+    for (const [x, z, wheelbase] of [[267, -26.74, 5], [277.55, -31.55, 8]]) {
+      const road = space.terrain(x, z)
+      for (const side of [-1, 1]) {
+        for (let i = -wheelbase; i <= wheelbase; i++) {
+          const y = space.floorAt(x + side * 1.18, z + i)
+          check('bus lane', [x, side, i], Math.abs(y - road) < 0.025, true)
+        }
+      }
+    }
     for (const bay of busBays) {
       game.go(atlas.scenes.find((s) => s.key === bay.key))
       game.update(1 / 60, 0, { x: 0, z: 0, fast: false, rise: 0 })

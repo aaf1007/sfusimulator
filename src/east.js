@@ -178,7 +178,9 @@ function eastWalk() {
     }
   }
   eastPaving(102, 156.16, -1.5, 24.88, 0xb6b3a8)
-  eastPaving(156.16, 272, -3.51, 11.29, 0xc1bcb0)
+  // Finish at the kerb, before the diagonal crossing to Bay 2.
+  eastPaving(156.16, 264, -3.51, 11.29, 0xc1bcb0)
+  incline(264, 265.15, -3.51, eastWalkHeight(264), terrain(265.15, -3.51) + 0.014, 11.29, 0xc1bcb0, 'tile')
   strand()
   for (let i = 0; i < 10; i++) {
     const x = 98 + i * 16.55
