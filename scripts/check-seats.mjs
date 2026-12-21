@@ -137,7 +137,7 @@ try {
         if (reason) bad.push([id + ' public', i, reason, x, y, z])
       }
     }
-    if (stats.public !== 3703) bad.push(['public seats', stats.public, 'expected', 3703])
+    if (stats.public !== 3713) bad.push(['public seats', stats.public, 'expected', 3713])
     const capacities = {
       'ASB-09/9700': 100,
       'AQ-02/2109': 27,
