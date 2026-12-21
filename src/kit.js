@@ -628,13 +628,27 @@ export function polygon(rings, y, c, m = 'plain', height = 0) {
   return surfaceMesh(pos, idx, c, m)
 }
 
-export function surfaceMesh(pos, idx, c, m) {
-  const material = mat(m).clone()
-  material.onBeforeCompile = mat(m).onBeforeCompile
-  material.customProgramCacheKey = mat(m).customProgramCacheKey
-  material.side = T.DoubleSide
-  material.color.set(c)
-  return addMesh(geometry(pos, idx), material, group(region))
+// A floor switch replaces the geometry, but the plaster, carpet and
+// other finishes stay the same. Keep one program per finish and carry
+// each room's colour on its vertices.
+const surfaceMaterials = new Map()
+export function surfaceMesh(pos, idx, color, finish) {
+  const base = mat(finish)
+  if (!surfaceMaterials.has(base)) {
+    const material = base.clone()
+    material.onBeforeCompile = base.onBeforeCompile
+    material.customProgramCacheKey = base.customProgramCacheKey
+    material.side = T.DoubleSide
+    material.vertexColors = true
+    material.userData.shared = true
+    surfaceMaterials.set(base, material)
+  }
+  const tint = C(color)
+  const colors = new Float32Array(pos.length)
+  for (let i = 0; i < pos.length; i += 3) tint.toArray(colors, i)
+  const g = geometry(pos, idx)
+  g.setAttribute('color', new T.BufferAttribute(colors, 3))
+  return addMesh(g, surfaceMaterials.get(base), group(region))
 }
 const outsideSigns = new Map(),
   floorSigns = new Map()

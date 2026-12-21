@@ -4,22 +4,25 @@ import { addLight } from './illumination.js'
 import { passages } from './passages.js'
 import { exitWindow } from './windows.js'
 
-let views
+const atlas = { value: null }
 export function passageGlass(texture) {
-  views = texture
-  if (!views) return
-  views.colorSpace = T.SRGBColorSpace
-  views.anisotropy = 2
+  atlas.value = texture
+  if (!texture) return
+  texture.colorSpace = T.SRGBColorSpace
+  texture.anisotropy = 2
 }
 const rows = Math.ceil(passages.length / 8)
+// Passage records and their widths are fixed across floor changes.
+const passageMaterials = new Map()
+
 // Reproject a wide view of the receiving corridor onto the far side of
 // the glazing. Each view comes from the game itself. A soft edge covers
 // rays beyond the captured field when standing to one side of the door.
-function lightWell(g, point, width) {
-  if (!views) return
+function passageMaterial(g, width) {
+  if (passageMaterials.has(g)) return passageMaterials.get(g)
   const mat = new T.ShaderMaterial({
     uniforms: {
-      atlas: { value: views },
+      atlas,
       tile: { value: new T.Vector4(g.id % 8, rows - 1 - Math.floor(g.id / 8), 1 / 8, 1 / rows) },
       size: { value: new T.Vector2(width, 1.632) },
     },
@@ -56,6 +59,13 @@ function lightWell(g, point, width) {
       }
     `,
   })
+  mat.userData.shared = true
+  passageMaterials.set(g, mat)
+  return mat
+}
+function lightWell(g, point, width) {
+  if (!atlas.value) return
+  const mat = passageMaterial(g, width)
   const plane = addMesh(new T.PlaneGeometry(width, 1.632), mat, group('indoors'), false, false)
   const [x, z] = point(0, 0.195)
   plane.position.set(x, 1.425, z)

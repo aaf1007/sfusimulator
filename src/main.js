@@ -429,7 +429,12 @@ export async function boot(progress) {
     if (frame < Math.max(0, (ui.paused() ? 1000 / 22 : !game.p.ready ? 1000 / 40 : 1000 / 90) - 1))
       return
     last = now
+    const level = game.p.level
     update(Math.min(frame * 0.001, 0.1))
+    // A stair crossing builds and draws the next floor synchronously.
+    // Allow one normal frame of motion after it, without racing ahead
+    // to make up the time spent loading the floor.
+    if (level && game.p.level && level !== game.p.level) last = Math.max(now, performance.now() - frame)
   }
   last = performance.now()
   requestAnimationFrame(loop)

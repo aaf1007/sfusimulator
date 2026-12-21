@@ -7,6 +7,8 @@ import { addLight } from './illumination.js'
 const loaded = new Map(),
   notebooks = new WeakMap()
 const dark = 0x202426
+const projectorTrim = new T.MeshBasicMaterial({ color: dark })
+projectorTrim.userData.shared = true
 export function clearBoards() {
   loaded.clear()
 }
@@ -192,14 +194,13 @@ export function projector(r, F, w, h, bottom, d, high, map) {
   roll.position.set(x, bottom + h, z)
   roll.rotation.y = r.fit[2]
   roll.add(sheet)
-  const edge = () => new T.MeshBasicMaterial({ color: dark })
-  const back = addMesh(new T.BoxGeometry(w + 0.108, h + 0.067, 0.058), edge(), sheet, false, false)
+  const back = addMesh(new T.BoxGeometry(w + 0.108, h + 0.067, 0.058), projectorTrim, sheet, false, false)
   back.position.y = -h * 0.5
   const plane = addMesh(new T.PlaneGeometry(w, h), new T.MeshBasicMaterial({ map }), sheet, false, false)
   plane.material.userData.ownsMap = true
   plane.position.set(0, -h * 0.5, 0.033)
   part(0, bottom + h + 0.061, d, w + 0.203, 0.119, 0.144, 0x373635)
-  const rail = addMesh(new T.BoxGeometry(w + 0.108, 0.056, 0.077), edge(), roll, false, false)
+  const rail = addMesh(new T.BoxGeometry(w + 0.108, 0.056, 0.077), projectorTrim, roll, false, false)
   const motor = { roll, sheet, rail, height: h, width: w }
   if (target.roll) {
     target.extra ??= []
