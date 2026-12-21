@@ -115,6 +115,21 @@ try {
   await p.setViewportSize({ width: 390, height: 844 })
   await control('.open-menu').tap()
   await control('[data-act=board]').tap()
+  await control('[data-tool=type]').tap()
+  await waitStable()
+  for (const [width, height] of [[320, 568], [568, 320], [390, 844]]) {
+    await p.setViewportSize({ width, height })
+    const fits = await control('#panel').evaluate((panel) => {
+      const box = panel.getBoundingClientRect()
+      return (
+        box.left >= 0 &&
+        box.right <= innerWidth &&
+        panel.scrollWidth === panel.clientWidth &&
+        panel.scrollHeight === panel.clientHeight
+      )
+    })
+    assert.ok(fits, `The board editor should fit at ${width} by ${height}`)
+  }
   await control('.clear-text').tap()
   await control('[data-act=close]:visible').tap()
   assert.equal((await read()).strokes, 3)
