@@ -303,7 +303,10 @@ export function overheadHeight(x, feet, z, radius) {
 // frame. Shorten the arm progressively as its sightline approaches a wall.
 // Keep the hard limit for the lens and for line-of-sight tests.
 const cameraReachPerMetre = 3.2
-function wallClearance(x, y, z, below, gap, riding) {
+function wallClearance(x, y, z, below, gap, riding, spread = 0) {
+  // Over low walls the top edge matters more than the sides. Keep
+  // the vertical margin short even at the far end of the camera arm.
+  const verticalScale = riding ? 12 : spread ? 18 * spread : 1
   // Cell lists already extend a metre past every wall. A zoomed-out
   // turn can bring a more distant post into view from the next cell.
   const pad = Math.max(0, (gap + 0.13) * Math.SQRT2 - 1)
@@ -312,23 +315,28 @@ function wallClearance(x, y, z, below, gap, riding) {
       const walls = cells.get(i + j * 1024)?.walls
       if (!walls) continue
       for (const q of walls) {
-        const vertical = Math.max(y - below + footClearance - q.max, q.min - y - 0.12)
-        // Keep the view through glass clear down to the rail cap.
-        // A few centimetres above a car roof are enough to see past it.
-        const rise = riding
-          ? 12 * vertical
-          : q.glassTop
-            ? Math.max(vertical, y - 0.08 - q.glassTop(x, z))
-            : vertical
+        let rise = Math.max(y - below + footClearance - q.max, q.min - y - 0.12) * verticalScale
         if (rise >= gap) continue
         const a = x - q.x,
           b = z - q.z
         const side = Math.abs(a * q.c - b * q.s) - q.w - 0.13
         if (side >= gap) continue
-        const edge = Math.max(rise, side, Math.abs(a * q.s + b * q.c) - q.d - 0.13)
-        if (edge >= gap || (riding && q.glassTop && y - 0.08 >= q.glassTop(x, z))) continue
+        const end = Math.abs(a * q.s + b * q.c) - q.d - 0.13
+        if (end >= gap) continue
+        if (q.glassTop) {
+          // A clear view over the cap of a glass railing needs no extra margin.
+          const above = y - 0.08 - q.glassTop(x, z)
+          if (riding || spread) {
+            if (above >= 0) continue
+          } else rise = Math.max(rise, above)
+        }
+        // Outside a corner, measure to the corner itself. Extending both
+        // faces of a post would pull the camera in on a clear diagonal.
+        const horizontal =
+          spread && side > 0 && end > 0 ? Math.sqrt(side * side + end * end) : Math.max(side, end)
+        const edge = Math.max(rise, horizontal)
         if (edge <= 0) return 0
-        gap = edge
+        if (edge < gap) gap = edge
       }
     }
   }
@@ -340,8 +348,13 @@ export function cameraDistance(
   dir,
   length,
   belowLimit = 0.44,
-  { riding = false, stairs = 0 } = {},
+  { riding = false, stairs = 0, following = null } = {},
 ) {
+  // The farther a sample is along the ray, the faster a turn sweeps
+  // it sideways. Strafing also moves the near end past posts and doorways.
+  const strafe = following
+    ? Math.min(following.speed, Math.abs(dir.z * following.vx - dir.x * following.vz))
+    : 0
   let limit = length
   const steps = Math.ceil(length / 0.12)
   for (let i = 1; i <= steps; i++) {
@@ -352,7 +365,16 @@ export function cameraDistance(
     // Keep a strip below the sightline clear of planter rims and rails.
     // Narrow it near the player so a low wall behind them still allows a view.
     const below = Math.min(belowLimit, 0.12 + t * 0.17)
-    if (riding || stairs) {
+    if (following) {
+      const end = t - 0.22
+      if (end >= limit) return limit
+      const spread = Math.max(t / (length + 2.6), strafe / 20)
+      const width = (limit - end) * spread
+      const gap = wallClearance(x, y, z, below, width, false, spread)
+      // Zero clearance is the same hard stop as a direct lens hit.
+      if (gap === 0) return Math.max(0.05, end)
+      if (gap < width) limit = Math.max(0.05, end + gap / spread)
+    } else if (riding || stairs) {
       const remaining = (limit - t + 0.22) / cameraReachPerMetre
       if (remaining <= 0) return limit
       const gap = wallClearance(x, y, z, below, remaining, riding)
@@ -365,7 +387,7 @@ export function cameraDistance(
       }
     }
     if (
-      (!riding && solid(x, y - below, z, 0.13, below + 0.12, y)) ||
+      (!following && !riding && solid(x, y - below, z, 0.13, below + 0.12, y)) ||
       y < floorAt(x, z, origin.y + 0.25) + 0.14 ||
       y + 0.14 >= ceilingAt(x, z, y - 0.14, 0.09, true)
     )

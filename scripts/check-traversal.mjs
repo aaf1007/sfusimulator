@@ -166,6 +166,45 @@ try {
       game.update(dt, 0, { x: 0, z, rise: 0, fast })
     }
     const blocked = () => space.solid(p.x, p.y, p.z, 0.264)
+    // Turn beside the balcony column and the Blusson pier, then sprint
+    // sideways past a second pier. The camera must get close to the
+    // player at each obstruction and clear it again without a hard cut.
+    for (const hz of [24, 60]) {
+      const dt = 1 / hz
+      for (const { x, z, y, yaw, run, railing } of [
+        { x: -163, z: 14.5, y: -2.688, yaw: Math.PI, railing: 15.966 },
+        { x: 274.7, z: -69, y: 3.12, yaw: 0 },
+        { x: 259, z: -70, y: 3.12, yaw: 0, run: true },
+      ]) {
+        game.go({ x, y, z, yaw, pitch: -0.17 })
+        if (railing != null) {
+          for (let i = 0; i < hz * 1.34; i++) tick(1, false, dt)
+          if (Math.abs(p.z - railing) > 0.05) issues.push({ cause: 'balcony camera setup', z: p.z })
+        }
+        for (let i = 0; i < hz; i++) tick(0, false, dt)
+        let near = false
+        let clear = false
+        let pull = 0
+        for (let i = 0; i < hz * (run ? 1.5 : 4); i++) {
+          const previous = p.distance
+          if (run) game.update(dt, 0, { x: 1, z: 0, rise: 0, fast: true })
+          else {
+            p.yaw -= (Math.PI / 2) * dt
+            tick(0, false, dt)
+          }
+          if (p.distance <= 0.68) near = true
+          if (near && p.distance > 3.9 && game.model.root.visible) clear = true
+          pull = Math.max(pull, previous - p.distance)
+          const eye = camera.position
+          if (space.solid(eye.x, eye.y - 0.08, eye.z, 0.08, 0.16, eye.y)) {
+            issues.push({ cause: 'camera inside column', x, z, hz, i })
+            break
+          }
+        }
+        if (!clear || !(pull <= (run ? 24 : 13) * dt) || !p.grounded)
+          issues.push({ cause: 'camera at column', x, z, hz, near, clear, pull })
+      }
+    }
     // Strafe down the SUB bridge with the camera looking across each
     // glass panel. The cap must block a sprinting jump but leave the
     // view above it clear all the way to the AQ end.
