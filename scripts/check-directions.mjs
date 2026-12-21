@@ -13,6 +13,7 @@ try {
   await page.locator('[data-act=start]').click()
   const result = await page.evaluate(async () => {
     const { guidance } = await import('/src/guide.js')
+    const { transportLift, transportStopAt } = await import('/src/transport-lift.js')
     const { atlas, game, space, walking, entrances } = window.qa
     window.qa.manual = true
     const { p } = game
@@ -29,13 +30,15 @@ try {
     }))
     const failures = []
     let walks = 0,
+      rides = 0,
       metres = 0
     function walk(start, target, fast, hz = 30) {
       const updates = Math.ceil(hz * 0.046)
       game.go(start)
       guide.reset()
       walks++
-      let lastX = p.x,
+      let rode = false,
+        lastX = p.x,
         lastZ = p.z
       const fail = (reason) =>
         failures.push({
@@ -50,7 +53,23 @@ try {
       for (let frame = 0; frame < 24000; frame++) {
         now += 1000 / hz
         if (frame % updates === 0) {
-          if (guide.run(target).arrived) return
+          const step = guide.run(target)
+          if (step.arrived) return
+          // An elevator prompt replaces the walking ribbon at the bus island.
+          if (step.act === 'interact' && p.hint?.target?.lift === transportLift) {
+            const next = guide.recommendedStop()
+            if (!next || next === transportStopAt(p) || step.title !== 'Elevator to Level ' + next.number)
+              return fail('wrong elevator directions')
+            if (rode) return fail('repeated elevator ride')
+            guide.reset()
+            game.go(next, null, target)
+            if (transportStopAt(p) !== next) return fail('wrong landing')
+            rides++
+            rode = true
+            lastX = p.x
+            lastZ = p.z
+            continue
+          }
           if (!p.path?.[1]) return fail('no trail')
           const [x, z] = p.path[1]
           p.yaw = Math.atan2(p.x - x, p.z - z)
@@ -101,11 +120,12 @@ try {
     ]) {
       for (const hz of [24, 30, 60]) walk(scenes(start), scenes(end), true, hz)
     }
-    return { walks, metres: Math.round(metres), failures }
+    return { walks, rides, metres: Math.round(metres), failures }
   })
   console.log(result)
   assert.deepEqual(errors, [])
   assert.ok(result.walks > 120)
+  assert.ok(result.rides > 0)
   assert.deepEqual(result.failures.slice(0, 5), [])
 } finally {
   await browser.close()
