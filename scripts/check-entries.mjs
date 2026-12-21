@@ -155,6 +155,28 @@ try {
       }
       return gap() < 0.19
     }
+    // Follow the path across the service lane and under the portico.
+    // A second set of posts used to block the first turn at the eaves.
+    for (const door of entrances.filter((d) => d.level === 'BLU-200')) {
+      game.go({ x: 259.86, z: -57.58, yaw: 0 })
+      for (const [x, z] of [
+        [259.88, -69.17],
+        [259.68, -73.39],
+        [door.x, door.z],
+      ]) {
+        if (!walkTo(x, z) || Math.abs(p.y - 3.12) > 0.12) {
+          issues.push(['BLU', 'Obstructed portico', x, z, p.x, p.y, p.z])
+          break
+        }
+      }
+      if (p.hint?.target !== door) issues.push(['BLU', 'Wrong lobby door', door.x, p.x, p.z])
+    }
+    for (const x of [263.86, 273.78]) {
+      if (!space.solid(x, 3.12, -69.04, 0.12)) issues.push(['BLU', 'Missing pier', x])
+    }
+    game.go({ x: 274.83, z: -71.81 })
+    if (!walkTo(281, -72.3) || Math.abs(p.y - 3.22) > 0.14)
+      issues.push(['BLU', 'Blocked east walk', p.x, p.z])
     // The stair and ramp run parallel to the classroom block. The short
     // line straight across the striped aisle ends at the outside guard.
     const block = entrances.filter((door) => door.level === 'SECB-100')

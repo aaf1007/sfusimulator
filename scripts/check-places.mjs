@@ -292,8 +292,15 @@ try {
       check('goal clearance', x, space.solid(x, y, z, space.outdoorRadius), false)
       check('goal net', x, space.solid(x + sign * 0.28, y, z + sign * 1.16, 0.15), true)
     }
-    // The gallery, bus bays and covered footbridges have custom supports.
-    const custom = new Set(['737379800', '1039764755', '1575167805', ...exchangeShelters])
+    // The Blusson roof corners are over open pavement. Its two piers
+    // sit farther in, leaving the crossing and east sidewalk clear.
+    for (const [x, z] of [[259.88, -69.17], [274.89, -69.22]]) {
+      const y = space.floorAt(x, z)
+      const roof = space.overheadHeight(x, y, z, 0.05)
+      check('portico clearance', x, space.solid(x, y, z, space.outdoorRadius), false)
+      check('glazed roof', x, roof > 10 && roof < 11.5, true)
+    }
+    const custom = new Set(['737379800', '1039764755', '1575167805', '737404600', ...exchangeShelters])
     for (const [id, , type, , [ring]] of data.b) {
       if (type !== 'roof' || custom.has(id)) continue
       for (const [x, z] of ring) {

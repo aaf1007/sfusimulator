@@ -346,20 +346,49 @@ function gibson() {
   wall(234.5, 5.43, -10.14, 9.51, 1.71, 0.33, grey)
   sign('Gibson Art Museum', 234.5, 5.58, -9.96, 8.62, 0.83, 0, null, '#26292e', '500')
 }
-function blusson() {
-  // Low roof canopy, glass curtain wall, cedar soffit and living wall at the bus loop.
-  slab(256.7, 3.12, -73.03, 35.1, 10.39, 0xcfcbbe)
-  box(264.2, 11.46, -73.51, 21, 0.83, 10.86, 0xd0cbbd)
-  for (let i = 0; i <= 44; i++) {
-    box(254.35 + i * 0.45, 10.99, -73.51, 0.18, 0.23, 10.23, 0xbb8551, 'plain')
+// The glass roof over the bus loop entrance is carried by two piers.
+// Its timber screen hangs below the glazing, open along the front edge.
+function blussonCanopy() {
+  const x = 268.08,
+    z = -72.835
+  box(x, 11.17, z, 19.44, 0.074, 8.85, 0x91a5aa, 'skylight')
+  for (const side of [-1, 1]) {
+    box(x + side * 9.79, 10.97, z, 0.471, 1.047, 9.716, pale, 'aggregate')
+    box(x, 10.97, z + side * 4.613, 19.25, 1.047, 0.491, pale, 'aggregate')
   }
-  for (let t of [255, 259.05, 268.17, 273]) wall(t, 7.13, -69.13, 0.63, 7.9, 0.63, pale)
+  for (let i = -5; i <= 5; i++) {
+    box(x + i * 1.733, 11.106, z, 0.069, 0.193, 8.827, metal, 'plain')
+  }
+  for (let i = -2; i <= 2; i++) {
+    box(x, 11.11, z + i * 1.696, 19.157, 0.206, 0.064, metal, 'plain')
+  }
+  for (const u of [263.86, 273.78]) {
+    wall(u, 6.81, -69.04, 0.626, 7.38, 1.19, pale, 'aggregate')
+    box(u, 10.531, z, 0.64, 0.503, 9.184, pale, 'aggregate')
+  }
+  for (const v of [-69.18, -72.52, -75.91]) {
+    box(x, 10.672, v, 19.521, 0.34, 0.148, metal, 'plain')
+    for (let i = -4; i <= 4; i++) {
+      box(x + i * 2.137, 10.932, v, 0.041, 0.318, 0.08, metal, 'plain')
+    }
+  }
+  for (let i = -39; i <= 39; i++) {
+    box(x + i * 0.236, 10.379, -72.628, 0.087, 0.258, 7.502, 0xb77e46, 'cedar')
+  }
+  box(256.462, 10.985, -74.062, 3.582, 0.91, 6.488, pale, 'soffit')
+}
+function blusson() {
+  slab(258.75, 3.12, -73.03, 39.2, 10.39, 0xcfcbbe, 'tile', 1.105)
+  blussonCanopy()
   entry('BLU-200', 'Blusson Hall', 263.5, 3.12, -77.22, 0, 3)
   // The usual door approach overlaps the glass rail on this narrow walk.
   const saywell = entry('SWH-200', 'Saywell Hall', 141.3, 3.215, -67.64, 0, 2)
   saywell.z = -66.974
-  wall(263, 3.84, -66.39, 8.2, 1.62, 0.63, 0xd1d5d2)
-  sign('Blusson Hall', 263, 3.99, -66.036, 7.33, 0.99, 0, null, '#1c3642', '500')
+  // The sign sits on the low garden wall east of the crossing.
+  wall(266.46, 3.47, -65.42, 6.244, 0.773, 0.526, grey, 'aggregate')
+  for (const u of [263.83, 266.83]) box(u, 4.175, -65.42, 0.103, 0.836, 0.093, metal, 'plain')
+  wall(265.33, 4.426, -65.42, 3.51, 0.844, 0.125, 0xd7dee0, 'plain')
+  sign('Blusson Hall', 265.33, 4.45, -65.348, 3.186, 0.627, 0, null, '#16405a', 'bold')
   for (let j = 0; j < 4; j++) {
     const u = 156 + j * 8
     deciduous(u, terrain(u, -60), -60, 8, pick([0xae311b, 0xcf461e, 0xe85e2c]))
