@@ -72,6 +72,7 @@ export function sports({ game, party, toast, settings, camera }) {
   let basketball,
     snow,
     aimStart = null,
+    pausedAt = null,
     ready = 0,
     nextSharedThrow = 0,
     made = 0,
@@ -159,13 +160,23 @@ export function sports({ game, party, toast, settings, camera }) {
     const score = (h) => (p.x - h.x) * Math.sin(p.yaw) + (p.z - h.z) * Math.cos(p.yaw)
     return court.hoops.find((h) => score(h) > 0.4 && score(h) > Math.hypot(p.x - h.x, p.z - h.z) * 0.77)
   }
-  const strength = (now) => 0.5 - 0.5 * Math.cos((now - aimStart) * 0.00325)
+  // Only stop the meter. A ball in flight, scoring and the shared
+  // throw cooldown must keep running while the map is open.
+  function pauseAim(paused) {
+    if (paused) pausedAt ??= performance.now()
+    else if (pausedAt !== null) {
+      if (aimStart !== null) aimStart += performance.now() - pausedAt
+      pausedAt = null
+    }
+  }
+  const strength = (now) => 0.5 - 0.5 * Math.cos(((pausedAt ?? now) - aimStart) * 0.00325)
   function use() {
     if (!p.sport) return false
     const now = performance.now()
     if (now < ready) return true
     let velocity
     if (p.sport === 'ball') {
+      if (pausedAt !== null) return true
       const hoop = target()
       if (!hoop) {
         toast('Turn toward a hoop')
@@ -339,5 +350,5 @@ export function sports({ game, party, toast, settings, camera }) {
     if (!p.plan && settings.weather === 'Snow') return { type: 'snow', text: 'Pick up snowballs' }
     return null
   }
-  return { receive, begin, reset, tick, cue, use }
+  return { receive, begin, reset, tick, cue, use, pauseAim }
 }

@@ -57,17 +57,18 @@ export function interfaceUI({
     notice,
     ticket = 0,
     pin = null,
+    blurred = false,
     transition = false,
     lastFocus
   const active = () => p.ready && !kind && !transition
   const { visit, cancel: cancelVisit } = visitWhenReady(atlas, {
     pause() {
-      transition = true
+      setTransition(true)
       if (document.pointerLockElement) document.exitPointerLock()
       release()
     },
     resume() {
-      transition = false
+      setTransition(false)
     },
   })
   const hub = challenges({
@@ -93,6 +94,22 @@ export function interfaceUI({
       lesson.hide()
     },
   })
+  function syncAim() {
+    hub.pauseAim(blurred || document.hidden || !active() || photo || hidden)
+  }
+  function setTransition(value) {
+    transition = value
+    syncAim()
+  }
+  window.addEventListener('blur', () => {
+    blurred = true
+    syncAim()
+  })
+  window.addEventListener('focus', () => {
+    blurred = false
+    syncAim()
+  })
+  document.addEventListener('visibilitychange', syncAim)
   fillIcons()
   party?.bind(toast, { open, close, play, release, busy: () => !!p.challenge, projectile: hub.receive })
   function show() {
@@ -107,6 +124,7 @@ export function interfaceUI({
     notice = setTimeout(() => message.classList.remove('visible'), ms)
   }
   function state() {
+    syncAim()
     document.body.classList.toggle('playing', p.ready)
     document.body.classList.toggle('photos', photo)
     document.body.classList.toggle('hide-ui', hidden)
@@ -128,6 +146,7 @@ export function interfaceUI({
     visible?.dispose?.()
     visible = null
     kind = null
+    syncAim()
     scrim.hidden = true
     panel.replaceChildren()
     canvas.inert = false
@@ -151,6 +170,7 @@ export function interfaceUI({
     scrim.hidden = false
     panel.replaceChildren()
     hidden = false
+    syncAim()
     document.body.classList.remove('hide-ui')
     document.body.classList.add('menu-visible')
     canvas.inert = true
@@ -263,7 +283,7 @@ export function interfaceUI({
     lesson.hide()
     const curtain = $('#curtain')
     curtain.classList.add('in')
-    transition = true
+    setTransition(true)
     if (kind) close()
     release()
     await nextFrame()
@@ -275,7 +295,7 @@ export function interfaceUI({
       state()
       if (label && label !== game.place()[0] && label !== 'Outside') toast(label, 1500)
     } finally {
-      transition = false
+      setTransition(false)
       canvas.focus({ preventScroll: true })
       await nextFrame()
       curtain.classList.remove('in')

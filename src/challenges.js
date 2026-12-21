@@ -430,6 +430,7 @@ export function challenges({
     nextGuess,
     objective,
     clearSelection,
+    pauseAim: games.pauseAim,
     receive: games.receive,
     online: !!party?.online,
     get run() {

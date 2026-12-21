@@ -420,7 +420,7 @@ try {
     })
     assert.ok(bounds.bottom <= bounds.top, `Shot meter covers the action at ${width} x ${height}`)
   }
-  const totals = await page.evaluate(() => {
+  const { scores, holds } = await page.evaluate(() => {
     const { ui } = qa,
       hub = ui.games
     hub.endFree()
@@ -428,21 +428,59 @@ try {
     const now = performance.now.bind(performance)
     let time = now()
     performance.now = () => time
-    const results = []
-    for (const timing of [483, 200, 483]) {
+    const scores = [],
+      holds = []
+    const meter = () => {
+      hub.tick(1 / 60)
+      return document.querySelector('.shot-meter i').style.left
+    }
+    // Neither closing a menu in the background nor returning focus with a
+    // menu still open should restart the meter. Test both orders.
+    const interrupt = (actions) => {
+      const readings = [meter()]
+      for (const [i, action] of actions.entries()) {
+        if (i) time += 300
+        if (action === 'focus' || action === 'blur') window.dispatchEvent(new Event(action))
+        else ui.act(action)
+        readings.push(meter())
+      }
+      holds.push(readings)
+    }
+    function shoot(timing, actions) {
       ui.act('interact')
+      if (actions) {
+        time += 240
+        interrupt(actions)
+        timing -= 240
+      }
       time += timing
       ui.act('interact')
       for (let i = 0; i < 140; i++) {
         time += 1000 / 60
         hub.tick(1 / 60)
       }
-      results.push(document.querySelector('.shot-meter b').textContent)
+      scores.push(document.querySelector('.shot-meter b').textContent)
     }
-    performance.now = now
-    return results
+    try {
+      shoot(483)
+      shoot(200)
+      shoot(483)
+      shoot(483, ['map', 'blur', 'close', 'focus'])
+      shoot(483, ['back', 'blur', 'focus', 'close'])
+      shoot(483, ['blur', 'focus'])
+      shoot(483, ['photo', 'back'])
+      shoot(483, ['hide', 'back'])
+    } finally {
+      performance.now = now
+    }
+    return { scores, holds }
   })
-  assert.deepEqual(totals, ['Hoops · 1 / 1', 'Hoops · 1 / 2', 'Hoops · 2 / 3'])
+  assert.deepEqual(scores.slice(0, 3), ['Hoops · 1 / 1', 'Hoops · 1 / 2', 'Hoops · 2 / 3'])
+  for (const [i, readings] of holds.entries()) {
+    assert.ok(parseFloat(readings[0]) > 0)
+    assert.deepEqual([...new Set(readings)], [readings[0]])
+    assert.equal(scores[i + 3], `Hoops · ${i + 3} / ${i + 4}`)
+  }
   // The three Central Gym pitches share side aisles. Both painted edges
   // and the nearby strip of floor belong to the same pair of hoops.
   const sidelines = await page.evaluate(async () => {
