@@ -1,4 +1,5 @@
 import { boardIn, setBoard } from './boards.js'
+import { boardPreview, sharedMark } from './board-preview.js'
 
 // Switching off collaboration restores the exact local drawing, including
 // the projection screen position. Shared edits never include those marks.
@@ -87,7 +88,7 @@ export function sharedBoard(game, send, notify, canWrite) {
     if (closeEditor) current.closeEditor = closeEditor
     const source = current
     let revision = source.revision
-    let base = new Set(source.target.notes.strokes)
+    let base = source.target.notes.strokes
     let saved
     function confirmed(strokes, raised) {
       return (
@@ -98,28 +99,19 @@ export function sharedBoard(game, send, notify, canWrite) {
         strokes.every((stroke, index) => stroke === saved.strokes[index])
       )
     }
-    // The editor starts with a shallow copy. Carry just the marks added
-    // here onto the newer drawing and require another explicit Share.
-    function preview(strokes, raised) {
-      const added = strokes.filter((stroke) => !base.has(stroke))
+    function preview(strokes) {
       const latest = source.target.notes
-      base = new Set(latest.strokes)
+      const update = boardPreview(base, strokes, latest)
+      base = latest.strokes
       revision = source.revision
-      return {
-        strokes: [...latest.strokes, ...added],
-        raised: added.length ? raised : latest.raised,
-        error: 'Board changed. Review the update before sharing again.',
-      }
+      return update
     }
     return async (strokes, raised, onLateShare) => {
       if (current !== source || key() !== source.key) return { error: 'This board is closed.' }
       if (source.pending) return { error: 'Waiting for the previous share.' }
       if (confirmed(strokes, raised)) return {}
-      if (source.revision !== revision) return preview(strokes, raised)
-      const lines = strokes.map((line) => ({
-        ...line,
-        points: line.points.map((q) => Number(q.toFixed(4))),
-      }))
+      if (source.revision !== revision) return preview(strokes)
+      const lines = strokes.map(sharedMark)
       const { width, height } = source.target.surface
       const packet = {
         type: 'board',
@@ -134,12 +126,12 @@ export function sharedBoard(game, send, notify, canWrite) {
         return { error: 'Drawing too large. Share fewer strokes.' }
       const error = await submit(source, packet, (late) => {
         revision = source.revision
-        base = new Set(strokes)
+        base = strokes
         saved = { strokes, raised, revision }
         if (late) onLateShare?.()
       })
       if (confirmed(strokes, raised)) return {}
-      if (error && source === current && source.revision !== revision) return preview(strokes, raised)
+      if (error && source === current && source.revision !== revision) return preview(strokes)
       return { error }
     }
   }
