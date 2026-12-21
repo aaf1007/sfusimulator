@@ -142,13 +142,33 @@ for (const kind of ['snow', 'ball']) {
   })
 }
 
-test('Ending hide and seek before release immediately restores throws', () => {
+test('Nearby chat cannot give away the hider before the seeker is released', () => {
+  const { a, b, c, start, walk } = campus()
+  const { release } = start('hide')
+  b.send({ type: 'chat', text: 'Good luck' }, 201)
+  assert.equal(a.last('chat'), undefined)
+  assert.equal(c.last('chat').id, b.id)
+  walk.tick(300)
+  a.move(at(0), release - 1400)
+  b.move(at(8), release - 1400)
+  b.send({ type: 'chat', text: 'Ready to play' }, release - 1300)
+  assert.equal(a.last('chat'), undefined)
+  assert.deepEqual(a.user.messages, [])
+  assert.equal(c.last('chat').text, 'Ready to play')
+  assert.equal(b.last('chat').text, 'Ready to play')
+  b.send({ type: 'chat', text: 'Find me' }, release)
+  assert.equal(a.last('chat').text, 'Find me')
+})
+
+test('Ending hide and seek before release immediately restores throws and nearby chat', () => {
   const { a, b, start, walk } = campus()
   const { invitation } = start('hide')
   walk.tick(300)
   a.send({ type: 'cancel', invitation }, 400)
   b.send({ type: 'throw', kind: 'snow', velocity: [1, 2, 10] }, 401)
+  b.send({ type: 'chat', text: 'Another round' }, 402)
   assert.equal(a.last('throw').id, b.id)
+  assert.equal(a.last('chat').id, b.id)
 })
 
 for (const reason of ['flight', 'ride', 'teleport', 'disconnect', 'blocked', 'indoors']) {

@@ -22,11 +22,19 @@ const publicPlayer = (p) => ({
 })
 const reasons = ['Harassment', 'Unsafe chat', 'Inappropriate board', 'Disruptive play', 'Other']
 
-// A throw carries the thrower's position. Check the round clock for each
-// packet, since acceptance, release and cancellation can fall between ticks.
+// Check the round clock for each packet. Acceptance, release and
+// cancellation can all fall between movement broadcasts.
 function hiddenRunner(viewer, now) {
   const { round } = viewer
   return round?.kind === 'hide' && round.chaser === viewer && now < round.release ? round.runner : null
+}
+
+// A throw includes its origin. Even a chat message tells the seeker
+// that the hider is within earshot.
+function canReceiveNearby(viewer, sender, now, range) {
+  return (
+    viewer.canSee(sender) && hiddenRunner(viewer, now) !== sender && nearby(viewer.pose, sender.pose, range)
+  )
 }
 
 export class Walk {
@@ -218,7 +226,7 @@ export class Walk {
       return p.notice('Please avoid repeating the same message.')
     const packet = { type: 'chat', id: p.id, name: p.name, text, at: now }
     for (const q of this.players.values()) {
-      if (!q.canSee(p) || !nearby(p.pose, q.pose, 18)) continue
+      if (!canReceiveNearby(q, p, now, 18)) continue
       q.messages.push(packet)
       if (q.messages.length > 24) q.messages.shift()
       q.send(packet)
@@ -284,7 +292,7 @@ export class Walk {
     )
       return
     for (const q of this.players.values()) {
-      if (q !== p && q.canSee(p) && hiddenRunner(q, now) !== p && nearby(q.pose, p.pose, 45))
+      if (q !== p && canReceiveNearby(q, p, now, 45))
         q.send({
           type: 'throw',
           kind: m.kind,
