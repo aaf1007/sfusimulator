@@ -132,7 +132,9 @@ function destination({ level, x, z, gallery }) {
     case 'EDB-01':
       return [45.28, -153.13, 1.77]
     case 'EDB-02':
-      return x > 54 ? [73.34, -125.18, Math.PI / 2] : [22.43, -99.6, -1.37]
+      return [73.34, -125.18, Math.PI / 2]
+    case 'EDB-03':
+      return [21.18, -99.905, -Math.PI / 2]
     case 'DC-3000':
       return [-580.7, -1.29, Math.PI / 2]
     case 'ASB-09':

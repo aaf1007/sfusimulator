@@ -194,7 +194,7 @@ try {
     // Enter beside a guard or a post, where the usual view from the
     // middle of the landing can leave the player facing an obstacle.
     for (const [level, x, y, z, yaw] of [
-      ['RCB-07', -18.72, -6.739, -95.52, Math.PI / 2],
+      ['RCB-07', -18.72, -6.33, -95.52, Math.PI / 2],
       ['RCB-09', -75.032, -0.032, -80.509, -Math.PI / 2],
       ['SECB-100', 306.032, -6.334, 140.63, -Math.PI / 2],
       ['SECB-100', 346.348, -6.334, 143.84, Math.PI / 2],

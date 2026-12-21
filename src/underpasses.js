@@ -49,7 +49,12 @@ export const mallWalks = [
   southBalcony,
   { side: -1, west: -247.5, sections: mallSections(-1), z: -15, exits: [[-249.5, -15]] },
 ]
+// Only the east end of the blue gallery opens onto the main court.
+// Its west end overlooks the theatre entrance on the red level.
+export const theatreGallery = { z: -99.644, exits: [[-7.52, -102]] }
 export function balconyAt({ x, y, z }) {
+  if (y >= -3.77 && x >= -21.06 && x <= -6.49 && z >= -100.75 && z <= -98.47)
+    return theatreGallery
   if (y == null || y < balconyLevel - 0.25) return
   for (const walk of mallWalks) {
     if (x < walk.west) continue

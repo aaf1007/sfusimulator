@@ -48,9 +48,9 @@ function concourse() {
   entry('AQ-03', 'Shrum Science Centre   /   9000', 0, 2.08, 66.69, PI, 3).guideName = 'Shrum 9000'
   entry('SCC-03', 'Chemistry  /  8000', -7.02, 2.08, 66.61, PI, 1)
   // Stair down to the north court between RCB and Education.
-  staircase(0, -68.39, -83.9, 2.08, -2.69, 16.46)
+  staircase(0, -68.39, -83.9, 2.08, -2.69, 15.72)
   entry('RCB-08', 'Robert C. Brown Hall', -8.656, -2.686, -106.302, PI / 2)
-  entry('EDB-02', 'Education Building', 17.945, -2.69, -97.924, -PI / 2)
+  entry('EDB-03', 'Education Building', 17.945, -0.27, -97.924, -PI / 2, 1)
   for (let q of [-1, 1]) wall(q * 12.35, -0.9, -70.97, 7.74, 3.5, 0.54, stone)
   // Leave the middle storey open behind the south retaining wall.
   // The south corridor runs below the fountain and ends at the parkade.
