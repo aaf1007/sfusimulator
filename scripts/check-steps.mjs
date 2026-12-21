@@ -17,6 +17,33 @@ try {
     const qa = window.qa,
       { game, space, atlas, camera, renderer } = qa
     const logs = []
+    // A fresh WebGL program on every return makes the step across
+    // floors hitch. Run the same route twice with the same camera.
+    const route = [
+      'BLU-100',
+      'BLU-200',
+      'BLU-300',
+      'SUB-3000',
+      'SUB-4000',
+      'SWH-100',
+      'SWH-200',
+      'DC-200',
+      'DC-3000',
+      'AQ-03',
+      'AQ-04',
+    ]
+    function visit(level) {
+      game.go(atlas.index.get('floor/' + level))
+      if (game.p.level !== level) throw Error('Missing stair floor ' + level)
+      qa.update(1 / 60)
+    }
+    for (const level of route) visit(level)
+    const warmed = new Set(renderer.info.programs)
+    for (const level of route) {
+      visit(level)
+      if (renderer.info.programs.some((program) => !warmed.has(program)))
+        throw Error('Recompiled shaders when returning to ' + level)
+    }
     for (let f of flights.filter((q) => !q.turn))
       for (let sign of [1, -1]) {
         const source = sign === 1 ? f.bottom : f.top,

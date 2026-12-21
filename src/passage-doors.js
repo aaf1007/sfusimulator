@@ -15,10 +15,14 @@ export function passageGlass(texture) {
   texture.anisotropy = 2
 }
 const rows = Math.ceil(passages.length / 8)
+// Passage records and their widths are fixed across floor changes.
+const passageMaterials = new Map()
+
 // Reproject a wide view of the receiving corridor onto the far side of
 // the glazing. Each view comes from the game itself. A soft edge covers
 // rays beyond the captured field when standing to one side of the door.
-function lightWell(g, point, width) {
+function passageMaterial(g, width) {
+  if (passageMaterials.has(g)) return passageMaterials.get(g)
   const mat = new T.ShaderMaterial({
     uniforms: {
       atlas,
@@ -61,6 +65,12 @@ function lightWell(g, point, width) {
       }
     `,
   })
+  mat.userData.shared = true
+  passageMaterials.set(g, mat)
+  return mat
+}
+function lightWell(g, point, width) {
+  const mat = passageMaterial(g, width)
   const plane = addMesh(new T.PlaneGeometry(width, 1.632), mat, group('indoors'), false, false)
   const [x, z] = point(0, 0.195)
   plane.position.set(x, 1.425, z)
