@@ -16,12 +16,15 @@ const chalk = 0xe0ddcc,
   side = 0xb0b8bd
 function shade(x, z, a, w = 2.657) {
   const part = wallPart(x, z, a)
+  // From the sidewalk and the west landing the sill and mullions are at
+  // head height. Keep them within 0.26 m of the cladding, inside the
+  // clearance the wall gives a passing walker.
   part(0, floor + 1.93, 0, w, 1.58, 0.157, metal)
   part(0, floor + 1.944, 0.095, w - 0.127, 1.473, 0.073, 0x3e5158, 'glass')
   part(0, floor + 1.614, 0.143, w, 0.07, 0.084, metal)
   for (let i = -1; i <= 1; i++)
-    part(i * (w / 2 - 0.035), floor + 1.946, 0.122, 0.071, 1.574, 0.171, metal)
-  part(0, floor + 1.14, 0.125, w + 0.059, 0.117, 0.228, silver)
+    part(i * (w / 2 - 0.035), floor + 1.946, 0.108, 0.071, 1.574, 0.171, metal)
+  part(0, floor + 1.14, 0.11, w + 0.059, 0.117, 0.17, silver)
   part(0, floor + 3.047, 0.408, w + 0.31, 0.095, 1.037, silver, 'plain', 0.47)
   part(0, floor + 2.819, 0.839, w + 0.397, 0.162, 0.123, grey)
   for (let s of [-1, 1])

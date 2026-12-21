@@ -169,14 +169,17 @@ function chargePoint(x) {
 }
 function directory(x, z, face, text) {
   const y = terrain(x, z)
-  block(x, y + 1.18, z, 0.147, 2.36, 0.15)
-  cyl(x, y + 1.1, z, 0.057, 0.081, 2.2, 0x505457)
-  box(x, y + 2.07, z, 2.06, 0.85, 0.091, 0x39464c, 'plain', face)
+  // The panel overhangs the walk beside the post. Keep its lower edge
+  // 2.03 m above the sloping lot at either end, clear of passing heads.
+  const panel = y + 2.52
+  block(x, y + 1.405, z, 0.147, 2.81, 0.15)
+  cyl(x, y + 1.325, z, 0.057, 0.081, 2.65, 0x505457)
+  box(x, panel, z, 2.06, 0.85, 0.091, 0x39464c, 'plain', face)
   for (const angle of [face, face + PI]) {
     const a = x + 0.05 * Math.sin(angle),
       b = z + 0.05 * Math.cos(angle)
-    sign('EAST LOT', a, y + 2.22, b, 2.012, 0.47, angle, '#9c1f37')
-    sign(text, a, y + 1.818, b, 2.012, 0.33, angle, '#384750')
+    sign('EAST LOT', a, panel + 0.15, b, 2.012, 0.47, angle, '#9c1f37')
+    sign(text, a, panel - 0.252, b, 2.012, 0.33, angle, '#384750')
   }
 }
 
