@@ -1,6 +1,6 @@
 // Follow camera at posts and piers: sprinting or walking sideways from
-// rest while turning, uneven mouse turns, standing still, arrivals and the
-// framing of a meeting.
+// rest while turning, a quick glance back while walking, uneven mouse
+// turns, standing still, arrivals and the framing of a meeting.
 import assert from 'node:assert/strict'
 import { launch, site } from './browser.mjs'
 
@@ -12,7 +12,7 @@ try {
   await page.goto(site)
   await page.waitForFunction(() => window.ready, null, { timeout: 90000 })
   await page.locator('[data-act=start]').click()
-  const { sprints, meetings, issues } = await page.evaluate(async () => {
+  const { sprints, looks, meetings, issues } = await page.evaluate(async () => {
     const { studentInView } = await import('/src/player-view.js')
     const { tagHeight } = await import('/src/student.js')
     const { game, space, camera } = window.qa
@@ -67,6 +67,26 @@ try {
                 }
                 sprints++
               }
+    // Walk on, glance aside and back, as a mouse drag delivers it at 60 Hz
+    // over five frames each way. The look back past a post must not jump
+    // the arm in either.
+    let looks = 0
+    for (const [name, x, z, yaw, y] of spots)
+      for (const zoom of [4.21, 7.76])
+        for (const side of [-1, 1]) {
+          place(x, y, z, yaw, zoom)
+          for (let i = 0; i < 120; i++) {
+            if (i >= 15 && i < 20) p.yaw += (side * 0.4) / 5
+            if (i >= 50 && i < 55) p.yaw -= (side * 0.4) / 5
+            const previous = p.distance
+            step(1 / 60, 0, 1)
+            const change = p.distance - previous
+            const where = { name, zoom, side, i, change }
+            if (lens()) issues.push({ cause: 'lens in wall on a glance', ...where })
+            if (-change > 1) issues.push({ cause: 'arm pulled in on a glance back', ...where })
+          }
+          looks++
+        }
     // Hold still after uneven mouse turns and a flick. The arm settles
     // and then stays put, without breathing in and out.
     for (const [name, x, z, yaw, y] of spots)
@@ -130,10 +150,11 @@ try {
         meetings++
       }
     }
-    return { sprints, meetings, issues }
+    return { sprints, looks, meetings, issues }
   })
-  console.log({ sprints, meetings, failures: issues.length })
+  console.log({ sprints, looks, meetings, failures: issues.length })
   assert.equal(sprints, 960)
+  assert.equal(looks, 24)
   assert.equal(meetings, 24)
   assert.deepEqual(errors, [])
   assert.deepEqual(issues.slice(0, 6), [])

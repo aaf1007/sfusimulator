@@ -408,12 +408,38 @@ function wallClearance(x, y, z, below, gap, sweep = null) {
   return gap
 }
 
+// How soon a point moving at (vx, vz) meets a wall that would stop the
+// lens, if it does so within the horizon.
+function contactTime(x, y, z, below, vx, vz, horizon) {
+  const speed = Math.hypot(vx, vz)
+  let travel = speed * horizon
+  if (!(travel > 0)) return Infinity
+  const pad = Math.max(0, travel + 0.13 - 1)
+  let met = false
+  for (let i = Math.floor((x - pad) / 10); i <= Math.floor((x + pad) / 10); i++) {
+    for (let j = Math.floor((z - pad) / 10); j <= Math.floor((z + pad) / 10); j++) {
+      const walls = cells.get(i + j * 1024)?.walls
+      if (!walls) continue
+      for (const q of walls) {
+        if (y - below + footClearance > q.max || q.min > y + 0.12) continue
+        if (q.glassTop && y - 0.08 >= q.glassTop(x, z)) continue
+        const [ahead] = crossing(q, x - q.x, z - q.z, vz / speed, -vx / speed, 0.13)
+        if (ahead < travel) {
+          travel = ahead
+          met = true
+        }
+      }
+    }
+  }
+  return met ? travel / speed : Infinity
+}
+
 export function cameraDistance(
   origin,
   dir,
   length,
   belowLimit = 0.44,
-  { stairs = 0, following = null, dt = 0, turn = 0 } = {},
+  { stairs = 0, following = null, dt = 0, turn = 0, spin = 0 } = {},
 ) {
   const level = Math.hypot(dir.x, dir.z) || 1
   const sweep = following && {
@@ -484,6 +510,21 @@ export function cameraDistance(
         const approach = Math.max(closest, end + gap / sweep.spread)
         const reach = Math.min(approach, end + Math.min(gap, sweep.held) / motion)
         limit = Math.min(limit, Math.max(shortest, reach))
+      }
+      // A quick turn can swing part of the arm into a post sooner than the
+      // usual pull-in brings the lens past it. If this frame's swing gets
+      // there first, share the pull over the frames left before contact,
+      // up to a step the eye can follow.
+      if (spin && dt) {
+        const lose = following.distance - end
+        const horizon = lose / pullInSpeed - dt
+        if (horizon > 0) {
+          const spun = spin * t
+          const meet = contactTime(x, y, z, below, dir.z * spun, -dir.x * spun, horizon)
+          const share = lose / (Math.max(1, Math.ceil(meet / dt)) + 1)
+          if (share > pullInSpeed * dt)
+            limit = Math.min(limit, following.distance - Math.min(0.6, share))
+        }
       }
     } else if (stairs) {
       const remaining = (limit - t + 0.22) / cameraReachPerMetre

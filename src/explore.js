@@ -189,6 +189,7 @@ export function explorer({ camera, atlas, data, walking, setFloor, outfit, setti
     step = 0.5,
     lastOrbit = null,
     turnRate = 0,
+    lastRate = 0,
     focusSeat
   // The north-side footprints include open-air terraces, long overhangs
   // and underpasses. Use the walls and deck heights when landing there.
@@ -1160,16 +1161,23 @@ export function explorer({ camera, atlas, data, walking, setFloor, outfit, setti
       // Smooth the swing of the view over a few frames so uneven mouse
       // events do not pump the arm. A flick is over before it can be
       // anticipated, and a settling update (dt 1) has no history.
+      let spin = 0
       if (dt > 0 && dt < 1 && lastOrbit !== null) {
         const rate = clamp(delta(orbit, lastOrbit) / dt, -TAU, TAU)
         turnRate = ease(turnRate, rate, 20, dt)
-      } else if (dt) turnRate = 0
+        // A swing that carried on from the last frame is likely to go on.
+        // Let the arm look ahead at the slower of the two rates.
+        if (rate * lastRate > 0)
+          spin = Math.sign(rate) * Math.min(Math.abs(rate), Math.abs(lastRate))
+        lastRate = rate
+      } else if (dt) turnRate = lastRate = 0
       lastOrbit = orbit
       viewDir.set(Math.sin(orbit) * Math.cos(pitch), -Math.sin(pitch), Math.cos(orbit) * Math.cos(pitch))
       const d = cameraDistance(focus, viewDir, indoor?.reach ?? p.zoom, 0.44, {
         stairs: indoor?.proximity,
         dt,
         turn: turnRate,
+        spin,
         following: p.plan ? null : p,
       })
       p.distance = Math.min(d, p.distance + releaseSpeed * dt, ease(p.distance, d, 10, dt))
