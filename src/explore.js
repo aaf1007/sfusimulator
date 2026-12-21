@@ -391,7 +391,10 @@ export function explorer({ camera, atlas, data, walking, setFloor, outfit, setti
     p.level = null
     p.door = null
     setFloor(null)
-    const [x, z] = nearby(place.x, place.z, place.y)
+    // A direct visit has no approach to retrace. Only step away from
+    // the door if the path stays clear of rails and drops.
+    const target = place.start && !clearWalk(place.start, place.x, place.z) ? place.start : place
+    const [x, z] = nearby(target.x, target.z, place.y)
     locate(x, z, place.yaw, -0.17, p.groundView, footing(x, z, place.y))
     p.arrival = 0.3
   }
@@ -458,6 +461,7 @@ export function explorer({ camera, atlas, data, walking, setFloor, outfit, setti
           ? { x: p.x, y: p.y, z: p.z, yaw: fromDoor.yaw + PI, door: fromDoor.foyer ? fromDoor : null }
           : door
             ? {
+                start: door,
                 x: door.x + Math.sin(door.yaw) * 1.45,
                 y: door.y,
                 z: door.z + Math.cos(door.yaw) * 1.45,

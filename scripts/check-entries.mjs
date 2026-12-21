@@ -154,7 +154,31 @@ try {
         'Incorrect return location',
       )
     }
-    return { doors: entrances.length, tests, issues }
+    // Fast travel straight to a room has no outside pose to retrace. Try
+    // one destination per exit, including the narrow upper walk at Saywell.
+    const exits = new Set()
+    for (const pin of atlas.index.values()) {
+      if (!pin.level || !['room', 'area', 'floor'].includes(pin.kind)) continue
+      const door = atlas.closestDoor(pin.level, pin.x, pin.z, pin, { forExit: true })
+      if (!door) {
+        issues.push([pin.id, 'Missing outside destination'])
+        continue
+      }
+      if (exits.has(door)) continue
+      exits.add(door)
+      game.go(pin)
+      if (p.level !== pin.level) issues.push([pin.id, 'Wrong floor on direct visit'])
+      game.exit()
+      if (
+        p.plan ||
+        Math.hypot(p.x - door.x, p.z - door.z) > 1.6 ||
+        Math.abs(p.y - door.y) > 0.7 ||
+        space.solid(p.x, p.y, p.z, space.outdoorRadius) ||
+        space.crossesWall(door, p.x, p.z, space.outdoorRadius)
+      )
+        issues.push([pin.id, 'Unsafe exit from direct visit', p.x, p.y, p.z])
+    }
+    return { doors: entrances.length, exits: exits.size, tests, issues }
   })
   console.log(result)
   if (result.issues.length) process.exitCode = 1
