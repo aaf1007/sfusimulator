@@ -2,7 +2,7 @@
 // University Drive. Each wing is referenced to a roof datum in metres.
 // Much of the exposed roof of one range is a terrace of the next.
 import { PI, box, wall, slab, cyl, beam, sign, spot, stair } from './kit.js'
-import { block, terrain } from './space.js'
+import { block, terrain, railBarrier } from './space.js'
 import { deciduous, bench, bin, flowers, lamp } from './garden.js'
 import { entry } from './mall.js'
 import { gardenWater } from './garden-water.js'
@@ -46,8 +46,9 @@ function wing(left, right, back, front, top, count = 2, finish = 'concrete', fac
     0x4a5d61,
     'glass',
   )
-  box(x, low - 0.196, z, w + 0.013, 0.425, d + 0.013, 0xb4ada2, 'soffit')
-  box(x, top - 0.313, z, w, 0.343, d, gravel, 'aggregate')
+  wall(x, low - 0.196, z, w + 0.013, 0.425, d + 0.013, 0xb4ada2, 'soffit')
+  // The hillside rises to eye level at the edge of the projecting roof.
+  wall(x, top - 0.313, z, w, 0.343, d, gravel, 'aggregate')
   // Forked posts and the concrete belt read continuously round the corners.
   for (const [side, axis, dir, mid, u, v] of [
     ['s', false, 1, front, x, w],
@@ -56,6 +57,10 @@ function wing(left, right, back, front, top, count = 2, finish = 'concrete', fac
     ['w', true, -1, left, z, d],
   ]) {
     if (!faces.includes(side)) continue
+    // The belt and window sills project from the recessed glazing.
+    const centre = (low + top) / 2
+    if (axis) block(mid - dir * 0.13, centre, u, 0.39, top - low, v)
+    else block(u, centre, mid - dir * 0.13, v, top - low, 0.39)
     const put = (a, y, b, width, height, depth, c = fascia, mat = m) => {
       if (axis) box(mid + dir * b, y, a, depth, height, width, c, mat)
       else box(a, y, mid + dir * b, width, height, depth, c, mat)
@@ -65,7 +70,9 @@ function wing(left, right, back, front, top, count = 2, finish = 'concrete', fac
     for (let k = 0; k <= bays; k++) {
       const a = u + (k - bays / 2) * bay
       const cap = k === 0 ? 0.174 : k === bays ? -0.174 : 0
-      put(a + cap, low - 1.832, -inset + 0.169, 0.349, 3.244, 0.49, cast, 'aggregate')
+      const b = mid + dir * (-inset + 0.169)
+      if (axis) wall(b, low - 1.832, a + cap, 0.49, 3.244, 0.349, cast, 'aggregate')
+      else wall(a + cap, low - 1.832, b, 0.349, 3.244, 0.49, cast, 'aggregate')
       if (k < bays) {
         put(a + bay * 0.5, low - 2.947, -inset + 0.019, bay, 1.68, 0.088, 0x6c6860, 'aggregate')
         for (let j = 1; j < 4; j++)
@@ -183,6 +190,44 @@ function brown() {
   roofVent(-43.09, 4.075, -79.769, 2.904, 1.65)
   roofLight(-49.118, 1.991, -74.951, 43.111, 3.291)
   wall(-49.69, -3.517, -74.715, 44.846, 10.822, 4.389, 0xb4a99c, 'aggregate')
+  upperTerrace()
+}
+
+// The path from the AQ crosses above the Halpern entrance. A short
+// flight descends onto the roof of the next wing, beside corridor 911.
+function upperTerrace() {
+  const walk = 0.809,
+    roof = -0.032
+  deck(-75.59, -72.76, -78.34, -73.456, walk, 0.471, 'walkStone')
+  for (const x of [-75.48, -72.87]) {
+    guard(x, -78.34, x, -73.372, walk)
+    // Continue the level top bar above the descending grip. A jump
+    // from the upper landing can otherwise clear the sloping rail.
+    beam([x, walk + 1.087, -78.34], [x, walk + 1.087, -80.435], 0.035, black)
+    cyl(x, walk + 0.67, -80.435, 0.035, 0.035, 0.84, black)
+    box(x, walk - 0.08, -75.894, 0.223, 0.423, 4.932, cast, 'aggregate')
+  }
+  steps('z', -74.175, -80.33, -78.34, roof, walk, 2.83)
+  deck(-77.12, -70.659, -86.49, -80.33, roof, 0.763, 'walkStone')
+  wall(-74.028, -5.417, -83.552, 5.912, 9.344, 5.861, cast, 'aggregate')
+  guard(-77.012, -80.435, -75.48, -80.435, roof)
+  guard(-72.87, -80.435, -70.688, -80.435, roof)
+  guard(-77.012, -86.385, -77.012, -80.435, roof)
+  guard(-77.012, -86.385, -72.011, -86.385, roof)
+  // The west side of the glazed wing opens onto a continuous terrace.
+  deck(-72.119, -47.711, -100.604, -86.49, roof, 0.141, 'walkStone')
+  deck(-70.659, -47.711, -86.49, -85.891, roof, 0.141, 'walkStone')
+  // The sloping glazed strip and its mullions at the foot of the next
+  // band project to z -99.73. Stand the rail just inside them.
+  const rail = -99.66
+  guard(-72.011, rail, -72.011, -86.385, roof)
+  guard(-72.011, rail, -47.673, rail, roof)
+
+  const door = entry('RCB-09', 'RCB  /  9000', -70.852, roof, -82.149, -PI / 2, 1)
+  door.landing = [-67.31, -81.927, -PI / 2]
+  door.guideName = 'RCB terrace'
+  door.foyer = { x: -68.36, z: -81.927, label: 'Terrace', width: 1.59 }
+  door.subtitle = 'Robert C. Brown Hall · Upper Level'
 }
 function education() {
   // North Addition and the lower garden-facing classrooms.
@@ -228,7 +273,7 @@ function education() {
   core(41.21, 3.395, -94.656)
   roofVent(41.21, 4.281, -94.187, 3.37, 2.879)
   // Strip windows light the covered gallery alongside the AQ.
-  wall(39.618, -2.736, -74.518, 55.902, 9.575, 6.319, 0x605f55, 'aggregate')
+  wall(40.565, -2.736, -74.518, 54.008, 9.575, 6.319, 0x605f55, 'aggregate')
   roofLight(41.714, 1.831, -74.251, 50.451, 5.223)
 }
 
@@ -249,14 +294,14 @@ function guard(x1, z1, x2, z2, y1, y2 = y1) {
     const t = i / n
     cyl(x1 + dx * t, y1 + (y2 - y1) * t + 0.544, z1 + dz * t, 0.035, 0.04, 1.109, black, 'plain', 8)
   }
-  for (let h of [0.245, 0.674, 1.087])
-    beam([x1, y1 + h, z1], [x2, y2 + h, z2], 0.035, black, 'plain', 0.035, 7)
+  for (const h of [0.245, 0.674, 1.087])
+    beam([x1, y1 + h, z1], [x2, y2 + h, z2], 0.035, black)
   block(
     (x1 + x2) / 2,
-    (y1 + y2) / 2 + 0.462,
+    (y1 + y2) / 2 + 0.507,
     (z1 + z2) / 2,
     Math.max(0.104, Math.abs(dx)),
-    Math.abs(y1 - y2) + 1.14,
+    Math.abs(y1 - y2) + 1.23,
     Math.max(0.104, Math.abs(dz)),
   )
 }
@@ -323,15 +368,209 @@ function bower(x, y, z, w, d, h) {
   flowers(x, y + 0.5, z, w - 0.338, d - 0.338, Math.ceil(w * d * 3))
   deciduous(x, y + 0.502, z, h)
 }
+// Red-level paving continues below the blue gallery. Keep the lower lane
+// on the walking grid, including underneath the short flight at its east end.
+function theatreGallery(high, low) {
+  const blue = -3.51
+  const span = (left, right, y) =>
+    slab((left + right) / 2, y, -99.644, right - left, 2.208, 0xb9b6aa, 'tile', 0.265, {
+      secondary: true,
+    })
+  span(-21.06, -10.48, blue)
+  for (let i = 0; i < 5; i++) {
+    const x = -10.48 + i * 0.42
+    const y = blue + ((high - blue) * (i + 1)) / 5
+    span(x, x + 0.42, y)
+    box(x, y - 0.039, -99.644, 0.012, 0.042, 2.208, shade, 'plain')
+  }
+  guard(-20.92, -98.618, -10.48, -98.618, blue)
+  guard(-10.48, -98.618, -8.38, -98.618, blue, high)
+  guard(-10.48, -100.655, -8.38, -100.655, blue, high)
+  guard(-8.38, -98.618, -6.52, -98.618, high)
+  guard(-20.92, -100.658, -20.92, -98.61, blue)
+  for (const x of [-18.06, -12.68, -7.69]) {
+    const top = x < -10 ? blue - 0.253 : high - 0.319
+    wall(x, (low + top) / 2, -98.672, 0.251, top - low, 0.265, cast, 'aggregate')
+  }
+  for (const x of [-18.12, -14.16, -10.23]) {
+    box(x, blue - 0.298, -99.748, 1.164, 0.056, 0.192, 0xffebbd, 'lit')
+  }
+  // The projecting bed forms the ceiling over the turn at the bottom.
+  deck(-8.386, -1.076, -101.52, -100.714, high, 4.64)
+  slab(-4.73, high, -99.6, 7.31, 2.237, cast, 'aggregate', 0.327, { secondary: true })
+  wall(-3.781, high + 0.151, -99.958, 5.498, 0.534, 3.036, cast, 'aggregate')
+  box(-3.781, high + 0.417, -99.958, 5.54, 0.087, 3.079, cream)
+  box(-3.781, high + 0.468, -99.958, 5.23, 0.051, 2.763, 0x776449, 'plain')
+  flowers(-3.781, high + 0.49, -99.958, 5.048, 2.65, 48)
+  wall(-4.747, (low + high) / 2, -99.57, 0.284, high - low, 2.41, shade, 'aggregate')
+  wall(-7.115, (low + high) / 2, -100.763, 4.83, high - low, 0.173, shade, 'aggregate')
+}
+
+function theatrePond(low) {
+  const water = -6.827
+  deck(-21.5, -7.66, -100.819, -79.42, water - 0.384, 0.671)
+  deck(-21.18, -4.76, -100.821, -98.396, low, 0.703)
+  deck(-21.16, -18.04, -98.419, -79.431, low, 0.75)
+  deck(-18.055, -10.854, -98.411, -95.63, low, 0.749)
+  deck(-10.87, -7.662, -98.411, -95.63, low - 0.021, 0.762, 'lawn')
+  guard(-18.173, -95.652, -18.173, -79.477, low)
+  guard(-18.165, -95.716, -10.915, -95.716, low)
+  guard(-10.923, -95.716, -10.923, -98.59, low)
+  bench(-15.204, low, -97.702, PI, 3.097, true)
+  deciduous(-9.49, low - 0.021, -96.19, 8.31, 0x6b803b, true)
+
+  // Each turn in the pond edging backs onto a planted terrace.
+  const shore = [
+    [-18.04, -95.63],
+    [-7.68, -95.63],
+  ]
+  let east = -7.68
+  for (const [north, west] of [
+    [-91.12, -8.71],
+    [-89.56, -9.72],
+    [-88.76, -10.62],
+    [-87.91, -11.49],
+    [-87.06, -12.33],
+    [-86.18, -13.18],
+    [-85.31, -14.02],
+    [-84.46, -14.84],
+    [-83.57, -15.65],
+    [-82.61, -16.61],
+    [-81.55, -18.04],
+  ]) {
+    shore.push([east, north], [west, north])
+    deck(west, east, north, -79.41, low - 0.022, 0.723, 'lawn')
+    east = west
+  }
+  gardenWater([[shore]], -13.446, water, -88.361)
+}
+
+function theatreSteps(high, low) {
+  const landing = -4.64
+  // The narrow run goes south from the shaded lane, then turns east.
+  steps('z', -6.29, -98.404, -94.964, low, landing, 2.78)
+  deck(-7.68, -4.895, -94.973, -90.398, landing, 2.814)
+  steps('x', -92.682, -4.9, -1.08, landing, high, 4.572)
+  guard(-7.568, -94.965, -7.568, -90.426, landing)
+  guard(-7.566, -90.496, -4.898, -90.496, landing)
+  wall(-7.717, -5.86, -92.676, 0.156, 2.616, 4.605, stone, 'aggregate')
+  // Retain the bed beside the narrow flight with a concrete face.
+  wall(-2.99, high - 2.342, -96.713, 3.82, 4.554, 3.494, cast, 'aggregate')
+  deck(-4.9, -1.08, -98.46, -94.966, high, 0.118, 'lawn')
+  guard(-4.811, -98.47, -4.811, -94.979, high)
+  guard(-4.858, -95.057, -1.063, -95.057, high)
+  flowers(-2.943, high, -96.724, 3.341, 3.057, 34)
+  deck(-7.681, -1.075, -90.405, -89.625, high, 4.645)
+  guard(-7.613, -90.31, -1.093, -90.31, high)
+  guard(-7.598, -90.36, -7.598, -89.57, high)
+  guard(-7.612, -89.582, -8.301, -89.582, high)
+  guard(-8.313, -89.618, -8.313, -83.934, high)
+  wall(-8.406, -4.849, -86.748, 0.203, 4.39, 5.735, stone, 'aggregate')
+  box(-8.426, -2.658, -86.748, 0.274, 0.08, 5.735, cream)
+}
+
+// Education 9000 sits between the AQ and the north court. Its west
+// walk runs along the roof of the 8504 computer lab.
+function educationWalk(court, terrace) {
+  const foot = 2.76,
+    head = 7.64,
+    end = -85.22,
+    front = -97.48,
+    back = -93.05
+  const count = 16,
+    run = (head - foot) / count
+  // The north stringer cuts diagonally across the flight, so the
+  // treads get shorter towards the top.
+  for (let i = 0; i < count; i++) {
+    const start = front + ((back - front) * i) / count
+    const height = court + ((terrace - court) * (i + 1)) / count
+    const x = foot + (i + 0.5) * run
+    slab(x, height, (start + end) / 2, run, end - start, cream, 'aggregate', height - court + 0.265)
+    box(x - run / 2, height - 0.044, (start + end) / 2, 0.013, 0.039, end - start, shade, 'plain')
+  }
+  for (const [start, finish] of [
+    [front, back],
+    [end, end],
+  ]) {
+    const dx = head - foot,
+      dz = finish - start
+    const angle = -Math.atan2(dz, dx)
+    const width = Math.hypot(dx, dz)
+    const centre = [(head + foot) / 2, (start + finish) / 2]
+    const rise = terrace - court
+    for (let i = 0; i <= 8; i++) {
+      const t = i / 8
+      cyl(
+        foot + t * dx,
+        court + t * rise + 0.521,
+        start + t * dz,
+        0.038,
+        0.042,
+        1.085,
+        black,
+        'plain',
+        8,
+      )
+    }
+    for (const h of [0.34, 0.719, 1.044])
+      beam([foot, court + h, start], [head, terrace + h, finish], 0.035, black)
+    // The concrete stringer extends a few centimetres past the posts.
+    // Treat them as one barrier so a jump cannot snag that narrow lip.
+    railBarrier([foot, court + 1.044, start], [head, terrace + 1.044, finish], 0.092, 0.208)
+    box(
+      centre[0],
+      court + rise / 2,
+      centre[1],
+      Math.hypot(width, rise),
+      0.452,
+      0.201,
+      cast,
+      'aggregate',
+      angle,
+      0,
+      Math.atan2(rise, width),
+    )
+  }
+  deck(head, 15.127, -92.868, -78.892, terrace, 5.031)
+  deck(8.08, 18.385, -107.357, -92.868, terrace, 6.739)
+  deck(head, 8.08, back, -92.868, terrace, 5.031)
+  // The high windows face the lower court along the lab’s west wall.
+  wall(8.047, court + 1.142, -100.042, 0.169, 2.286, 14.44, cast, 'aggregate')
+  box(7.948, court + 1.733, -100.03, 0.045, 0.901, 14.371, 0x46545b, 'glass')
+  for (let i = 0; i <= 12; i++)
+    box(7.912, court + 1.741, -107.193 + i * 1.19, 0.045, 0.996, 0.062, metal, 'plain')
+  box(8.017, terrace - 0.117, -100.021, 0.54, 0.245, 14.436, cream)
+  // The roof behind the terrace looks flush from the stairs, but it
+  // borders a deep light well just north of the door.
+  guard(18.28, -103.84, 18.28, -107.113, terrace)
+  guard(18.28, -107.113, 8.139, -107.113, terrace)
+  guard(8.139, -107.113, 8.139, back, terrace)
+  guard(head, back, 8.139, back, terrace)
+  guard(7.755, end, 7.755, -78.931, terrace)
+  guard(7.755, -78.931, 8.352, -78.931, terrace)
+  bower(9.05, terrace, -82.274, 1.765, 3.54, 8.73)
+  bench(10.356, terrace, -82.312, -PI / 2, 2.736, true)
+  lamp(8.722, terrace, -96.719, 3.76)
+  // A second stair climbs south to a separate opening in the AQ parapet.
+  steps('z', 10.757, -78.903, -74.14, terrace, 2.08, 5.03)
+  deck(8.195, 13.335, -74.147, -68.364, 2.08, 5.756)
+  guard(8.29, -74.149, 8.29, -68.441, 2.08)
+  guard(13.233, -74.149, 13.233, -68.181, 2.08)
+  guard(13.162, -78.974, 15.026, -78.974, terrace)
+}
+
 function courts() {
   const high = -2.69,
-    low = -6.786,
+    terrace = -0.27,
+    low = -6.33,
     mid = -4.065,
     below = -7.701
-  // A paved court on the upper terrace overlooks the sunken garden.
-  deck(-8.382, 9.764, -109.714, -83.89, high, 4.768)
-  deck(9.731, 18.564, -107.477, -92.756, high + 0.003, 4.768)
-  deck(-8.951, -8.357, -110.361, -99.953, high - 0.001, 4.231)
+  // Leave the west edge of the plaza open for the two garden flights.
+  deck(-8.382, 9.764, -109.714, -101.487, high, 4.768)
+  deck(-1.081, 9.764, -101.5, -89.619, high, 4.768)
+  deck(-8.382, 9.764, -89.631, -83.89, high, 4.768)
+  educationWalk(high, terrace)
+  deck(-8.951, -8.357, -110.361, -100.706, high - 0.001, 4.231)
   deck(-9.529, 2.336, -119.84, -109.696, high, 5.812)
   deck(-16.332, -9.514, -119.84, -110.156, high, 5.252)
   deck(5.332, 9.569, -112.492, -109.708, high, 5.612)
@@ -349,39 +588,9 @@ function courts() {
   wall(-6.19, mid + 0.291, -121.379, 16.571, 0.587, 2.654, stone, 'aggregate')
   box(-6.18, mid + 0.632, -121.379, 16.61, 0.121, 2.69, edge)
   flowers(-6.11, mid + 0.696, -121.362, 16.181, 2.497, 164)
-  deck(-21.5, -8.39, -100.677, -79.502, low - 0.476, 0.646)
-  deck(-21.095, -17.913, -100.167, -95.614, low + 0.032, 0.561)
-  deck(-21.155, -17.913, -83.159, -79.533, low + 0.032, 0.58)
-  deck(-11.76, -8.34, -84.166, -79.4, low + 0.026, 0.612, 'lawn')
-  deck(-14.121, -11.72, -82.211, -79.4, low + 0.037, 0.592, 'lawn')
-  gardenWater(
-    [
-      [
-        [
-          [-18.029, -95.586],
-          [-8.521, -95.586],
-          [-8.521, -84.002],
-          [-11.826, -84.002],
-          [-11.826, -82.307],
-          [-14.269, -82.307],
-          [-14.269, -79.78],
-          [-18.029, -79.78],
-        ],
-      ],
-    ],
-    -13.446,
-    low - 0.125,
-    -88.361,
-  )
-  guard(-18.181, -95.518, -18.181, -80.129, low + 0.047)
-  guard(-18.167, -95.563, -8.596, -95.563, low + 0.047)
-  deck(-21.288, -18.062, -98.416, -82.312, low + 0.047, 0.239)
-  steps('x', -97.469, -17.93, -8.379, low, high, 3.512)
-  guard(-8.322, -95.668, -8.322, -83.954, high)
-  guard(-8.321, -100.612, -8.321, -99.194, high)
-  wall(-8.465, -4.955, -89.766, 0.203, 4.37, 11.917, stone, 'aggregate')
-  box(-8.498, -2.712, -89.766, 0.277, 0.08, 11.917, cream)
-  wall(-14.553, high - 2.139, -99.743, 12.413, 4.499, 1.11, cast, 'aggregate')
+  theatrePond(low)
+  theatreSteps(high, low)
+  theatreGallery(high, low)
   // The stepped gallery leading to Images Theatre has separate red
   // and blue level entrances, on opposite sides of the planted slope.
   wall(-21.666, -6.837, -89.126, 1.357, 12.206, 19.576, 0x475356, 'doorGlass')
@@ -394,21 +603,18 @@ function courts() {
   }
   box(-20.857, -6.535, -89.156, 0.256, 0.477, 11.722, cream, 'aggregate')
   box(-20.847, -3.923, -89.156, 0.264, 0.303, 11.719, cream, 'aggregate')
-  wall(12.289, -6.277, -86.149, 5.146, 12.418, 13.16, 0x485354, 'doorGlass')
-  entry('RCB-07', 'Images Theatre', -20.806, low + 0.047, -97.216, PI / 2, 1)
+  entry('RCB-07', 'Images Theatre', -20.806, low, -97.216, PI / 2, 1)
   box(-20.121, -3.037, -97.213, 1.958, 0.219, 3.191, cast, 'aggregate')
   for (const [x, s, z, y, length, colour] of [
     [-8.88, 1, -106.302, high, 7.26, cast],
-    [18.151, -1, -97.924, high, 10.048, ash],
-    [9.714, -1, -87.442, high, 10.529, ash],
+    [18.151, -1, -97.924, terrace, 10.048, ash],
   ]) {
     box(x + s * 0.212, y + 3.813, z, 0.832, 0.691, length, colour, 'aggregate')
     box(x + s * 0.433, y + 3.491, z, 0.804, 0.118, length, shade, 'plain')
-    if (z === -87.442) box(x, y + 1.728, z, 0.117, 3.373, length, 0x586062, 'glass')
     for (let j = -4; j <= 4; j++) {
       const v = z + (length * j) / 8
-      if (z === -87.442 || Math.abs(v - z) > 2.34)
-        box(x + s * 0.114, y + 1.745, v, 0.19, 3.513, 0.074, steel, 'plain')
+      if (Math.abs(v - z) > 2.34)
+        wall(x + s * 0.114, y + 1.745, v, 0.19, 3.513, 0.074, steel, 'plain')
     }
     for (let q of [-1, 1]) {
       const v = z + q * 3.187
@@ -423,18 +629,16 @@ function courts() {
     [-12.962, -80.222, 10.61],
     [-16.98, -78.06, 9.98],
   ]) {
-    deciduous(x, low + 0.032, z, h, x < -13 ? 0x889634 : 0xe09b39)
-    if (z > -79.5) wall(x, low - 0.195, z, 3.96, 0.398, 4.27, 0x81934a, 'lawn')
-    spot(x, low + 0.047, z, 4.19, 4.569)
+    deciduous(x, low - 0.022, z, h, x < -13 ? 0x889634 : 0xe09b39)
+    if (z > -79.5) wall(x, low - 0.221, z, 3.96, 0.398, 4.27, 0x81934a, 'lawn')
+    spot(x, low - 0.022, z, 4.19, 4.569)
   }
-  bower(6.252, high, -87.011, 2.963, 4.886, 11.657)
   bower(-5.912, high, -87.221, 2.841, 4.891, 8.949)
   bench(-4.136, high, -87.256, PI / 2, 3.14, true)
-  bench(4.358, high, -87.324, -PI / 2, 3.14, true)
   bin(-4.343, high, -89.425)
-  lamp(-5.962, high, -94.108, 3.78)
+  lamp(-0.45, high, -97.789, 3.78)
   lamp(6.331, high, -103.68, 3.78)
-  racks(-6.27, high, -101.252, 0, 4)
+  racks(-3.79, high, -102.478, 0, 4)
   lamp(-4.55, mid, -126.418, 3.46)
 }
 
@@ -452,9 +656,9 @@ function classroomApproaches() {
     deck(left, x + 0.47, z - 3.307, z + 3.307, y, 0.582)
     const rear = (x + end) * 0.5
     wall(rear + 0.031, y + 1.678, z, end - x - 0.315, 3.646, 7.517, 0x45504e, 'doorGlass')
-    box(rear - 0.573, y + 3.424, z, end - x + 2.814, 0.702, 8.773, cast, 'aggregate')
+    wall(rear - 0.573, y + 3.424, z, end - x + 2.814, 0.702, 8.773, cast, 'aggregate')
     box(rear - 0.574, y + 3.802, z, end - x + 2.825, 0.059, 8.783, cream, 'plain')
-    box(x - 1.003, y + 3.064, z, 2.36, 0.183, 8.529, stone, 'soffit')
+    wall(x - 1.003, y + 3.064, z, 2.36, 0.183, 8.529, stone, 'soffit')
     box(x - 1.443, y + 2.943, z, 0.204, 0.052, 2.193, 0xffeabd, 'lit')
     for (const a of [-1, 1]) {
       wall(x - 1.559, y + 1.474, z + a * 3.28, 0.56, 3.082, 0.539, cast, 'aggregate')
@@ -470,13 +674,16 @@ function classroomApproaches() {
   const a = -92.347,
     y = terrain(a, -149.065)
   for (const u of [-1, 1]) wall(a, y + 0.821, -149.065 + u * 1.398, 0.089, 1.653, 0.117, black, 'plain')
-  box(a, y + 1.144, -149.065, 0.13, 1.016, 2.864, frame, 'plain')
+  wall(a, y + 1.144, -149.065, 0.13, 1.016, 2.864, frame, 'plain')
   sign('Robert C. Brown Hall', a - 0.072, y + 1.359, -149.065, 2.746, 0.363, -PI / 2, '#353939')
   sign('Classroom Complex', a - 0.072, y + 0.947, -149.065, 2.724, 0.357, -PI / 2, '#353939')
   // Western concrete steps follow the alternating classroom ranges.
   steps('z', -88.334, -144.095, -137.447, -11.598, -9.142, 2.986)
   deck(-89.81, -86.836, -150.865, -144.088, -11.598, 0.71)
   deck(-90.98, -85.491, -137.45, -130.229, -9.142, 0.809)
+  // Extend the 6100 landing across the whole bottom tread. Its west
+  // corner otherwise opens directly onto the lower lawn beside the riser.
+  deck(-86.966, -86.112, -118.85, -116.963, -8.475, 0.582)
   steps('z', -85.549, -116.979, -112.912, -8.475, -7.23, 2.795)
   deck(-86.966, -84.139, -112.913, -103.586, -7.23, 1.282)
   for (let [x, z, a, b, lower] of [

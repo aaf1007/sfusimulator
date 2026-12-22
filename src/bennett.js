@@ -45,7 +45,8 @@ function elevation(angle, n, offset, mall = false) {
   const width = n * unit
   // Services at grade and the continuous lip below the first reading floor.
   put(0, -13.433, -0.14, width + 0.61, 7.412, 0.602, 0x898578)
-  put(0, -9.62, 0.444, width + 1.47, 0.71, 1.157, stone)
+  const [lipX, lipZ] = pt(0, 0.444)
+  wall(lipX, -9.62, lipZ, width + 1.47, 0.71, 1.157, stone, 'aggregate', angle)
   put(0, -9.249, 0.452, width + 1.48, 0.067, 1.21, edge)
   if (!mall) {
     for (let j = 0; j < Math.floor(n / 8); j++) {
@@ -89,7 +90,18 @@ function elevation(angle, n, offset, mall = false) {
     const notch = mall && Math.abs(u) < 45.79
     const low = notch ? -2.93 : -9.399
     const high = large ? 2.597 : 1.908
-    put(u, (low + high) * 0.5, 0.949, cap, high - low, 1.978, end ? stone : concrete)
+    const [finX, finZ] = pt(u, 0.949)
+    wall(
+      finX,
+      (low + high) * 0.5,
+      finZ,
+      cap,
+      high - low,
+      1.978,
+      end ? stone : concrete,
+      'aggregate',
+      angle,
+    )
     put(u, (low + high) * 0.5, 1.947, cap + 0.006, high - low, 0.041, 0xc2bcb1, 'plain')
     put(u, -3.584, 0.281, 0.074, 10.818, 0.152, frame, 'plain')
     for (let k of [0, 1, 2]) {
@@ -243,9 +255,10 @@ function entrance(entrances) {
     }
   }
   block(cx, ground + 1.951, z - 4.267, 104.179, 3.959, 0.51)
-  at(0, 4.446, -3.63, 106.139, 0.967, 5.721, concrete, 'aggregate')
-  at(0, 3.899, -2.376, 104.042, 0.166, 4.689, 0x938c80, 'soffit')
-  for (let j = -17; j <= 17; j++) {
+  // The canopy stops short of the upper walks at both corners.
+  at(0, 4.446, -3.63, 88.02, 0.967, 5.721, concrete, 'aggregate')
+  at(0, 3.899, -2.376, 86.04, 0.166, 4.689, 0x938c80, 'soffit')
+  for (let j = -15; j <= 15; j++) {
     const u = j * unit * 2
     for (let k = -1; k <= 1; k += 2) {
       const v = u + k * 0.5 * unit
@@ -260,7 +273,7 @@ function entrance(entrances) {
   at(0, 2.787, -1.996, 8.067, 0.401, 4.455, metalCase)
   at(0, 2.79, 0.211, 8.192, 0.394, 0.125, 0xaaa9a5, 'aggregate')
   sign('W.A.C. Bennett Library', cx, ground + 2.797, z + 0.28, 4.304, 0.324, 0, null, '#192128', '600')
-  at(0, 1.342, -1.876, 7.99, 2.669, 3.712, glass, 'glass')
+  wall(cx, ground + 1.342, z - 1.876, 7.99, 2.669, 3.712, glass, 'glass')
   at(0, 2.541, 0.027, 8.018, 0.105, 0.23, reverse)
   at(0, 0.061, 0.011, 8.074, 0.107, 0.225, alloy)
   for (let j = -4; j <= 4; j++) {
@@ -300,7 +313,7 @@ function entrance(entrances) {
     )
     for (let j = 0; j < 4; j++) at(side * 4.094, 1.311, -j * 1.25, 0.092, 2.577, 0.139, ink)
     block(cx + side * 4.015, ground + 1.42, z - 2, 0.162, 2.871, 4.21)
-    at(side * 4.474, 1.301, -0.436, 0.112, 2.602, 0.249, anodized)
+    wall(cx + side * 4.474, ground + 1.301, z - 0.436, 0.112, 2.602, 0.249, anodized, 'plain')
     at(side * 4.474, 1.026, -0.291, 0.22, 0.273, 0.073, 0x414953)
     at(side * 4.474, 1.049, -0.25, 0.161, 0.136, 0.039, 0x3f87ab)
   }
@@ -383,7 +396,7 @@ function serviceCourt() {
     const w = b - a,
       x = (a + b) / 2
     slab(x, grade, -55.736, w, 3.72, 0xaaa59c, 'tile', 1.53)
-    box(x, grade - 0.028, -57.63, w, 0.143, 0.203, edge)
+    wall(x, grade - 0.028, -57.63, w, 0.143, 0.203, edge)
     box(x, grade + 0.006, -54.557, w, 0.014, 0.119, 0x5c5853, 'plain')
     for (let i = a + 1.4; i < b - 0.46; i += 3.886) {
       box(i, -12.008, -54.286, 0.028, 3.782, 0.024, 0x6d675b, 'plain')
@@ -405,7 +418,7 @@ function serviceCourt() {
     }
   }
   // Recessed receiving door, rub strips and friction barrier.
-  box(-143.952, -12.888, -54.47, 5.311, 4.84, 0.31, frame, 'plain')
+  wall(-143.952, -12.888, -54.47, 5.311, 4.84, 0.31, frame, 'plain')
   for (let j = 0; j < 21; j++)
     box(-143.952, -14.933 + j * 0.188, -54.673, 4.721, 0.173, 0.073, 0x81837f, 'plain')
   for (let q of [-1, 1]) {
@@ -428,7 +441,7 @@ function serviceCourt() {
       box(west + j * pitch, high + 0.009, z, 0.096, 0.018, 5.231, paint, 'plain')
     for (let j = 0; j < 8; j++)
       box(west + (j + 0.5) * pitch, high + 0.059, z + q * 2.098, 1.77, 0.118, 0.187, 0xbdb8a9)
-    box(west + pitch * 4, high + 0.064, z + q * 2.636, pitch * 8, 0.155, 0.241, edge)
+    slab(west + pitch * 4, high + 0.1415, z + q * 2.636, pitch * 8, 0.241, edge, 'stone', 0.155)
   }
   for (const [j, q, color, kind, flip] of [
     [0, -1, 0x393e42, 0, 0],

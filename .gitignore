@@ -13,3 +13,8 @@ SFU-Simulator-Friends.zip
 
 SFU-Simulator-Tour.mp4
 SFU-Rooms.html
+
+.wrangler/
+.dev.vars*
+.env*
+dist-online/

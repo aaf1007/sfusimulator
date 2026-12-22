@@ -1,6 +1,7 @@
 import { switchbacks } from './switchbacks.js'
 import { librarySteps } from './library-stairs.js'
 import { levelsAt, saywell } from './flights.js'
+import { gardenAtrium } from './blusson.js'
 import { westStair } from './saywell.js'
 import { socialStair } from './cascade.js'
 import { beam } from './kit.js'
@@ -9,6 +10,7 @@ export function openSteps(plan, coordinates, seats) {
   if (plan.code === 'LIB') return librarySteps(plan, coordinates)
   if (plan.section) return socialStair(plan, coordinates, seats)
   const flights = levelsAt(plan.key) || []
+  if (plan.code === 'BLU') gardenAtrium(plan, coordinates, seats)
   if (flights.includes(saywell)) westStair(plan, coordinates, saywell)
   if (flights[0]?.core)
     return switchbacks(

@@ -27,8 +27,8 @@ function mainVolume() {
   structure(169.008, 236.016, 149.153, 162.279, roof + 0.039, 3, 'wes', modern)
   // Short return faces inside the small courtyard.
   for (let z of [138.286, 149.191]) {
-    box(217.529, 0.24, z, 10.119, 12.32, 0.214, 0x47575b, 'glass')
-    for (let j = 0; j <= 6; j++) box(212.64 + 1.635 * j, 0.244, z, 0.102, 12.371, 0.316, silver)
+    wall(217.529, 0.24, z, 10.119, 12.32, 0.214, 0x47575b, 'glass')
+    for (let j = 0; j <= 6; j++) wall(212.64 + 1.635 * j, 0.244, z, 0.102, 12.371, 0.316, silver)
     for (let j = 0; j < 4; j++)
       box(217.52, roof - rise * j - 0.221, z, 10.324, 0.744, 0.603, silver, 'aggregate')
   }
@@ -113,7 +113,7 @@ function north() {
     wall(u, 1.749, 61.119, 0.294, 1.879, 2.306, grey, 'aggregate')
     beam([u, 3.099, 60.301], [u, 3.099, 62.27], 0.042, steel)
     for (let k = 0; k < 3; k++) cyl(u, 2.882, 60.342 + k * 0.92, 0.031, 0.031, 0.469, steel)
-    box(x + q * 4.864, level + 2.741, 73.174, 0.618, 5.711, 2.444, 0xb8b8af, 'aggregate')
+    wall(x + q * 4.864, level + 2.741, 73.174, 0.618, 5.711, 2.444, 0xb8b8af, 'aggregate')
     wall(x + q * 4.913, level + 1.895, 72.137, 0.397, 3.981, 0.395, black, 'plain')
     box(x + q * 4.861, level + 3.241, 72.157, 0.447, 0.248, 0.447, silver)
   }
@@ -148,7 +148,9 @@ function north() {
 }
 function east() {
   slab(231.533, level, 86.111, 3.889, 24.322, grey, 'tile')
-  slab(240.403, level, 86.657, 14.243, 3.316, 0xb3ae9e, 'tile')
+  // Meet the East Lot footpath before it forks. A raised slab across
+  // the junction left a 16 cm lip on the path and caught both wheels.
+  ramp(235.133, 86.59, 3.384, 3.361, level, -1.919, true, 0xb3ae9e)
   box(231.51, 6.592, 86.109, 3.537, 0.344, 24.371, silver, 'aggregate')
   for (let j = 0; j < 12; j++)
     box(231.524, 6.748, 75.161 + 1.965 * j, 2.74, 0.063, 1.645, 0x678087, 'skylight')
@@ -161,6 +163,12 @@ function east() {
     }
     box(231.698, 6.199, z, 3.165, 0.405, 0.158, steel)
   }
+  // The first bay has a vestibule. Start past its inner doors in corridor 970.
+  const vestibule = entry('ASB-09', 'ASB  /  9000', 230.318, level, 75.64, PI / 2, 1)
+  vestibule.landing = [225, 77.25, PI / 2]
+  vestibule.guideName = 'ASB northeast'
+  vestibule.foyer = { x: 229.49, z: 76.67, label: 'East walk' }
+  vestibule.subtitle = 'Northeast doors · Applied Sciences Building'
   box(231.616, 1.955, 86.685, 3.97, 0.209, 6.786, 0x516369, 'skylight')
   for (let s of [-1, 1]) {
     box(231.624, 1.835, 86.679 + s * 3.15, 4.084, 0.254, 0.106, steel)

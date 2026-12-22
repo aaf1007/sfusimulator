@@ -18,13 +18,14 @@ def package(suffix, files):
 
 
 source = [root / s for s in [
-    '.gitignore', 'package.json', 'package-lock.json', 'index.html',
-    'vite.config.js', 'README.md', 'DATA.md', 'FRIENDS.md', 'Room-footprints.csv'
+    '.gitignore', 'package.json', 'package-lock.json', 'index.html', 'feedback.html',
+    'vite.config.js', 'wrangler.jsonc', 'README.md', 'DATA.md', 'FRIENDS.md', 'Room-footprints.csv'
 ]]
-for directory in ['src', 'public', 'scripts', 'docs']:
+for directory in ['src', 'server', 'tests', 'public', 'scripts', 'docs']:
     source += sorted(f for f in (root / directory).rglob('*') if f.is_file()
                      and '__pycache__' not in f.parts and not f.name.startswith('.'))
 package('Source', source)
 package('Friends', [root / s for s in [
-    'SFU-Simulator.html', 'FRIENDS.md', 'scripts/friends.mjs', 'src/party-protocol.mjs'
+    'SFU-Simulator.html', 'FRIENDS.md', 'docs/online.md', 'docs/games.md',
+    'scripts/friends.mjs', 'src/party-protocol.mjs', 'src/pose-stream.mjs'
 ]])

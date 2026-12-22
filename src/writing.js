@@ -1,11 +1,12 @@
-import { paperSize, trace, setBoard, boardIn } from './boards.js'
+import { trace } from './board-ink.js'
+import { paperSize, setBoard, boardIn } from './boards.js'
 import { roomName } from './inside.js'
 import { icon } from './icons.js'
 import { clamp } from './space.js'
 import './writing.css'
 
 // Draw on a temporary canvas. Only Done changes the room.
-export function boardEditor(panel, room, close, audio) {
+export function boardEditor(panel, room, close, audio, share) {
   const target = boardIn(room)
   const { white, width, height, display } = target.surface
   const { canRaise, notes } = target
@@ -36,9 +37,10 @@ export function boardEditor(panel, room, close, audio) {
     </section>
     <div class="type-box" hidden><input type="text" autocomplete="off" spellcheck="false" aria-label="Board text" placeholder="Type here, then tap the board" maxlength="90"><button>Add text ${icon('enter')}</button></div>
     <div class="paper"><canvas aria-label="${label} for ${roomName(room)}" class="${white ? 'white' : display ? 'slide' : 'chalk'}"></canvas></div>
+    ${share ? '<div class="share-status" role="status" hidden></div>' : ''}
     <footer>
-      ${canRaise ? `<button class="lift" aria-label="Raise projection screen"></button>` : `<p>Visible in this visit only</p>`}
-      <button class="accent apply-marks">${icon('check')} Done</button>
+      ${canRaise ? `<button class="lift" aria-label="Raise projection screen"></button>` : `<p>${share ? 'Shared classroom' : 'Visible in this visit only'}</p>`}
+      <button class="accent apply-marks">${icon('check')} ${share ? 'Share' : 'Done'}</button>
     </footer>`
   const find = (s) => panel.querySelector(s),
     canvas = find('canvas')
@@ -55,6 +57,7 @@ export function boardEditor(panel, room, close, audio) {
   canvas.height = h
   canvas.style.setProperty('--ratio', w / h)
   function controls() {
+    input.setCustomValidity('')
     for (const button of panel.querySelectorAll('[data-pen]'))
       button.ariaPressed = String(ink === colours[button.dataset.pen] && tool !== 'erase')
     for (const button of panel.querySelectorAll('[data-tool]'))
@@ -78,19 +81,44 @@ export function boardEditor(panel, room, close, audio) {
         repaint = 0
       })
   }
+  function finishStroke() {
+    if (!drag) return
+    const { id } = drag
+    drag = null
+    if (canvas.hasPointerCapture(id)) canvas.releasePointerCapture(id)
+  }
   function add(entry) {
+    finishStroke()
     strokes.push(entry)
     if (canRaise && !entry.clear) raised = true
     controls()
     draw()
   }
+  const automaticLabels = new WeakSet()
+  function openRow(size) {
+    // Keep existing marks in place, including labels positioned by hand.
+    const labels = strokes.slice(strokes.findLastIndex((s) => s.clear) + 1).filter((s) => s.text)
+    for (let row = 0; row < 8; row++) {
+      const y = 0.09 + (row * 0.82) / 7
+      if (labels.every((s) => Math.abs(s.points[1] - y) >= (s.size + size) * 0.56)) return y
+    }
+  }
   function letter(x = 0.05, y) {
     const text = input.value.trim()
-    if (!text) return
-    const count = strokes.slice(strokes.findLastIndex((s) => s.clear) + 1).filter((s) => s.text).length
-    add({ colour: ink, size: 0.126, text, points: [x, y ?? 0.137 + (count % 5) * 0.179] })
+    if (!text) return true
+    const automatic = y === undefined
+    const size = automatic ? 0.095 : 0.126
+    if (automatic) y = openRow(size)
+    if (y === undefined) {
+      input.setCustomValidity('Rows are full. Tap the board to place this text or undo a line.')
+      input.reportValidity()
+      return false
+    }
     input.value = ''
-    controls()
+    const label = { colour: ink, size, text, points: [x, clamp(y, 0.085, 0.915)] }
+    if (automatic) automaticLabels.add(label)
+    add(label)
+    return true
   }
   input.oninput = controls
   input.onkeydown = (e) => {
@@ -108,6 +136,7 @@ export function boardEditor(panel, room, close, audio) {
     }
   for (const b of panel.querySelectorAll('[data-tool]'))
     b.onclick = () => {
+      if (tool === 'type' && b.dataset.tool !== 'type' && !letter()) return
       tool = b.dataset.tool
       controls()
       if (tool === 'type') input.focus()
@@ -118,6 +147,7 @@ export function boardEditor(panel, room, close, audio) {
       controls()
     }
   undo.onclick = () => {
+    finishStroke()
     strokes.pop()
     controls()
     draw()
@@ -136,14 +166,15 @@ export function boardEditor(panel, room, close, audio) {
       else input.focus()
       return
     }
-    drag = e.pointerId
-    canvas.setPointerCapture(drag)
     const erasing = tool === 'erase'
     add({ points, colour: erasing ? null : ink, size: erasing ? 0.126 : 0.013 })
+    // A shortcut can remove this stroke before the pointer is released.
+    drag = { id: e.pointerId, points }
+    canvas.setPointerCapture(e.pointerId)
   }
   canvas.onpointermove = (e) => {
-    if (e.pointerId !== drag) return
-    const points = strokes.at(-1).points
+    if (e.pointerId !== drag?.id) return
+    const { points } = drag
     const events = e.getCoalescedEvents?.()
     for (const event of events?.length ? events : [e]) {
       const [x, y] = coords(event)
@@ -155,17 +186,51 @@ export function boardEditor(panel, room, close, audio) {
     canvas.onpointerup =
     canvas.onpointercancel =
       (e) => {
-        if (e.pointerId === drag) drag = null
+        if (e.pointerId === drag?.id) finishStroke()
       }
-  function done() {
-    if (!textBox.hidden) letter()
+  let waiting = false
+  let disposed = false
+  function sharing(busy, text) {
+    waiting = busy
+    const message = find('.share-status')
+    message.textContent = text
+    message.hidden = !text
+    for (const part of panel.querySelectorAll('.board-tools, .type-box, .paper, footer'))
+      part.inert = busy
+  }
+  async function done() {
+    if (waiting || disposed) return
+    finishStroke()
+    if (!textBox.hidden && !letter()) return
     const start = strokes.findLastIndex((s) => s.clear) + 1
-    setBoard(target, strokes.slice(start), raised)
+    if (share) {
+      sharing(true, 'Sharing…')
+      const result = await share(strokes.slice(start), raised, () => {
+        if (!disposed && !waiting) sharing(false, 'Previous share confirmed. You can keep editing.')
+      })
+      if (disposed) return
+      if (result.strokes) {
+        strokes.length = 0
+        for (const mark of result.strokes) {
+          if (automaticLabels.has(mark)) mark.points[1] = openRow(mark.size) ?? mark.points[1]
+          strokes.push(mark)
+        }
+        raised = result.raised
+        controls()
+        draw()
+      }
+      if (result.error) {
+        sharing(false, result.error)
+        apply.focus()
+        return
+      }
+    } else setBoard(target, strokes.slice(start), raised)
     audio.tap(true)
     close()
   }
   apply.onclick = done
   function shortcut(e) {
+    if (waiting) return
     if ((e.ctrlKey || e.metaKey) && e.code === 'KeyZ' && e.target !== input) {
       e.preventDefault()
       if (!undo.disabled) undo.click()
@@ -174,9 +239,13 @@ export function boardEditor(panel, room, close, audio) {
   controls()
   draw()
   window.addEventListener('keydown', shortcut)
+  window.addEventListener('blur', finishStroke)
   return {
     enter: done,
     dispose() {
+      disposed = true
+      finishStroke()
+      window.removeEventListener('blur', finishStroke)
       cancelAnimationFrame(repaint)
       window.removeEventListener('keydown', shortcut)
     },

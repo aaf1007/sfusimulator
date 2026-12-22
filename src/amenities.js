@@ -1,4 +1,5 @@
 import { educationHub } from './education.js'
+import { atElevator } from './elevators.js'
 import { rotundaStudy } from './rotunda.js'
 import { foodCourt } from './food-court.js'
 import { bookstore } from './bookstore.js'
@@ -133,7 +134,14 @@ function library(q, zone, coordinates, seats) {
         )
       )
         continue
-      const F = coordinates(x, z, 0)
+      // Give the chairs at the ends of these rooms a clear aisle behind
+      // them where the perimeter wall steps into the seating area.
+      let row = z
+      if (zone.key === 'AQ-03' && q.id === '3169' && z < 8) row += 0.55
+      if (zone.key === 'MBC-04' && q.id === '4900' && z > 34 && x > -184) row += 0.55
+      if (zone.key === 'SSB-04' && z > 197) row -= 0.29
+      const F = coordinates(x, row, 0)
+      if (shelf && atElevator(zone.key, x, z, 0, width)) continue
       if (shelf) bookcase(F, width)
       else table(F, width, !dining, seats)
       count++

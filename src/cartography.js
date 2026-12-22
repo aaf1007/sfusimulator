@@ -1,6 +1,11 @@
 import { levelsAt } from './flights.js'
+import { treeSize } from './canopy.js'
+import { groveTrees } from './terraces.js'
+import { transportLift } from './transport-lift.js'
+import { galleryCentre, galleryEnd, galleryStart, galleryWidth } from './underpasses.js'
 import { passagesAt } from './passages.js'
 import { inPolygon, clamp } from './space.js'
+import parking from './east-lot.json' with { type: 'json' }
 import { PI, TAU } from './kit.js'
 
 const paths = new WeakMap()
@@ -187,6 +192,7 @@ const labels = [
   ['LDC', -394, 46],
   ['DC', -611, 9],
   ['SH', 134, -32],
+  ['FPGH', 174, 26],
   ['GAM', 221, -26],
   ['RCB', -54, -130],
   ['EDB', 42, -109],
@@ -206,14 +212,32 @@ const labels = [
   ['HAL', -97.182, -57],
 ]
 const features = [
-  ['Convocation Mall', -174, 1],
-  ['Terry Fox Field', -396, 130],
-  ['SFU Exchange', 285, -39],
-  ['UniverCity', 458, 45],
-  ['Discovery Park', 426, 424],
-  ['Residence', -726, 2],
-  ['First Peoples’ Gathering House', 174, 26],
+  ['Convocation Mall', -174, 1, 'point/mall', 0.69],
+  ['Freedom Square', -109, -0.55, 'point/square', 2.4],
+  ['Terry Fox Field', -396, 130, 'point/stadium', 0.69],
+  ['SFU Exchange', 285, -39, 'point/transit', 1],
+  ['UniverCity', 458, 45, 'point/univercity', 0.69],
+  ['Discovery Park', 426, 424, 'point/discovery-park', 0.69],
+  ['Residence', -726, 2, 'point/housing', 0.69],
+  ['East Lot · Visitors', 370.4, 64, 'point/east-lot', 1.8],
+  ['East Lot · Permits', 371.1, 105.6, 'point/east-permit', 1.8],
+  ['First Peoples’ Gathering House', 174, 26, 'building/FPGH', 2.2],
 ]
+function showCode(code, scale) {
+  if (code === 'FPGH') return scale > 0.45 && scale < 2.2
+  if (scale < 0.34) return ['LIB', 'AQ', 'WMC', 'ASB', 'SUB', 'RCB', 'DC'].includes(code)
+  return scale > 0.45 || code.length < 4
+}
+function showPoint(item, scale) {
+  const { key, exterior, entrance } = item
+  if (transportLift.stops.includes(item)) return scale >= 1.8 && item === transportLift.stops[0]
+  if (key === 'east-permit') return scale >= 1.25
+  if (exterior || entrance || key === 'west-outbound') return scale >= 1.8
+  if (['bay-1', 'bay-2', 'bay-3'].includes(key)) return scale >= 2.4
+  if (scale >= 0.69 && ['univercity', 'housing', 'discovery-park'].includes(key)) return false
+  if (scale < 0.9 && ['grove', 'gardens', 'square', 'bay-4'].includes(key)) return false
+  return scale >= 0.62 || !['quad', 'sub', 'gallery', 'science', 'alumni', 'gathering'].includes(key)
+}
 export function screenPoint(x, z, s) {
   return [(x - s.x) * s.scale + s.w * 0.5, (z - s.z) * s.scale + s.h * 0.5]
 }
@@ -276,22 +300,37 @@ function circle(ctx, x, z, r, color, line, width = 1) {
 // belongs on the far side to keep room numbers and the trail legible.
 function passageLabels(s) {
   const placed = []
+  const modes = !s.mini && s.scale > 1.33 ? [true, false] : [false]
+  const tools = s.tools
   for (const door of passagesAt(s.level)) {
     const [x, y] = screenPoint(door.x, door.z, s)
     if (x < -40 || y < -28 || x > s.w + 40 || y > s.h + 28) continue
-    const code = door.peer.code
-    const detailed = !s.mini && s.scale > 1.33
-    const w = detailed ? code.length * 7.1 + 28 : s.mini ? 10 : 15,
-      h = detailed ? 20 : w
-    const u = x - door.s * w * 0.5,
-      v = y - door.c * h * 0.5
-    if (
-      placed.some(
-        (d) => Math.abs(d.u - u) < (d.w + w) * 0.5 + 2 && Math.abs(d.v - v) < (d.h + h) * 0.5 + 2,
+    const code = door.peer.label
+    // Prefer a named link. Keep an arrow at the doorway when its name
+    // would overlap an adjacent passage or run under the zoom buttons.
+    for (const detailed of modes) {
+      const w = detailed ? code.length * 7.1 + 28 : s.mini ? 10 : 20,
+        h = detailed ? 20 : w
+      const u = x - door.s * w * 0.5,
+        v = y - door.c * h * 0.5
+      if (detailed && (u - w / 2 < 1 || u + w / 2 > s.w - 1)) continue
+      if (
+        detailed &&
+        tools &&
+        u + w / 2 > tools.left - 3 &&
+        v + h / 2 > tools.top - 3 &&
+        v - h / 2 < tools.bottom + 3
       )
-    )
-      continue
-    placed.push({ door, u, v, w, h, code, detailed })
+        continue
+      if (
+        placed.some(
+          (d) => Math.abs(d.u - u) < (d.w + w) * 0.5 + 2 && Math.abs(d.v - v) < (d.h + h) * 0.5 + 2,
+        )
+      )
+        continue
+      placed.push({ door, u, v, w, h, code, detailed })
+      break
+    }
   }
   return placed
 }
@@ -397,8 +436,12 @@ export function cartography(data, atlas, trees) {
   land.translate(1500, 640)
   land.fillStyle = '#e3e9d8'
   land.fillRect(-1500, -640, 2680, 1600)
+  fill(land, path(parking.visitor.rings), '#d2e0df')
+  fill(land, path(parking.permit.rings), '#d6d7d4')
   for (const [x, z, h, pine] of trees) {
-    const r = h * (pine ? 0.47 : 0.53)
+    const [, width] = treeSize(x, z, h)
+    if (!width) continue
+    const r = width * (pine ? 0.47 : 0.53)
     circle(land, x + 1.1, z + 1.6, r, '#516e4915')
     circle(land, x, z, r, pine ? '#91b193a8' : '#abc494be')
   }
@@ -414,11 +457,7 @@ export function cartography(data, atlas, trees) {
     fill(ctx, path(data.court[32526866]), '#6dafbe', '#fffcef', 0.83)
     fill(ctx, path(data.court[639911013]), '#fffdfa')
     for (let i = 0; i < 3; i++) circle(ctx, -43, -20 - i * 5, 2.1, '#d6ad64')
-    for (let i of [-1, 1])
-      for (let j = -3; j <= 3; j++) {
-        circle(ctx, 28.7 + j * 3.72, -30 + 10.7 * i, 1.81, '#729f67')
-        circle(ctx, 28.7 + i * 11.4, -30 + 3.62 * j, 1.81, '#729f67')
-      }
+    for (const [x, z] of groveTrees) circle(ctx, x, z, 1.81, '#729f67')
   }
   function outdoor(ctx, s) {
     const size = s.scale
@@ -426,7 +465,12 @@ export function cartography(data, atlas, trees) {
     ctx.fillRect(s.x - s.w / size, s.z - s.h / size, (2 * s.w) / size, (2 * s.h) / size)
     ctx.drawImage(vegetation, -1500, -640, 2680, 1600)
     for (const w of data.water) fill(ctx, path(w), '#9ecad4')
-    for (const [id, sport, [x, z, a, b]] of data.sport) {
+    for (const [, sport, [x, z, a, b], rings] of data.sport) {
+      if (rings && sport !== 'running') {
+        const hard = sport === 'tennis' || sport === 'basketball' || sport === 'roller_hockey'
+        fill(ctx, path(rings), hard ? '#829da6' : sport === 'softball' ? '#adbe84' : '#93bf94', '#fffff0ce', 0.6)
+        continue
+      }
       const w = a - x,
         h = b - z
       ctx.beginPath()
@@ -468,12 +512,30 @@ export function cartography(data, atlas, trees) {
     ctx.fillStyle = '#d6b59a'
     for (let i = -2; i < 3; i++) ctx.fillRect(-221, -1 + i * 7, 90, 2)
     ctx.fillStyle = '#fff9ed'
-    ctx.fillRect(-131, -13, 37.6, 26)
-    ctx.fillRect(-95.1, -7.6, 27, 15.2)
+    ctx.fillRect(-130.102, -13.55, 35.102, 26)
+    ctx.fillRect(-95.1, -8.77, 27, 16.44)
     ctx.fillRect(68, -8, 98, 14)
     ctx.fillRect(167, -7, 94, 8)
-    ctx.fillStyle = '#84989a'
-    ctx.fillRect(-124, -17, 2, 34)
+    // The lateral galleries span the square. Show the stairs between
+    // them instead of a single barrier across the whole approach.
+    for (const side of [-1, 1]) {
+      const z = galleryCentre(side) - galleryWidth / 2
+      ctx.fillStyle = '#b6a89a'
+      ctx.fillRect(galleryStart, z, galleryEnd - galleryStart, galleryWidth)
+      ctx.fillStyle = '#f1e7d7'
+      ctx.fillRect(galleryStart, z + 0.35, galleryEnd - galleryStart, galleryWidth - 0.7)
+    }
+    ctx.fillStyle = '#c5b6a5'
+    for (const [start, end, count] of [
+      [-124.407, -122.605, 6],
+      [-94.432, -91.691, 8],
+      [-89.058, -83.898, 15],
+      [-76.679, -71.378, 14],
+      [-69.488, -65.455, 16],
+    ]) {
+      const step = (end - start) / count
+      for (let j = 0; j < count; j++) ctx.fillRect(start + step * j, -8.56, step * 0.48, 16)
+    }
     if (s.selected && s.selected.kind === 'building') {
       const v = s.selected
       for (const b of buildings)
@@ -544,29 +606,21 @@ export function cartography(data, atlas, trees) {
     } else {
       for (let [t, u, v] of labels) {
         let [x, y] = screenPoint(u, v, s)
-        if (
-          obscured(x, y) ||
-          x < -10 ||
-          x > s.w + 10 ||
-          y < 0 ||
-          y > s.h ||
-          (s.scale < 0.34 && !['LIB', 'AQ', 'WMC', 'ASB', 'SUB', 'RCB', 'DC'].includes(t))
-        )
+        if (obscured(x, y) || x < -10 || x > s.w + 10 || y < 0 || y > s.h || !showCode(t, s.scale))
           continue
-        if (s.scale > 0.45 || t.length < 4)
-          text(
-            ctx,
-            t,
-            x,
-            y,
-            '#3e5154',
-            '#f8f8f0ae',
-            s.mini ? 10.2 : clamp(9.12 + s.scale * 2.3, 9.65, 14.3),
-          )
+        text(
+          ctx,
+          t,
+          x,
+          y,
+          '#3e5154',
+          '#f8f8f0ae',
+          s.mini ? 10.2 : clamp(9.12 + s.scale * 2.3, 9.65, 14.3),
+        )
       }
       if (!s.mini)
-        for (const [t, u, v] of features) {
-          if (s.scale < (t.includes('House') ? 2.2 : t.includes('Exchange') ? 1.7 : 0.69)) continue
+        for (const [t, u, v, , minScale] of features) {
+          if (s.scale < minScale) continue
           const [x, y] = screenPoint(u, v, s)
           text(ctx, t, x, y, '#465952', '#ffffff8c', 11.3)
         }
@@ -599,14 +653,9 @@ export function cartography(data, atlas, trees) {
     labelsOn(ctx, s)
     if (s.level) drawPassages(ctx, s)
     if (!s.level && !s.mini)
-      for (let q of atlas.scenes) {
+      for (let q of atlas.places) {
         const [x, z] = screenPoint(q.x, q.z, s)
-        if (
-          s.scale < 0.62 &&
-          ['grove', 'quad', 'sub', 'gallery', 'science', 'alumni', 'square', 'gathering'].includes(q.key)
-        )
-          continue
-        if (s.scale < 0.9 && ['grove', 'square'].includes(q.key)) continue
+        if (!showPoint(q, s.scale)) continue
         if (s.selected === q) continue
         marker(ctx, x, z, false)
       }
@@ -631,26 +680,27 @@ export function cartography(data, atlas, trees) {
         atlas.features.find((a) => a.level === s.level && inPolygon(u, v, a.area.p))
       )
     }
+    // Compare visible markers and labels in screen pixels. A nearby
+    // marker's touch radius must not swallow the centre of a label.
     let found,
-      dist = 13.4 / s.scale
-    for (let a of atlas.scenes) {
-      const d = Math.hypot(u - a.x, v - a.z)
-      if (d < dist) {
-        dist = d
-        found = a
-      }
+      dist = Infinity
+    function pick(item, a, b, label) {
+      const dx = Math.abs(u - a) * s.scale,
+        dz = Math.abs(v - b) * s.scale,
+        d = Math.hypot(dx, dz)
+      if (d >= dist || (d > 13.4 && (!label || dz > 9 || dx > label.length * 3.35))) return
+      dist = d
+      found = item
     }
+    for (const [key, a, b] of labels) if (showCode(key, s.scale)) pick(atlas.byCode[key], a, b, key)
+    for (const [name, a, b, id, minScale] of features)
+      if (s.scale >= minScale) pick(atlas.index.get(id), a, b, name)
+    for (const q of atlas.places) if (showPoint(q, s.scale) || s.selected === q) pick(q, q.x, q.z)
     if (found) return found
-    for (const [key, a, b] of labels) {
-      const d = Math.hypot(u - a, v - b)
-      if (d < Math.max(18, 18 / s.scale) && d < dist + 22) {
-        found = atlas.byCode[key]
-        dist = d - 22
-      }
-    }
-    if (found) return found
+    const building = atlas.buildingAt(u, v)
+    if (building) return building
     return {
-      id: 'placed',
+      id: 'placed/' + u.toFixed(2) + '/' + v.toFixed(2),
       kind: 'point',
       title: 'Dropped pin',
       subtitle: 'Burnaby Mountain',
@@ -662,15 +712,17 @@ export function cartography(data, atlas, trees) {
   const mini = document.getElementById('radar')
   let previous = {}
   function radar(p, pin, force = false) {
+    const span = p.plan ? 32 : p.mode === 'fly' ? Math.max(204, Math.round(p.y * 4)) : 173
     if (
       !force &&
       previous.level === p.level &&
+      previous.span === span &&
       previous.pin === pin &&
       Math.abs(p.x - previous.x) + Math.abs(p.z - previous.z) < 0.09 &&
       Math.abs(p.yaw - previous.a) < 0.011
     )
       return
-    previous = { x: p.x, z: p.z, a: p.yaw, level: p.level, pin }
+    previous = { x: p.x, z: p.z, a: p.yaw, level: p.level, pin, span }
     const w = mini.clientWidth || 146
     paint(mini, {
       mini: true,
@@ -680,7 +732,7 @@ export function cartography(data, atlas, trees) {
       player: p,
       x: p.x,
       z: p.z,
-      scale: w / (p.plan ? 32 : p.mode === 'fly' ? Math.max(204, p.y * 4) : 173),
+      scale: w / span,
       level: p.level,
       selected: pin,
     })

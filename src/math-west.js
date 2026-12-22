@@ -324,21 +324,23 @@ export function communityZone(area, coordinates, seats) {
   }
   for (let side of [-1, 1]) {
     for (let j = 0; j < 6; j++) {
-      const z = side * (3.091 + j * 1.093)
+      // Group the tables in pairs so each booth opens onto an aisle.
+      const cushion = side * (3.091 + j * 1.093)
+      const z = side * (3.35 + Math.floor(j / 2) * 2.25 + (j % 2) * 0.742)
       const { part } = place(-3.926, z)
-      part(0, 0.734, 0, 0.734, 0.06, 0.762, paper, 'inside', 0, true)
+      part(0, 0.734, 0, 0.734, 0.06, 0.716, paper, 'inside', 0, true)
       part(0, 0.394, 0, 0.099, 0.659, 0.099, silver)
       part(0, 0.038, 0, 0.507, 0.073, 0.534, 0x7b7f80)
-      part(-0.618, 0.219, 0, 0.479, 0.409, 1.093, birch, 'oak', 0, true)
-      part(-0.618, 0.444, 0, 0.497, 0.083, 1.084, pebble, 'fabric')
+      part(-0.618, 0.219, cushion - z, 0.479, 0.409, 1.093, birch, 'oak', 0, true)
+      part(-0.618, 0.444, cushion - z, 0.497, 0.083, 1.084, pebble, 'fabric')
       const [x, pz] = F.point(-4.537, z)
       seats.push({ x, y: 1.191, z: pz, angle: rot - PI / 2, public: true, desk: true })
-      chair(place(-3.286, z, PI / 2), null, seats, rot + PI / 2, 0x4f545a, false)
+      chair(place(-3.286, z, PI / 2), undefined, seats, rot + PI / 2, 0x4f545a, false)
     }
     const ta = place(-3.971, 1.393 * side, -PI / 2)
     cart(ta, 0, 0, 1.591, 0.729)
     devices(ta, 0, -0.079, 0.762, 'laptop')
-    wheelChair(ta, 0, 0.62, pebble, null, seats, rot - PI / 2)
+    wheelChair(ta, 0, 0.62, pebble, undefined, seats, rot - PI / 2)
     screen(place(-4.917, 2.389 * side, PI / 2), 1.126, 1.831)
   }
   // Mathematical Expressions. Paired benches face the presentation wall.
@@ -415,7 +417,8 @@ function southWalk(coordinates) {
     const { part, label } = coordinates(x, 14.031, PI / 2)
     part(0, 2.471, 0, 2.454, 0.371, 0.075, ink)
     label('Math West     ↑', 0, 2.478, 0.052, 2.242, 0.252, '#262b31', '#fff')
-    label('Rotunda    /    AQ     ↑', 0, 2.478, -0.052, 2.253, 0.277, '#262b31', '#fff', PI)
+    const east = x < -278 ? 'Rotunda    /    AQ     ↑' : 'Convocation Mall    /    AQ     ↑'
+    label(east, 0, 2.478, -0.052, 2.253, 0.277, '#262b31', '#fff', PI)
     for (let s of [-1, 1]) part(s * 0.817, 2.788, 0, 0.019, 0.412, 0.023, silver)
   }
   const turn = coordinates(-259.431, 9.197, 0)

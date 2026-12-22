@@ -62,6 +62,7 @@ function chair(x, y, z, a, paint) {
   }
   bar([-0.203, 0.358, -0.089], [0.203, 0.358, -0.089])
   spot(x, y, z, 1.055, 0.91, a)
+  block(x, y + 0.407, z, 0.438, 0.814, 0.486, a)
   sit(x, y, z, a, true)
 }
 function bistro(x, z, a, n = 3) {
@@ -119,7 +120,10 @@ function booth(x) {
 // have a dense core with individual leaves and a few taller shoots.
 export function planter(x, z, w, d, base, top, shrubs = true) {
   const h = top - base
-  wall(x, base + h / 2, z, w, h, d, concrete, 'aggregate')
+  // At the stair landings the rim projects over the path at eye level.
+  const rim = h > 1.68 ? 0.046 : 0
+  box(x, base + h / 2, z, w, h, d, concrete, 'aggregate')
+  block(x, base + h / 2, z, w + rim, h, d + rim)
   box(x, base + 0.121, z, w + 0.029, 0.19, d + 0.028, trim)
   box(x, top - 0.067, z, w + 0.046, 0.149, d + 0.046, 0xccc8c1, 'aggregate')
   box(x, top + 0.014, z, w - 0.232, 0.029, d - 0.231, 0x42382a, 'plain')
@@ -249,8 +253,12 @@ function east() {
       const z = offset + s * (depth + (k + 0.5) * h)
       slab(back + w * 0.5, top, z, w, h + 0.001, 0xbcbab3, 'stone', 1.116)
       box(back + w * 0.5, top - 0.04, z + h * 0.499 * s, w, 0.038, 0.013, 0x6b6965, 'plain')
-      const wd = bx - ax - (k + 1) * h
-      if (wd > 0.001) slab(bx - wd * 0.5, square, z, wd, h, 0xd4d1c8, 'deckTile', 0.54)
+      // Continue each east-facing tread around the corner until it
+      // meets the matching return. A flat infill left a drop up to 77 cm.
+      if (k > 0) {
+        const end = offset + s * (depth + k * h * 0.5)
+        slab(back + w - h / 2, top, end, h, k * h, 0xbcbab3, 'stone', 1.116)
+      }
     }
     const start = depth + bx - ax,
       mid = (19 + start) / 2

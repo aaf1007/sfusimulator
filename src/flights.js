@@ -1,4 +1,4 @@
-import { shafts } from './stair-map.js'
+import { blussonRises, shafts } from './stair-map.js'
 import { passagesAt } from './passages.js'
 // Only join levels where the public plans identify both ends of an open
 // flight and there is space to model the atrium on both levels.
@@ -41,6 +41,14 @@ sub(1, -101.93, 97.11, 89.7, 2.961, 3.85, 11, 11, 94.07, 93.047)
 sub(2, -102.54, 86.56, 77.3, 4.214, 3.85, 11, 11, 83.2, 80.69)
 export const social = flights.at(-1)
 social.split = social.z - 82.743
+export const socialLanding = { west: -100.335, north: 80.817, east: -91.67, south: 83.089 }
+export function onSocialLanding(level, x, z) {
+  const { west, north, east, south } = socialLanding
+  if (level !== social.top && level !== social.bottom) return false
+  if (x < west || x > east || z < north || z > south) return false
+  // The two plans overlap. Keep enough room to idle on the same one.
+  return !crossFlight(level, x, z, x, z)
+}
 // Across the half-landing the floor continues past the central flight, all
 // the way to the narrow stair at the east end of the social steps.
 export function onSocial(x, z, margin = 0) {
@@ -97,6 +105,13 @@ export const saywell = flights.at(-1)
       ((n + i + 1) * f.height) / f.count,
     ])
 }
+
+// The two long stair polygons (9600.3 and 10600.1) line up with the
+// openings in the floor above. Both climb north past the garden.
+add('BLU-100', 'BLU-200', 243.72, -91.17, 243.72, -98.46, 1.7, blussonRises[0], 22)
+add('BLU-200', 'BLU-300', 243.73, -104.18, 243.73, -111.66, 1.84, blussonRises[1], 22)
+export const blussonStairs = flights.slice(-2)
+
 function inLane(f, level, d) {
   return !f.turn || d < 0 === (f.bottom === level)
 }
@@ -131,6 +146,18 @@ export function flightHeight(level, x, z) {
   }
   return 0
 }
+export function handoff(f, up) {
+  if (f.split) return f.split + (up ? 0.16 : -0.16)
+  return f.run * (up ? 0.66 : 0.57)
+}
+
+for (const f of flights) {
+  if (f.turn) continue
+  // Exclude flat landings from the pitch of the flight.
+  const depth = f.pieces ? Math.min(...f.pieces.map(([a, b]) => b - a)) : f.run / f.count
+  f.grade = f.height / (f.count * depth)
+}
+
 export function crossFlight(level, x, z, oldX, oldZ) {
   const all = forLevel.get(level)
   if (!all) return
@@ -147,9 +174,9 @@ export function crossFlight(level, x, z, oldX, oldZ) {
         return { to: f.bottom, shift: f.height, landing: -f.height * 0.5 }
       continue
     }
-    if (level === f.bottom && t > (f.split ? f.split + 0.16 : f.run * 0.66))
+    if (level === f.bottom && t > handoff(f, true))
       return { to: f.top, shift: -f.height }
-    if (level === f.top && t < (f.split ? f.split - 0.16 : f.run * 0.57))
+    if (level === f.top && t < handoff(f, false))
       return { to: f.bottom, shift: f.height }
   }
 }

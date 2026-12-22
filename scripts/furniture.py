@@ -17,6 +17,7 @@ for j in r.findall('node'):
     k=t.get('amenity',t.get('highway',''))
     if k not in ('street_lamp','bicycle_parking','bench','waste_basket','crossing'):continue
     x,z=nodes[j.get('id')]
+    # street.js registers Gaglardi Way markings on the road below the pedestrian decks.
     if (not -985<x<663 or not -350<z<604 or -245<x<95 and -71<z<72 or
         (k=='bench' and 258<x<310 and -65<z<0) or
         (k=='crossing' and -333<x<-226 and -35<z<35)):continue

@@ -1,5 +1,6 @@
 import { cover, conditions } from './weather.js'
 import * as T from 'three'
+import { visibleSection } from './aperture.js'
 import { detailRange } from './kit.js'
 import { geometry, addMesh, canvasMap, group, scene, PI, sunDir, night } from './kit.js'
 import { roomAt } from './space.js'
@@ -14,6 +15,29 @@ let publicWindows = []
 export function clearWindows() {
   publicWindows = []
 }
+// The room plans and the street model can be metres apart. Project the
+// view through the actual outside doors from the same position relative
+// to the inside glass. Clip beyond the outer hardware.
+export function exitWindow({ door, yaw, radius, outside }, point, leaves) {
+  const [u, v] = point(0, 0.128)
+  const width = 2 * radius - 0.093,
+    h = 1.955,
+    center = 1.245
+  const panel = addMesh(new T.PlaneGeometry(width, h), opaque, group('indoors'), false, false)
+  panel.name = 'View outside'
+  panel.position.set(u, center, v)
+  panel.rotation.y = yaw
+  publicWindows.push({
+    u,
+    v,
+    center,
+    h,
+    panel,
+    outside,
+    n: leaves,
+    window: [u, v, yaw, width, 0.19, door.y],
+  })
+}
 export function commonWindow(
   F,
   x,
@@ -26,6 +50,7 @@ export function commonWindow(
   h = 2.54,
   frame = 0x454b49,
   lights = 0,
+  doors = [],
 ) {
   const { point, part } = F
   const [u, v] = point(0, 0.123)
@@ -39,15 +64,24 @@ export function commonWindow(
   part(0, center + h * 0.32, 0.169, length, 0.044, 0.069, frame)
   for (let i = 0; i <= n; i++) {
     const shift = (i / n - 0.5) * length
-    part(shift, center, 0.174, 0.067, h + 0.087, 0.131, frame)
-    part(shift - 0.019, center, 0.243, 0.021, h + 0.08, 0.016, 0x949085)
+    const [px, pz] = point(shift, 0.123)
+    const doorway = doors.some((d) => Math.hypot(d.x - px, d.z - pz) < d.radius + 0.06)
+    const trim = doorway ? 2.38 - bottom : 0
+    part(shift, center + trim / 2, 0.174, 0.067, h + 0.087 - trim, 0.131, frame)
+    part(shift - 0.019, center + trim / 2, 0.243, 0.021, h + 0.08 - trim, 0.016, 0x949085)
   }
   for (let i = 0; i < n; i++) {
     const [a, b] = point(length * ((i + 0.5) / n - 0.5), 0.24)
     addLight(a, b, 2.23, 5.57, 1.81, yaw, 2)
     addLight(a, b, 1.82, 3.43, 1.73, yaw)
   }
-  publicWindows.push({ u, v, center, h, panel, n, window: [x, z, yaw, length, clearance, elevation] })
+  const pane = { u, v, center, h, panel, n, window: [x, z, yaw, length, clearance, elevation] }
+  if (doors.length) {
+    const { outside, x, z } = doors[0]
+    panel.name = 'View outside'
+    pane.outside = { x: outside.x + u - x, z: outside.z + v - z }
+  }
+  publicWindows.push(pane)
 }
 // Project the window corners into homogeneous clip space. Clipping before
 // division handles the cases where the player is right against a pane, or
@@ -397,8 +431,25 @@ export function windowView(renderer, exterior, forest, water, settings, showers)
     exteriorNodes = new Set(exterior)
   sun.layers.enable(foregroundLayer)
   hemi.layers.enable(foregroundLayer)
+  const frustum = new T.Frustum()
   function makePass(secondary) {
     const eye = new T.PerspectiveCamera()
+    let crop = null
+    function projectSection(near, far, distance, offset, height) {
+      const [left, right, bottom, top] = crop
+      const ratio = near / distance
+      eye.near = near
+      eye.far = far
+      eye.projectionMatrix.makePerspective(
+        (left - offset) * ratio,
+        (right - offset) * ratio,
+        (top - height) * ratio,
+        (bottom - height) * ratio,
+        near,
+        far,
+      )
+      eye.projectionMatrixInverse.copy(eye.projectionMatrix).invert()
+    }
     let image,
       previous = null,
       lastFrame = -1000,
@@ -435,6 +486,7 @@ export function windowView(renderer, exterior, forest, water, settings, showers)
       if (aperture === previous) return
       if (previous) previous.panel.material = opaque
       previous = aperture
+      crop = null
       lastFrame = -1000
     }
     function draw(camera, day, aperture, visible) {
@@ -472,6 +524,17 @@ export function windowView(renderer, exterior, forest, water, settings, showers)
         }
       }
       if (!visible) return
+      // The garden wall is 31 m across. Spend the same texture budget on
+      // the portion in view, with a margin for short pans between updates.
+      const bounds =
+        !curved &&
+        w > 4 &&
+        visibleSection(
+          { x: u, y: center, z: v, a, w, h },
+          frustum.setFromProjectionMatrix(viewProjection),
+        )
+      const [left, right, bottom, top] = bounds || [-w / 2, w / 2, -h / 2, h / 2]
+      const covered = crop && left >= crop[0] && right <= crop[1] && bottom >= crop[2] && top <= crop[3]
       const now = performance.now(),
         low = settings.quality === 'Performance'
       const wet = conditions.value.y + conditions.value.z > 0.012
@@ -480,15 +543,16 @@ export function windowView(renderer, exterior, forest, water, settings, showers)
       // A jump to a seat or a sharp turn at the curved glazing changes the
       // projection immediately. Only throttle small continuous movements.
       const shift = old.distanceToSquared(camera.position)
-      const incremental = shift < 0.09 && turn < 0.026 && Math.abs(lastDay - day) < 0.03
+      const incremental = shift < 0.2 ** 2 && turn < 0.026 && Math.abs(lastDay - day) < 0.03
       if (
-        (incremental && now - lastFrame < (low ? 71 : secondary ? 63 : 24)) ||
-        (fixed &&
-          !wet &&
-          Math.abs(lastCover - cover.value) < 0.01 &&
-          now - lastFrame < 729 &&
-          shift < 0.000225 &&
-          Math.abs(lastDay - day) < 0.002)
+        (curved || covered) &&
+        ((incremental && now - lastFrame < (low ? 71 : secondary ? 63 : 24)) ||
+          (fixed &&
+            !wet &&
+            Math.abs(lastCover - cover.value) < 0.01 &&
+            now - lastFrame < 729 &&
+            shift < 0.000225 &&
+            Math.abs(lastDay - day) < 0.002))
       )
         return
       if (!image) {
@@ -500,7 +564,8 @@ export function windowView(renderer, exterior, forest, water, settings, showers)
         live.map = image.texture
         project.uniforms.image.value = image.texture
       }
-      eye.position.set(x, y + elevation, z)
+      const { outside } = aperture
+      eye.position.set(outside ? outside.x + dx : x, y + elevation, outside ? outside.z + dz : z)
       if (curved) {
         image.setSize(1024, 624)
         eye.quaternion.copy(camera.quaternion)
@@ -519,20 +584,20 @@ export function windowView(renderer, exterior, forest, water, settings, showers)
           Math.round(1280 * scale),
           Math.round(Math.min(736, Math.max(368, (1280 * h) / w)) * scale),
         )
-        const near = d + clearance,
-          ratio = near / d
+        const padX = (right - left) * 0.12,
+          padY = (top - bottom) * 0.12
+        crop = [
+          Math.max(left - padX, -w / 2),
+          Math.min(right + padX, w / 2),
+          Math.max(bottom - padY, -h / 2),
+          Math.min(top + padY, h / 2),
+        ]
+        const spanX = crop[1] - crop[0],
+          spanY = crop[3] - crop[2]
+        image.texture.repeat.set(w / spanX, h / spanY)
+        image.texture.offset.set((-w / 2 - crop[0]) / spanX, (-h / 2 - crop[2]) / spanY)
         eye.rotation.set(0, a, 0)
-        eye.near = near
-        eye.far = 2200
-        eye.projectionMatrix.makePerspective(
-          (-w * 0.5 - offset) * ratio,
-          (w * 0.5 - offset) * ratio,
-          (center + 0.5 * h - y) * ratio,
-          (center - 0.5 * h - y) * ratio,
-          near,
-          eye.far,
-        )
-        eye.projectionMatrixInverse.copy(eye.projectionMatrix).invert()
+        projectSection(d + clearance, 2200, d, offset, y - center)
       }
       const saved = []
       for (const child of scene.children) {
@@ -545,29 +610,24 @@ export function windowView(renderer, exterior, forest, water, settings, showers)
       try {
         lighting(day)
         showers(true, settings.quality, eye)
-        detailRange(x, y + elevation, z, settings.quality)
-        forest(x, z, low ? 275 : 477)
-        water.visible = (x + 30.6) ** 2 + z ** 2 < 119 ** 2
+        const pos = eye.position
+        detailRange(pos.x, pos.y, pos.z, settings.quality)
+        forest(pos.x, pos.y, pos.z, settings.quality)
+        water.visible = (pos.x + 30.6) ** 2 + pos.z ** 2 < 119 ** 2
         renderer.setRenderTarget(image)
-        if (!curved) windowWell.set(u, v, elevation - 0.046, Math.hypot(w / 2, clearance) + 3.38)
+        if (!curved)
+          windowWell.set(
+            outside?.x ?? u,
+            outside?.z ?? v,
+            elevation - 0.046,
+            Math.hypot(w / 2, clearance) + 3.38,
+          )
         renderer.render(scene, eye)
         // The main pass must clip the outer wall. Fill the narrow depth
         // interval it omitted with the same textured ground seen outside.
         if (!curved && clearance > 0.001) {
-          const near = d + 0.0001,
-            ratio = near / d
           eye.layers.set(foregroundLayer)
-          eye.near = near
-          eye.far = d + clearance + 0.003
-          eye.projectionMatrix.makePerspective(
-            (-w * 0.5 - offset) * ratio,
-            (w * 0.5 - offset) * ratio,
-            (center + 0.5 * h - y) * ratio,
-            (center - 0.5 * h - y) * ratio,
-            near,
-            eye.far,
-          )
-          eye.projectionMatrixInverse.copy(eye.projectionMatrix).invert()
+          projectSection(d + 0.0001, d + clearance + 0.003, d, offset, y - center)
           renderer.autoClear = false
           renderer.clearDepth()
           renderer.render(scene, eye)

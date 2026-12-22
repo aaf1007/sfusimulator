@@ -1,6 +1,12 @@
+import { visitWhenReady } from './visit.js'
+import { tutorial } from './tutorial.js'
+import { challenges } from './challenges.js'
+import { ridingHint } from './riding.js'
+import { mountFeedback } from './feedback.js'
+import { countEvent, hosted } from './online-api.js'
 import { boardIn } from './boards.js'
 import { boardEditor } from './writing.js'
-import { weatherChoices } from './weather.js'
+import { currentWeather, weatherChoices } from './weather.js'
 import { seatPicker, hasSeats } from './seat-picker.js'
 import { guidance } from './guide.js'
 import { floors } from './floors.js'
@@ -41,7 +47,7 @@ export function interfaceUI({
     scrim = $('.scrim'),
     hud = $('#hud'),
     hint = $('.interact')
-  const prompts = $('.instructions')
+  const lesson = tutorial({ p, prefs })
   const message = $('#message'),
     pointer = $('#pointer')
   let kind = null,
@@ -49,14 +55,63 @@ export function interfaceUI({
     photo = false,
     hidden = false,
     notice,
-    introduced = false,
     ticket = 0,
     pin = null,
+    blurred = false,
     transition = false,
     lastFocus
   const active = () => p.ready && !kind && !transition
+  const { visit, cancel: cancelVisit } = visitWhenReady(atlas, {
+    pause() {
+      setTransition(true)
+      if (document.pointerLockElement) document.exitPointerLock()
+      release()
+    },
+    resume() {
+      setTransition(false)
+    },
+  })
+  const hub = challenges({
+    visit,
+    game,
+    party,
+    settings,
+    atlas,
+    chart,
+    play,
+    close,
+    open,
+    toast,
+    draw,
+    canvas,
+    camera,
+    release,
+    getPin: () => pin,
+    setPin(item) {
+      pin = item
+      guide.reset()
+      pointer.hidden = true
+      lesson.hide()
+    },
+  })
+  function syncAim() {
+    hub.pauseAim(blurred || document.hidden || !active() || photo || hidden)
+  }
+  function setTransition(value) {
+    transition = value
+    syncAim()
+  }
+  window.addEventListener('blur', () => {
+    blurred = true
+    syncAim()
+  })
+  window.addEventListener('focus', () => {
+    blurred = false
+    syncAim()
+  })
+  document.addEventListener('visibilitychange', syncAim)
   fillIcons()
-  party?.bind(toast)
+  party?.bind(toast, { open, close, play, release, busy: () => !!p.challenge, projectile: hub.receive })
   function show() {
     ui.hidden = false
     renderDay()
@@ -69,6 +124,7 @@ export function interfaceUI({
     notice = setTimeout(() => message.classList.remove('visible'), ms)
   }
   function state() {
+    syncAim()
     document.body.classList.toggle('playing', p.ready)
     document.body.classList.toggle('photos', photo)
     document.body.classList.toggle('hide-ui', hidden)
@@ -76,72 +132,99 @@ export function interfaceUI({
     hud.hidden = !p.ready
     $('#photo').hidden = !photo
     if (photo || hidden || !p.ready) guide.hide()
-    if (p.ready && !introduced) {
-      introduced = true
-      if (settings.hints) {
-        prompts.hidden = false
-        setTimeout(() => (prompts.hidden = true), 6900)
-      }
-    }
     if (p.ready) chart.radar(p, pin, true)
     update()
   }
+  function panelControls() {
+    return [...panel.querySelectorAll('button,input,select,textarea,a[href],[tabindex]')].filter(
+      (el) => !el.disabled && el.tabIndex >= 0 && el.offsetWidth > 0 && !el.closest('[inert]'),
+    )
+  }
   function close() {
+    // A round can start while the Meet dialog is downloading a floor.
+    cancelVisit()
     visible?.dispose?.()
     visible = null
     kind = null
+    syncAim()
     scrim.hidden = true
     panel.replaceChildren()
+    canvas.inert = false
     for (const child of ui.children) child.inert = false
     document.body.classList.remove('menu-visible')
-    if (lastFocus?.isConnected && !lastFocus.closest('[hidden]'))
-      lastFocus.focus({ preventScroll: true })
-    else canvas.focus({ preventScroll: true })
+    const canRestore = lastFocus?.isConnected && lastFocus.tabIndex >= 0 && lastFocus.offsetWidth > 0
+    const target = canRestore ? lastFocus : canvas
+    target.focus({ preventScroll: true })
     lastFocus = null
   }
-  function open(name) {
+  function open(name, lift) {
     clearTimeout(notice)
     message.classList.remove('visible')
-    prompts.hidden = true
+    lesson.hide()
     if (!kind) lastFocus = document.activeElement
     if (document.pointerLockElement) document.exitPointerLock()
-    release()
+    release({ keepMovement: true })
     visible?.dispose?.()
     visible = null
     kind = name
     scrim.hidden = false
     panel.replaceChildren()
     hidden = false
+    syncAim()
     document.body.classList.remove('hide-ui')
     document.body.classList.add('menu-visible')
+    canvas.inert = true
     for (let node of ui.children) node.inert = node !== scrim
-    if (name === 'pause') {
-      pauseMenu(panel, game, { seats: hasSeats(p.room), board: !!boardIn(p.room)?.surface })
+    if (name === 'games') visible = hub.panel(panel)
+    else if (name === 'pause') {
+      pauseMenu(panel, game, {
+        seats: hasSeats(p.room),
+        board: !!boardIn(p.room)?.surface,
+        online: party?.online && (party.connected || party.connecting),
+      })
+    } else if (name === 'feedback' && hosted) {
+      panel.className = 'feedback-panel'
+      visible = mountFeedback(panel, close)
     } else if (name === 'friends' && party) {
       visible = party.panel(panel, {
         close,
-        travel: (fn, label) => {
-          guide.reset()
-          pin = null
-          travel(fn, label)
-        },
+        play,
+        open,
+        meet,
       })
     } else if (name === 'board') {
-      visible = boardEditor(panel, p.room, close, audio)
+      const share = party?.board?.editor(() => {
+        if (kind === 'board') close()
+      })
+      visible = boardEditor(panel, p.room, close, audio, share)
     } else if (name === 'seats') {
       visible = seatPicker(panel, game, close, audio)
     } else if (name === 'levels') {
       floors(panel, {
+        lift: p.plan ? lift : p.hint.target.lift,
+        recommended: guide.recommendedStop(),
+        allFloors: () => open('levels'),
+        close,
         game,
         atlas,
         pin,
-        change: (item) => travel(() => game.go(item, null, item.wing ? null : pin), item.title),
+        change: (item) => {
+          const move = () =>
+            travel(() => {
+              guide.reset()
+              game.go(item, null, item.wing ? null : pin)
+            }, item.title)
+          if (item.level) visit([item.level], move)
+          else move()
+        },
       })
     } else if (['map', 'room'].includes(name)) {
+      lesson.map()
       visible = directory(panel, {
         game,
         atlas,
         chart,
+        outdoorDistance: guide.outdoorDistance,
         go,
         mark,
         pin,
@@ -150,63 +233,118 @@ export function interfaceUI({
       })
     } else if (name === 'closet') {
       visible = wardrobe(panel, { game, prefs, toast, close })
-    } else menu(panel, name, { game, atlas, prefs, audio, apply: resize, renderDay })
-    if (!panel.contains(document.activeElement))
-      panel
-        .querySelector('button:not([hidden]),input')
-        ?.focus({ preventScroll: true, focusVisible: false })
+    } else
+      menu(panel, name, {
+        game,
+        atlas,
+        prefs,
+        audio,
+        apply: resize,
+        renderDay,
+        changeWeather,
+        resetTutorial: lesson.reset,
+      })
+    if (!panel.contains(document.activeElement)) {
+      // Prefer a visible button so opening a menu by touch keeps the keyboard closed.
+      const controls = panelControls()
+      const first = controls.find((el) => el.tagName === 'BUTTON') || controls[0]
+      first?.focus({ preventScroll: true, focusVisible: false })
+    }
   }
   function play() {
     if (kind) close()
     release()
     game.start()
+    countEvent('play')
     state()
     audio.start()
     audio.tap(true)
     canvas.focus({ preventScroll: true })
   }
   function home() {
+    clearTimeout(notice)
+    message.classList.remove('visible')
+    hub.exit()
+    hub.endFree()
     if (kind) close()
     if (p.plan) game.exit()
     guide.reset()
     release()
+    party?.leave()
     p.ready = false
     photo = hidden = false
     pin = null
     state()
   }
+  function roundBlocksTravel() {
+    if (!p.competing) return false
+    toast('Choose End round in Campus before travelling.')
+    return true
+  }
   async function travel(fn, label) {
     if (transition) return
-    prompts.hidden = true
+    party?.withdrawChallenge?.()
+    lesson.hide()
     const curtain = $('#curtain')
     curtain.classList.add('in')
-    transition = true
+    setTransition(true)
     if (kind) close()
     release()
     await nextFrame()
     try {
+      // An opponent can accept between closing the map and the fade.
+      if (roundBlocksTravel()) return
       fn()
       audio.tap(true)
-      state()
+      // Refresh the guide last so an arrival takes precedence over the floor name.
       if (label && label !== game.place()[0] && label !== 'Outside') toast(label, 1500)
+      state()
     } finally {
-      transition = false
+      setTransition(false)
       canvas.focus({ preventScroll: true })
       await nextFrame()
       curtain.classList.remove('in')
     }
   }
+  function meet(slot, currentPose, placeGuest) {
+    const initial = currentPose()
+    if (!initial || transition || p.competing || p.challenge) return
+    function destination() {
+      if (p.competing || p.challenge) return
+      const pose = currentPose()
+      if (!pose) return toast('That player has left.')
+      if (pose.level !== initial.level)
+        return toast('That player moved to another area. Choose Meet again.')
+      return pose
+    }
+    visit([initial.level], () => {
+      // Keep the panel and route if the player disappeared during loading.
+      if (!destination()) return
+      travel(() => {
+        const pose = destination()
+        if (!pose) return
+        placeGuest(pose, slot)
+        guide.reset()
+        pin = null
+      })
+    })
+  }
   function go(item) {
-    if (!item || transition) return
-    pin = null
-    guide.reset()
-    travel(() => {
-      if (!p.ready) game.start()
-      game.go(item)
-    }, item.title)
+    if (hub.blocks('go')) return toast('End the challenge before using fast travel.')
+    if (!item || transition || roundBlocksTravel()) return
+    visit([item.level], () => {
+      travel(() => {
+        pin = null
+        guide.reset()
+        if (!p.ready) game.start()
+        game.go(item)
+      }, item.title)
+    })
   }
   function mark(item) {
+    if (hub.blocks('mark')) return toast('End the challenge before changing the route.')
     pin = item
+    atlas.interiors.warm(item?.level)
     guide.reset()
     if (kind) close()
     if (!item) toast('Destination cleared')
@@ -217,7 +355,7 @@ export function interfaceUI({
     const result = guide.run(pin)
     if (hidden) guide.hide()
     if (!result || result.arrived) {
-      if (result?.arrived) {
+      if (result?.arrived && !p.challenge) {
         toast('Arrived · ' + pin.title)
         guide.reset()
         pin = null
@@ -247,7 +385,15 @@ export function interfaceUI({
       b.title = settings.sound ? 'Mute sound (B)' : 'Turn on sound (B)'
       b.setAttribute('aria-label', b.title)
     }
-    if (!settings.hints) prompts.hidden = true
+  }
+  function changeWeather(next) {
+    if (p.challenge === 'snow') return
+    const throwing = p.sport === 'snow'
+    if (throwing) hub.endFree()
+    settings.weather = next
+    prefs.save()
+    const label = p.plan && !p.plan.outdoor ? next + ' · outside' : next
+    toast(throwing ? 'Snowballs put away · ' + label : label)
   }
   function cycle(v) {
     settings.day = (settings.day + v + 5) % 5
@@ -302,9 +448,38 @@ export function interfaceUI({
       tour.act(name, go)
       return
     }
+    if (['levels', 'outside', 'fly'].includes(name) && roundBlocksTravel()) return
+    if (hub.blocks(name)) {
+      toast('Finish or end the challenge first.')
+      return
+    }
+    if (name === 'games' || name === 'run') {
+      if (photo) {
+        photo = false
+        state()
+      }
+      if (kind === 'games' && name === 'games') close()
+      else hub.show(name === 'run' ? 'run' : null)
+      return
+    }
+    if (name === 'leaveOnline' && party?.online) {
+      party.leave()
+      close()
+      toast('Playing solo')
+      return
+    }
+    if (name === 'endFree') {
+      hub.endFree()
+      close()
+      return
+    }
+    if (name === 'endGame') {
+      hub.quit()
+      return
+    }
     if (name === 'tour' && !kind && !p.ready) {
       release()
-      tour.start()
+      visit(tour.indoorStops, tour.start)
       return
     }
     if (name === 'back') {
@@ -348,21 +523,50 @@ export function interfaceUI({
       play()
       return
     }
-    if (name === 'friends' && party) {
+    if (name === 'tutorial') {
+      lesson.enable(true)
+      photo = false
+      if (!p.ready) play()
+      else {
+        close()
+        state()
+      }
+      return
+    }
+    if (name === 'skipTutorial') {
+      lesson.dismiss()
+      canvas.focus({ preventScroll: true })
+      return
+    }
+    if ((name === 'friends' && party) || (name === 'feedback' && hosted)) {
       open(name)
       return
     }
-    if (name === 'wave' && party && p.ready && !kind) {
-      party.wave()
+    if (name === 'chat' && p.ready && party?.online && !kind) {
+      party.chat()
+      return
+    }
+    if (name === 'board' && party?.board?.active && !party.board.ready) {
+      toast('Waiting for the classroom board…')
+      return
+    }
+    if (name === 'wave' && p.ready && !kind) {
+      p.emote = 0
+      p.wave = 1.72
+      party?.wave()
       return
     }
     if (name === 'reset' && p.ready) {
       go(atlas.scenes[0])
       return
     }
+    if (name === 'board' && party?.board?.active && !party.board.editor()) {
+      toast('Sign in to share, or leave the shared board to draw privately.')
+      return
+    }
     if (name === 'board' && (!p.ready || !boardIn(p.room)?.surface)) return false
     if (name === 'seats' && (!p.ready || !hasSeats(p.room))) return false
-    if (name === 'levels' && !p.plan) name = 'map'
+    if (name === 'levels' && !p.plan && p.hint?.type !== 'levels') name = 'map'
     if (
       ['map', 'room', 'levels', 'settings', 'closet', 'help', 'about', 'seats', 'board'].includes(name)
     ) {
@@ -384,10 +588,8 @@ export function interfaceUI({
       return
     }
     if (name === 'weather') {
-      settings.weather =
-        weatherChoices[(weatherChoices.indexOf(settings.weather) + 1) % weatherChoices.length]
-      prefs.save()
-      toast(settings.weather + (p.plan && !p.plan.outdoor ? ' · outside' : ''))
+      const index = weatherChoices.indexOf(currentWeather(p, settings))
+      changeWeather(weatherChoices[(index + 1) % weatherChoices.length])
       return
     }
     if (name === 'time' || name === 'previous') {
@@ -395,22 +597,38 @@ export function interfaceUI({
       return
     }
     if (!p.ready) return false
-    switch (name) {
+    const land =
+      p.mode === 'fly' && (name === 'view' || (name === 'interact' && p.hint?.type === 'land'))
+    switch (land ? 'fly' : name) {
       case 'interact':
-        if (p.hint?.type === 'board') open('board')
+        if (hub.interact()) return
+        if (p.hint?.type === 'rent') {
+          if (game.act()) toast(ridingHint, 4400)
+          else toast('Step clear of the rack before mounting.')
+        } else if (p.hint?.type === 'board') act('board')
         else if (p.hint?.type === 'shop') open('closet')
-        else if (p.hint?.type === 'levels') open('levels')
-        else if (['door', 'bus', 'exit', 'passage'].includes(p.hint?.type)) travel(() => game.act(pin))
-        else if (game.act()) audio.tap()
+        else if (p.hint?.type === 'levels') open('levels', p.hint.target.lift)
+        else if (['door', 'bus', 'exit', 'passage'].includes(p.hint?.type)) {
+          const { type, target } = p.hint
+          const level = type === 'passage' ? target.peer.level : type === 'door' ? target.level : null
+          visit([level], () => travel(() => game.act(pin)))
+        } else if (game.act()) audio.tap()
         return
       case 'view':
         game.toggleView()
         toast(p.mode === 'first' ? 'First person' : 'Third person')
         break
-      case 'fly':
-        if (game.flight()) toast(p.mode === 'fly' ? 'Flight · Space to rise, Z to descend' : 'On foot')
-        else toast('Go outside to fly')
+      case 'fly': {
+        party?.withdrawChallenge?.()
+        const { x, z } = p
+        if (!game.flight()) toast('Go outside to fly')
+        else if (p.mode === 'fly') toast('Flight · Space to rise, Z to descend')
+        else {
+          const distance = Math.round(Math.hypot(x - p.x, z - p.z))
+          toast(distance > 1 ? 'Landed on a path ' + distance + ' m away' : 'On foot')
+        }
         break
+      }
       case 'exit':
         if (p.plan) travel(() => game.exit(), 'Outside')
         break
@@ -435,6 +653,33 @@ export function interfaceUI({
         return false
     }
   }
+  // Touching the stick after pressing Interact can suppress the native
+  // click. Handle the action thumb's release in either order, exactly once.
+  const touchAction = 'ontouchend' in hint
+  if (touchAction) {
+    hint.addEventListener('touchend', (event) => {
+      event.preventDefault()
+      if (!active()) return
+      for (const { clientX, clientY } of event.changedTouches) {
+        if (hint.contains(document.elementFromPoint(clientX, clientY))) {
+          hint.click()
+          return
+        }
+      }
+    })
+  }
+  // A second thumb can still open the menu and choose an action while
+  // the first holds the stick, even on pointer-only touchscreens.
+  document.addEventListener('pointerup', (event) => {
+    if (event.pointerType !== 'touch' || event.isPrimary) return
+    const button = event.target.closest(
+      '#hud button[data-act], .tools button[data-act], .pause button[data-act], .dismiss',
+    )
+    if (!button || (touchAction && button === hint)) return
+    if (!button.contains(document.elementFromPoint(event.clientX, event.clientY))) return
+    event.preventDefault()
+    button.click()
+  })
   document.addEventListener('click', (event) => {
     const b = event.target.closest('[data-act]')
     if (b) {
@@ -443,19 +688,19 @@ export function interfaceUI({
     } else if (event.target === scrim) close()
   })
   document.addEventListener('keydown', (e) => {
-    if (!kind || e.key !== 'Tab') return
-    const buttons = [...panel.querySelectorAll('button,input,select,a')].filter(
-      (b) => !b.disabled && b.offsetWidth > 0,
-    )
-    if (!buttons.length) return
-    if (e.shiftKey && document.activeElement === buttons[0]) {
-      buttons.at(-1).focus()
-      e.preventDefault()
-    }
-    if (!e.shiftKey && document.activeElement === buttons.at(-1)) {
-      buttons[0].focus()
-      e.preventDefault()
-    }
+    if (transition || !kind || e.key !== 'Tab') return
+    if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey) return
+    const controls = panelControls()
+    if (!controls.length) return
+    const current = controls.indexOf(document.activeElement)
+    const next = current + (e.shiftKey ? -1 : 1)
+    // WebKit can skip the adjacent Close button when tabbing from a search
+    // field or canvas. Keep the visible controls in order, and leave radio
+    // groups and other navigation within a form to the browser.
+    if (controls[current]?.form && controls[next]) return
+    e.preventDefault()
+    const target = controls[next] || controls.at(e.shiftKey ? -1 : 0)
+    target.focus()
   })
   let last = '',
     status = ''
@@ -472,22 +717,33 @@ export function interfaceUI({
       }
     }
     const fly = p.mode === 'fly',
-      cue = p.hint
+      cue = hub.cue() || (hub.blocks('interact') ? null : p.hint)
+    if (cue?.type === 'door') atlas.interiors.warm(cue.target.level)
+    if (cue?.type === 'passage') atlas.interiors.warm(cue.target.peer.level)
     const id = p.mode + (p.level || '') + (p.room?.id || '') + (cue?.text || '')
     if (id !== status) {
       status = id
       hud.dataset.mode = p.mode
       hud.classList.toggle('indoors', !!p.plan)
       $('[data-vertical="-1"]').hidden = !fly
-      if (cue) prompts.hidden = true
       hint.hidden = !cue
       if (cue) hint.querySelector('span').textContent = cue.text
     }
+    lesson.update(cue || hidden || transition || pin)
     const q = waypoint()
     chart.radar(p, q)
   }
+  function inputDevice(method) {
+    hud.dataset.input = method
+    hint.querySelector('kbd').textContent = method === 'pad' ? 'X' : 'E'
+    lesson.input(method)
+  }
   return {
     active,
+    inputDevice,
+    tutorial: lesson,
+    games: hub,
+    tick: hub.tick,
     act,
     show,
     tourKey: tour.key,

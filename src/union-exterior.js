@@ -6,7 +6,7 @@ import { block, floor } from './space.js'
 import {
   PI,
   box,
-  beam,
+  beam, handrail,
   wall,
   slab,
   stair,
@@ -151,7 +151,8 @@ function face(x, z, a, w, base, h, n, panels, blades = false) {
   function part(u, y, v, width, height, d, t, m = 'plain') {
     box(x + c * u + s * v, y, z - s * u + c * v, width, height, d, t, m, a)
   }
-  part(0, base + h - 0.076, 0.172, w + 0.087, 0.164, 0.454, cap)
+  if (blades) block(x + s * 0.23, base + h / 2, z + c * 0.23, w + 0.09, h, 0.52, a)
+  wall(x + s * 0.172, base + h - 0.076, z + c * 0.172, w + 0.087, 0.164, 0.454, cap, 'plain', a)
   part(0, base + 0.064, 0.095, w, 0.114, 0.283, rib)
   part(0, base + 0.172, 0.157, w, 0.106, 0.317, alloy)
   for (let j = 0; j < n; j++) {
@@ -299,7 +300,7 @@ function vestibule(entry) {
     const x = -113.347 - j * 5.648
     box(x, -4.422, 30.728, 2.084, 3.193, 0.245, 0x788486, 'plain')
     for (let s of [-1, 1]) {
-      box(x + s * 0.488, -4.481, 30.565, 0.877, 2.821, 0.145, 0x465757, 'glass')
+      wall(x + s * 0.488, -4.481, 30.565, 0.877, 2.821, 0.145, 0x465757, 'glass')
       box(x + s * 0.104, -4.782, 30.447, 0.034, 0.609, 0.049, cap, 'plain')
     }
   }
@@ -314,7 +315,34 @@ function vestibule(entry) {
   }
 }
 
+// The covered crossing is walked on the SUB 4000 plan. Its soffit
+// limits the camera below without putting a third floor on the outdoor grid.
+function coveredWalk() {
+  const x = -85.28,
+    z = 63.8,
+    length = 17.8
+  box(x, -2.183, z, length, 0.366, 4.06, 0xc1beb8, 'soffit')
+  for (const side of [-1, 1]) {
+    const edge = z + side * 1.93
+    box(x, -2.024, edge, length, 0.727, 0.224, rib, 'plain')
+    box(x, -1.063, edge, length, 0.07, 0.157, cap, 'plain')
+    for (let j = 0; j < 11; j++) {
+      const width = length / 11,
+        u = x + (j - 5) * width
+      const top = 2.286 - (u + 97.613) * (1.477 / 21.45) - 0.65
+      box(u, (top - 1.67) / 2, edge, width - 0.024, top + 1.67, 0.06, 0x83a3a4, 'glass')
+      box(u - width / 2, (top - 1.71) / 2, edge, 0.081, top + 1.71, 0.136, alloy, 'plain')
+      box(u, top - 0.124, edge, width, 0.257, 0.161, rib, 'plain')
+    }
+  }
+  for (const u of [-89.242, -81.477]) {
+    box(u, -2.399, z, 0.134, 0.109, 4.047, rib, 'plain')
+    box(u, -2.462, z, 0.096, 0.019, 1.995, 0xffefd4, 'lit')
+  }
+}
+
 function bridge(entry) {
+  coveredWalk()
   // The bridge changes elevation by one metre from the AQ edge. Keep
   // the same plane for the tiled top, glazing, and the walking surface.
   const a = -97.613,
@@ -328,7 +356,9 @@ function bridge(entry) {
     r = Math.atan(slope)
   const y = (h1 + h2) / 2,
     length = Math.hypot(span, h2 - h1)
-  floor(x, z, span, 4.912, y, slope)
+  const thickness = 0.67,
+    capTop = 1.13 + 0.022 / 2
+  floor(x, z, span, 4.912, y, slope, 0, thickness)
   box(x, y - 0.322, z, length, 0.623, 4.915, 0xb8babe, 'plain', 0, 0, r)
   box(x, y - 0.012, z, length, 0.031, 4.777, 0xd9d2c6, 'deckTile', 0, 0, r)
   box(x, y - 0.578, z, length, 0.183, 4.581, 0x746d66, 'soffit', 0, 0, r)
@@ -338,11 +368,14 @@ function bridge(entry) {
     box(x, y - 0.337, v, length, 0.603, 0.167, cap, 'plain', 0, 0, r)
     box(x, y + 1.094, v, length, 0.061, 0.084, rib, 'plain', 0, 0, r)
     box(x, y + 1.13, v, length, 0.022, 0.091, cap, 'plain', 0, 0, r)
-    block(x, y + 0.458, v, span, 2.564, 0.159)
+    // Give the camera the continuous top edge, even at panel joints.
+    const railTop = (u) => h1 + (u - a) * slope + capTop
+    const side = span / 14,
+      height = capTop + thickness + side * Math.abs(slope)
     for (let j = 0; j < 14; j++) {
-      const side = span / 14,
-        u = a + side * (j + 0.5)
+      const u = a + side * (j + 0.5)
       const h = h1 + (u - a) * slope
+      block(u, h + (capTop - thickness) / 2, v, side, height, 0.159).glassTop = railTop
       box(u, h + 0.627, v, side - 0.019, 0.989, 0.034, 0x9cbcb6, 'clearRail', 0, 0, r)
       box(
         u,
@@ -433,15 +466,20 @@ function eastCourt() {
     deciduous(-79.765, -5.316, v, 4.489 + 0.921 * (j % 3), j % 4 ? 0x6c843f : 0x998539, true)
   }
   for (let j = 0; j < 3; j++) deciduous(-92.912, -5.26, 42.061 + j * 5.881, 3.881, 0x799541, true)
-  // A guard over the lower drive, and a steel fence beside the stairs.
-  for (const [x, z, d] of [
-    [-85.979, 91.17, 24.708],
-    [-81.388, 91.209, 24.81],
-  ]) {
-    const y = x < -83 ? -6 : -9.85
-    box(x, y + 1.08, z, 0.084, 0.075, d, alloy, 'plain')
-    wall(x, y + 0.56, z, 0.034, 1.112, d, 0xaec3c3, 'clearRail')
-    for (let j = -8; j <= 8; j++) box(x, y + 0.554, z + j * 1.492, 0.044, 1.105, 0.063, rib, 'plain')
+  driveGuard(-85.979, -6, 91.17, 24.708)
+  driveGuard(-81.388, -9.85, 91.209, 24.81)
+  // Close the drop between the top of the stair rail and the Shrum wall.
+  driveGuard(-80.345, -6, 78.79, 3.83, PI / 2)
+}
+function driveGuard(x, y, z, length, yaw = 0) {
+  box(x, y + 1.08, z, 0.084, 0.075, length, alloy, 'plain', yaw)
+  wall(x, y + 0.56, z, 0.034, 1.112, length, 0xaec3c3, 'clearRail', yaw)
+  const bays = Math.round(length / 1.5)
+  for (let i = 0; i <= bays; i++) {
+    const offset = (length - 0.1) * (i / bays - 0.5)
+    const u = x + Math.sin(yaw) * offset
+    const v = z + Math.cos(yaw) * offset
+    box(u, y + 0.554, v, 0.044, 1.105, 0.063, rib, 'plain', yaw)
   }
 }
 function gradedSteps(x, z, axis) {
@@ -474,7 +512,8 @@ function gradedSteps(x, z, axis) {
       const k = s * (w / 2 - 0.082)
       const start = a - t * 6,
         end = a + t * 6
-      for (const h of [0.588, 1.001]) beam(point(start, y1 + h, k), point(end, y2 + h, k), 0.036, alloy)
+      handrail(point(start, y1 + 1.001, k), point(end, y2 + 1.001, k), 0.036, alloy)
+      beam(point(start, y1 + 0.588, k), point(end, y2 + 0.588, k), 0.036, alloy)
       for (let j = 0; j <= 4; j++) {
         const [a, b, c] = point(start + j * t * 3, y1 - 0.48125 * j, k)
         wall(a, b + 0.5, c, 0.053, 1.015, 0.056, rib, 'plain')
@@ -484,8 +523,9 @@ function gradedSteps(x, z, axis) {
   slab(x, high - 1.925, z, axis === 'x' ? 1.453 : w, axis === 'x' ? w : 1.453, 0xc0bbb6, 'deckTile')
   for (const s of [-1, 1]) {
     const k = s * (w / 2 - 0.082)
-    for (const h of [0.588, 1.001])
-      beam(point(-0.726, high - 1.925 + h, k), point(0.726, high - 1.925 + h, k), 0.036, alloy)
+    const landing = high - 1.925
+    handrail(point(-0.726, landing + 1.001, k), point(0.726, landing + 1.001, k), 0.036, alloy)
+    beam(point(-0.726, landing + 0.588, k), point(0.726, landing + 0.588, k), 0.036, alloy)
   }
 }
 function southDrive(entry) {
@@ -497,7 +537,7 @@ function southDrive(entry) {
   slab(-82.132, -9.85, 98.764, 7.983, 22.519, 0xd0c9bf, 'deckTile', 0.472)
   slab(-86.102, -9.85, 105.478, 4.062, 3.433, 0xc4bdb4, 'deckTile', 0.523)
   wall(-86.102, -12.35, 105.477, 4.062, 4.901, 3.432, 0x909491, 'aggregate')
-  box(-83.882, -11.974, 104.832, 6.041, 3.547, 6.675, 0x969893, 'aggregate')
+  wall(-83.882, -11.974, 104.832, 6.041, 3.547, 6.675, 0x969893, 'aggregate')
   box(-83.875, -10.227, 82.849, 3.398, 0.509, 10.329, 0x938d85, 'aggregate')
   for (let k = 0; k < 4; k++) {
     const x = -111.63 + 3.045 * k
@@ -513,7 +553,7 @@ function southDrive(entry) {
   for (const x of [-132.022, -130.19, -128.358]) {
     box(x, -12.23, 103.841, 1.784, 2.997, 0.116, 0x384144, 'plain')
     for (let s of [-1, 1]) {
-      box(x + s * 0.44, -12.281, 103.928, 0.829, 2.661, 0.137, 0x71918e, 'glass')
+      wall(x + s * 0.44, -12.281, 103.928, 0.829, 2.661, 0.137, 0x71918e, 'glass')
       box(x + s * 0.122, -12.641, 104.029, 0.026, 0.742, 0.061, cap, 'plain')
     }
   }

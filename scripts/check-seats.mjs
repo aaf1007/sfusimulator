@@ -12,7 +12,24 @@ try {
   const result = await page.evaluate(async () => {
     const I = await import('/src/inside.js')
     const { component, nearest, position } = await import('/src/navigation.js')
+    const { social } = await import('/src/flights.js')
     const { indoors, space } = window.qa
+    // These rooms have had desks or chairs cut off by the adjacent row.
+    // Opening an aisle must preserve every place, including the lectern.
+    const walkUpSeats = new Map([
+      ['AQ-03/3144', 23],
+      ['AQ-03/C9058', 28],
+      ['AQ-04/4135', 38],
+      ['AQ-06/6001.1', 2],
+      ['AQ-06/6090', 7],
+      ['EDB-02/8504', 32],
+      ['LIB-05/5046', 1],
+      ['RCB-07/5118', 31],
+      ['RCB-07/5120', 31],
+      ['RCB-07/5125', 25],
+      ['WMC-02/2533', 21],
+      ['WMC-03/3531', 18],
+    ])
     const rooms = [],
       bad = [],
       failed = [],
@@ -21,6 +38,11 @@ try {
     for (const [id, zone] of Object.entries(indoors)) {
       I.loadFloor(zone)
       const grid = I.walkGrid
+      function canSelect(seat, cell) {
+        const [x, z] = position(grid, cell)
+        const pose = { x, z, y: space.floorAt(x, z), yaw: Math.atan2(x - seat.x, z - seat.z) }
+        return I.nearestSeat(pose, { withinReach: true }) === seat
+      }
       if (id === 'EDB-02' || id === 'WMC-02')
         for (let q of zone.areas) {
           const n = { 8515: 30, 8620: 32, 2800: 32 }[q.id]
@@ -31,6 +53,13 @@ try {
       for (const r of zone.rooms) {
         const seats = I.studentSeats.filter((s) => s.room === r)
         const name = [id, r.id].join('/')
+        if (r.usable && seats.length) {
+          const [x, , z] = I.visitRoom(r)
+          const gap = Math.min(...seats.map((s) => Math.hypot(x - s.x, z - s.z)))
+          if (gap < 0.5) bad.push([name, 'arrived against a chair', gap])
+        }
+        const expected = walkUpSeats.get(name)
+        if (expected && seats.length !== expected) bad.push([name, 'seat count', seats.length, expected])
         if (r.b === 'AQ' && ['5030', '5037'].includes(r.id)) {
           const total = r.id === '5030' ? 37 : 64
           if (seats.length !== total) bad.push([name, 'tablet and teaching seats', seats.length, total])
@@ -74,6 +103,12 @@ try {
           }
           const cell = nearest(grid, x, z, s.desk ? 1.05 : 1.67, part)
           if (cell && !reason) reachable++
+          // A chair in reach of a wall can be in a different aisle from the
+          // door. Check that a walk from the door can offer this exact seat.
+          if (expected) {
+            const approach = nearest(grid, x, z, s.desk ? 1.053 : 1.68, part, (i) => canSelect(s, i))
+            if (!part || !approach) bad.push([name, j, 'seat cut off from the door'])
+          }
         }
         const report = { id: name, type: r.type, chairs: seats.length, reachable, reasons }
         if (Object.keys(reasons).length) issues.push(report)
@@ -84,19 +119,25 @@ try {
       stats.total += I.studentSeats.length
       const shared = I.studentSeats.filter((s) => !s.room)
       stats.public += shared.length
+      const aisles = new Set(I.landings.wings.map((wing) => wing.part))
+      // The Social Steps café is reached from the stairs between floors.
+      if (id === social.top) aisles.add(component(grid, -98.66, 82.48))
       for (const [i, s] of shared.entries()) {
         const { x, y, z } = s
-        const [u, v] = position(grid, nearest(grid, x, z, 1.054))
+        const approach = nearest(grid, x, z, s.desk ? 1.053 : 1.68, 0, (cell) => {
+          return aisles.has(grid.parts[cell]) && canSelect(s, cell)
+        })
         let reason
         if (space.roomAt(x, z) || !space.insidePlanBounds(x, z)) reason = 'outside'
         else if (space.solid(x, y - 0.09, z, 0.096, 0.19)) reason = 'head'
         else if (shared.slice(0, i).some((q) => (q.x - x) ** 2 + (q.z - z) ** 2 < 0.33 ** 2))
           reason = 'overlap'
-        else if (Math.hypot(u - x, v - z) > 1.053) reason = 'no approach'
+        else if (!approach) reason = 'no approach from which this seat is selectable'
         else if (!Number.isFinite(y + x + z + s.angle)) reason = 'invalid'
         if (reason) bad.push([id + ' public', i, reason, x, y, z])
       }
     }
+    if (stats.public !== 3713) bad.push(['public seats', stats.public, 'expected', 3713])
     const capacities = {
       'ASB-09/9700': 100,
       'AQ-02/2109': 27,

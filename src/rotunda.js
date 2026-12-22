@@ -22,7 +22,7 @@ import {
 } from './kit.js'
 import * as T from 'three'
 import { group, canvasMap, addMesh } from './kit.js'
-import { block, floor } from './space.js'
+import { block, railBarrier, floor, slopedBlock } from './space.js'
 import { bench, benches, bin, flowers, deciduous } from './garden.js'
 import { entry, entrances } from './mall.js'
 import { taskChair } from './labs.js'
@@ -30,6 +30,7 @@ import { devices } from './classrooms.js'
 import { workbench, readingArea, plant } from './commons.js'
 import { addLight } from './illumination.js'
 import { gateway } from './gateway.js'
+import { transportWalk } from './transport-walk.js'
 
 const X = -278.25,
   Z = -0.311,
@@ -121,9 +122,12 @@ function artwork(side) {
   })
   return new T.MeshLambertMaterial({ map, emissiveMap: map, emissive: 0x777777 })
 }
-function handrail(x1, y1, z1, x2, y2, z2, collide = false) {
+function handrail(x1, y1, z1, x2, y2, z2) {
   const n = Math.ceil(Math.hypot(x2 - x1, z2 - z1) / 1.52)
-  beam([x1, y1 + 0.941, z1], [x2, y2 + 0.941, z2], 0.034, rail, 'plain', 0.034, 8)
+  const a = [x1, y1 + 0.941, z1],
+    b = [x2, y2 + 0.941, z2]
+  beam(a, b, 0.034, rail, 'plain', 0.034, 8)
+  railBarrier(a, b, 0.068)
   for (let j = 0; j <= n; j++) {
     const t = j / n,
       x = x1 + (x2 - x1) * t,
@@ -131,15 +135,6 @@ function handrail(x1, y1, z1, x2, y2, z2, collide = false) {
       z = z1 + (z2 - z1) * t
     beam([x, y - 0.109, z], [x, y + 0.941, z], 0.023, rail)
   }
-  if (collide)
-    block(
-      (x1 + x2) / 2,
-      (y1 + y2) / 2 + 0.31,
-      (z1 + z2) / 2,
-      Math.abs(x1 - x2) + 0.068,
-      1.33 + Math.abs(y1 - y2),
-      Math.abs(z1 - z2) + 0.068,
-    )
 }
 function staircase(xa, xb, ya, yb, n, centre) {
   const w = 13.306,
@@ -156,7 +151,7 @@ function staircase(xa, xb, ya, yb, n, centre) {
     box(xc, yc - 0.019, Z + s * 6.665, Math.hypot(run, rise), 0.529, 0.18, cap, 'stone', 0, 0, a)
   }
   if (centre) {
-    handrail(xa, ya, Z, xb, yb, Z, true)
+    handrail(xa, ya, Z, xb, yb, Z)
     for (let s of [-1, 1])
       box(
         rise > 0 ? xb - 0.15 : xa + 0.15,
@@ -252,7 +247,11 @@ function flight(s) {
     // the two landings. Each opening faces the lower court.
     const depth = Math.abs(landing - start),
       x = (start + landing) * 0.5
-    wall(x, -9.12, Z + t * 7.965, depth, 5.505, 2.646, 0xbfb8ac, 'aggregate')
+    // The outer end of each cheek rests on the tunnel ceiling. Only the
+    // inner section beside the Rotunda can extend down to the low court.
+    const side = east ? -265.07 : -293.54
+    wall((start + side) / 2, -9.12, Z + t * 7.965, Math.abs(side - start), 5.505, 2.646, 0xbfb8ac, 'aggregate')
+    wall((landing + side) / 2, -7.878, Z + t * 7.965, Math.abs(landing - side), 3.02, 2.646, 0xbfb8ac, 'aggregate')
     wall(
       (landing + end) / 2,
       -7.566,
@@ -335,14 +334,21 @@ function transverseStairs(s) {
   for (let t of [-1, 1]) {
     const x = X + t * 5.193
     handrail(x, low, a, x, approach, portal)
-    wall(x + t * 0.516, -10.367, (a + end) / 2, 0.67, 6.22, 9.371, concrete)
+    const back = x + t * 0.516
+    if (s > 0) {
+      wall(back, -10.367, 11.55, 0.67, 6.22, 5.2, concrete)
+      wall(back, -11.56, 16.24, 0.67, 3.87, 4.24, concrete)
+    } else wall(back, -10.367, (a + end) / 2, 0.67, 6.22, 9.371, concrete)
     for (let j = 0; j < 5; j++) {
       const v = a + (j + 0.44) * 1.879 * s
-      box(x + t * 0.146, -9.102, v, 0.143, 0.147, 1.193, 0xfff0c6, 'lit')
+      box(x + t * 0.146, v > 13.5 ? -9.68 : -9.102, v, 0.143, 0.147, 1.193, 0xfff0c6, 'lit')
     }
     // Splayed abutments frame the north and south openings.
     wall(X + t * 6.56, -9.755, Z + s * 9.403, 1.554, 4.171, 0.561, 0xbeb8b0, 'aggregate')
-    box(X + t * 5.374, -10.27, Z + s * 9.43, 0.694, 3.719, 0.561, 0xd5cdbd, 'aggregate', 0, 0, -t * 0.31)
+    const foot = X + t * 5.374,
+      z = Z + s * 9.43
+    box(foot, -10.27, z, 0.694, 3.719, 0.561, 0xd5cdbd, 'aggregate', 0, 0, -t * 0.31)
+    slopedBlock([foot - t * 0.567, -12.041, z], [foot + t * 0.567, -8.499, z], 0.561, 0.69)
     box(X + t * 5.32, -7.332, Z + s * 10.411, 1.083, 1.376, 3.328, concrete)
   }
   box(X, -8.355, Z + 9.414 * s, 13.419, 1.537, 1.015, 0xbeb8ac, 'aggregate')
@@ -381,7 +387,7 @@ function wing(s) {
   ]) {
     slab((a + b) * 0.5, top, Z + 8.306 * s, b - a, 3.013, 0x958875, 'plaza', 0.497)
     const length = b - a
-    wall((a + b) * 0.5, top - 2.125, Z + 6.922 * s, length, 4.073, 0.45, concrete)
+    wall((a + b) * 0.5, top - 1.726, Z + 6.922 * s, length, 3.275, 0.45, concrete)
     wall((a + b) * 0.5, top + 0.319, Z + 6.949 * s, length, 0.732, 0.398, concrete)
     box((a + b) * 0.5, top + 0.701, Z + 6.942 * s, length + 0.066, 0.089, 0.454, cap)
     handrail(a, top + 0.07, Z + 6.927 * s, b, top + 0.07, Z + 6.927 * s)
@@ -391,9 +397,10 @@ function wing(s) {
   const out = Z + 17.875 * s
   wall(-285.112, top + 1.823, out, 82.21, 3.774, 0.227, glass, 'glass')
   box(-285.112, -1.979, out, 82.417, 0.459, 1.977, cap)
-  box(-285.112, -5.468, out + s * 0.23, 82.34, 1.075, 1.128, concrete)
+  wall(-285.112, -5.468, out + s * 0.23, 82.34, 1.075, 1.128, concrete)
   box(-285.112, -6.594, out, 82.34, 1.114, 1.212, concrete)
-  box(-285.112, -2.123, Z + 15.791 * s, 82.39, 0.411, 5.767, concrete)
+  // Leave the open landing and two stair flights beside the fountain clear.
+  box(-289.064, -2.123, Z + 15.791 * s, 74.486, 0.411, 5.767, concrete)
   for (let i = 0; i <= 44; i++) {
     const x = -325.832 + i * 1.855
     box(x, -3.821, out + s * 0.318, 0.356, 3.595, 1.41, concrete)
@@ -404,7 +411,7 @@ function wing(s) {
       box(x + 0.918, -3.497, out - 0.147 * s, 1.556, 0.045, 0.066, rail, 'plain')
     }
   }
-  for (let x = -323.812; x < -244; x += 6.153) {
+  for (let x = -323.812; x < -254; x += 6.153) {
     wall(x, -4.137, Z + s * 17.519, 0.493, 3.834, 0.724, concrete)
     box(x + 1.675, -2.362, Z + s * 15.245, 2.94, 0.069, 0.211, 0xffebc7, 'lit')
     box(x, -2.44, Z + s * 15.427, 0.248, 0.279, 4.689, 0x9a8c78)
@@ -415,12 +422,25 @@ function wing(s) {
     [-272.55, -264.958],
     [-253.197, -244.016],
   ]) {
-    wall((a + b) / 2, -10.334, Z + s * 14.121, b - a, 6.992, 8.21, 0xa09887)
+    if (s < 0) {
+      wall((a + b) / 2, -10.334, Z + s * 14.121, b - a, 6.992, 8.21, 0xa09887)
+    } else if (a === -272.55) {
+      // On the island the shaft stands in the last pier. Keep its east
+      // face open to the sidewalk behind the row of yellow columns.
+      wall(-269.34, -10.334, 11.254, 6.42, 6.992, 3.098, concrete)
+      wall(-270.49, -10.334, 13.496, 4.12, 6.992, 1.391, concrete)
+      wall(-270.49, -11.69, 16.08, 4.12, 4.28, 3.7, 0xa09887)
+    } else {
+      wall((a + b) / 2, -10.334, 11.952, b - a, 6.992, 4.494, 0xa09887)
+      wall((a + b) / 2, -11.69, 15.975, b - a, 4.28, 3.6, 0xa09887)
+    }
   }
   const pane = Z + 13.361 * s
-  wall(-278.742, -4.106, pane, 31.998, 3.816, 0.235, glass, 'glass')
+  const east = s < 0 ? -262.743 : -267.038
+  wall((-294.741 + east) / 2, -4.106, pane, east + 294.741, 3.816, 0.235, glass, 'glass')
   for (let j = -10; j <= 10; j++) {
     const x = -278.742 + j * 1.548
+    if (x > east) break
     box(x, -4.105, pane + s * 0.17, 0.087, 3.603, 0.191, frame, 'plain')
     box(x, -3.118, pane + s * 0.17, 1.51, 0.088, 0.181, frame, 'plain')
   }
@@ -428,10 +448,8 @@ function wing(s) {
     wall(x, -4.067, Z + s * 13.456, 0.698, 3.916, 0.507, concrete)
     box(x, -2.468, Z + s * 13.447, 1.814, 0.467, 0.532, cap)
   }
-  for (let x of [-311.696, -248.43]) {
-    wall(x, -4.023, Z + s * 13.333, 0.593, 3.99, 0.54, concrete)
-    box(x, -2.481, Z + s * 13.336, 1.462, 0.522, 0.526, concrete)
-  }
+  wall(-311.696, -4.023, Z + s * 13.333, 0.593, 3.99, 0.54, concrete)
+  box(-311.696, -2.481, Z + s * 13.336, 1.462, 0.522, 0.526, concrete)
   for (let x of [-305.136, -253.434]) {
     wall(x, -4.006, Z + s * 12.576, 0.524, 4.026, 0.724, concrete)
     box(x, -2.351, Z + s * 12.268, 1.035, 0.573, 1.465, concrete)
@@ -445,9 +463,25 @@ function wing(s) {
 }
 
 function centralDeck() {
-  const plate = rectangle(-295.341, Z - 9.606, -262.613, Z + 9.606)
+  const west = -295.341,
+    east = -262.613,
+    half = 9.606,
+    opening = 3.107
+  const plate = rectangle(west, Z - half, east, Z + half)
+  // The concourse overhead has a real opening. Keep the camera below the
+  // plate on the stairs and leave the skylight clear at the centre.
+  const soffit = (a, b, c, d) => block((a + b) / 2, top - 0.253, (c + d) / 2, b - a, 0.506, d - c)
+  soffit(west, X - opening, Z - half, Z + half)
+  soffit(X + opening, east, Z - half, Z + half)
+  soffit(X - opening, X + opening, Z - half, Z - opening)
+  soffit(X - opening, X + opening, Z + opening, Z + half)
+  for (let i = 0; i < 4; i++) {
+    const a = ((i + 0.5) * PI) / 2
+    const [x, z] = point(opening + 0.7, a)
+    block(x, top - 0.253, z, 2 * opening, 0.506, 1.4, a)
+  }
   const octagon = (r) => Array.from({ length: 8 }, (_, i) => point(r, ((i + 0.5) * PI) / 4))
-  polygon([plate, circle(3.107)], top, concrete, 'aggregate', 0.189)
+  polygon([plate, circle(opening)], top, concrete, 'aggregate', 0.189)
   polygon([plate, octagon(3.799)], top - 0.188, 0xb8bfc5, 'aggregate', 0.32)
   polygon([plate, octagon(3.798)], top - 0.506, 0xbac3ca, 'aggregate')
   polygon([octagon(3.814), circle(3.109)], top - 0.19, 0x756f69, 'aggregate')
@@ -476,23 +510,38 @@ function centralDeck() {
       box(x + 0.121 * s, -4.126, Z + i * 1.447, 0.118, 3.992, 0.092, frame, 'plain')
       box(x + 0.127 * s, -3.272, Z + i * 1.447, 0.143, 0.061, 1.461, rail, 'plain')
     }
-    box(x + 0.211 * s, -5.57, Z, 0.613, 0.869, 26.865, concrete)
+    wall(x + 0.211 * s, -5.57, Z, 0.613, 0.869, 26.865, concrete)
     box(x + 0.183 * s, -2.23, Z, 1.314, 0.519, 27.255, concrete)
+    // On the east side the flower bed ends at the stair landing. Keep
+    // the soffit clear of the flight rising towards the viewing balcony.
+    const bedEnd = s > 0 ? -256.71 : edge
+    const bed = (x + bedEnd) / 2,
+      length = Math.abs(x - bedEnd)
+    const inset = s > 0 ? 1.15 : 0
     for (let t of [-1, 1]) {
-      box(e, -2.306, Z + t * 11.671, Math.abs(x - edge) + 8.954, 0.621, 4.767, concrete)
+      box(
+        e - inset,
+        -2.306,
+        Z + t * 11.671,
+        Math.abs(x - edge) + 8.954 - inset * 2,
+        0.621,
+        4.767,
+        concrete,
+      )
       slab(e, top, Z + t * 9.832, Math.abs(x - edge), 0.699, concrete)
-      wall(e, -4.656, Z + t * 8.701, Math.abs(x - edge) + 0.15, 2.718, 2.331, concrete)
-      box(e, -3.236, Z + t * 8.702, Math.abs(x - edge) + 0.315, 0.215, 2.557, lightStone)
-      flowers(e, -3.08, Z + t * 8.61, Math.abs(x - edge) - 0.211, 1.967, 29)
+      wall(bed, -4.656, Z + t * 8.701, length + 0.15, 2.718, 2.331, concrete)
+      box(bed, -3.236, Z + t * 8.702, length + 0.315, 0.215, 2.557, lightStone)
+      flowers(bed, -3.08, Z + t * 8.61, length - 0.211, 1.967, 29)
       box(edge, -6.913, Z + t * 8.679, 0.668, 1.289, 2.55, concrete)
     }
-    box(e, -6.404, Z, Math.abs(edge - x) + 0.081, 0.286, 18.64, 0xb9b6af)
+    wall(e, -6.404, Z, Math.abs(edge - x) + 0.081, 0.286, 18.64, 0xb9b6af)
     for (let i = -3; i <= 3; i++) {
       const h = Z + 2.056 * i
       box(edge, -6.456, h, 0.423, 0.269, 1.938, 0x554e46, 'plain')
       box(edge - 0.11 * s, -6.601, h, 0.142, 0.044, 1.174, 0xffe9bd, 'lit')
     }
     // An overlook between the glazed roof and the face of the lounge.
+    block(edge, top + 0.408, Z, 0.491, 1.266, 14.955)
     box(edge, -5.71, Z, 0.483, 0.859, 14.921, concrete)
     for (let t of [-1, 1]) {
       wall(edge, -4.071, Z + t * 7.174, 0.506, 3.893, 0.587, concrete)
@@ -508,8 +557,8 @@ function centralDeck() {
     glazedRoof(s < 0 ? -299.533 : -258.951)
     // The fascia identifies both the lower route and the upper bypass.
     const title = s > 0 ? 'WEST MALL CENTRE' : 'CONVOCATION MALL'
-    box(edge + 0.287 * s, -6.199, Z, 0.221, 0.674, 8.739, dark, 'plain')
-    sign(title, edge + 0.407 * s, -6.198, Z, 8.366, 0.623, (s * PI) / 2, '#282f2f')
+    wall(edge + 0.287 * s, -6.038, Z, 0.221, 0.674, 8.739, dark, 'plain')
+    sign(title, edge + 0.407 * s, -6.037, Z, 8.366, 0.623, (s * PI) / 2, '#282f2f')
   }
   for (let i = -4; i <= 4; i++) {
     const x = X + i * 3.022
@@ -542,16 +591,17 @@ export function transportCourt() {
     slab(-279.412, top, Z + 10.14 * s, 44.955, 0.918, cap, 'plaza', 0.512)
     for (let j of [-1, 1]) {
       const p = j === 1 ? -255.816 : -302.959
-      wall(p - j * 1.213, -8.503, Z + s * 8.079, 0.353, 4.426, 2.887, 0xb3a792)
-      wall(p, top - 1.872, Z + 8.241 * s, 2.56, 3.724, 2.933, 0xb5a995)
+      wall(p - j * 1.213, -7.834, Z + s * 8.079, 0.353, 3.088, 2.887, 0xb3a792)
+      wall(p, top - 1.688, Z + 8.241 * s, 2.56, 3.356, 2.933, 0xb5a995)
       box(p, top - 0.018, Z + 8.241 * s, 2.726, 0.173, 3.029, cap)
-      flowers(p, top + 0.106, Z + 8.357 * s, 2.421, 2.327, 34)
+      if (j < 0) flowers(p, top + 0.106, Z + 8.357 * s, 2.421, 2.327, 34)
     }
   }
   centralDeck()
   entry('TC-03', 'Rotunda', -278.338, top, 13.284, 0, 1)
   entry('TC-03', 'Rotunda', -278.477, top, -13.863, PI, 1)
   gateway()
+  transportWalk()
   for (let s of [-1, 1]) {
     const z = Z + s * 12.416
     wall(-318.981, -5.624, z, 4.114, 0.79, 2.641, concrete)

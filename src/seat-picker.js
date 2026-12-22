@@ -20,7 +20,8 @@ export function seatPicker(panel, game, close, audio) {
     top = Math.min(...Y),
     w = Math.max(...X) - left,
     h = Math.max(...Y) - top
-  let selected = seats.find((k) => k.q === (p.seat || nearestSeat(p.x, p.z))) || seats[0]
+  const initial = p.seat || nearestSeat(p)
+  let selected = seats.find((k) => k.q === initial) || seats[0]
   panel.className = 'seat-picker'
   panel.innerHTML = `<button class="dismiss" data-act="close" aria-label="Cancel">${icon('x')}</button>
     <div class="seats-heading"><small>${icon('seat')} ${roomName(room)}</small><h2>Choose a seat</h2></div>

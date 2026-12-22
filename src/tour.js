@@ -131,7 +131,7 @@ export const stops = [
   {
     where: 'scope',
     name: 'Trottier Observatory',
-    place: 'Science courtyard',
+    place: 'Science Courtyard',
     day: 2.045,
     a: [102.584, 3.871, 11.055, 119.756, 6.325, 23.438, 59],
     b: [108.252, 3.859, 10.063, 119.977, 6.22, 23.582, 55],
@@ -150,11 +150,11 @@ export const stops = [
     place: 'Lower courtyard',
     day: 2.311,
     weather: 'Rain',
-    a: [-396.864, -7.658, 12.03, -392.104, -5.161, -17.078, 66],
-    b: [-391.92, -7.644, 11.911, -392.878, -4.911, -16.191, 64],
+    a: [-400.14, -7.76, 14.7, -388.04, -6.59, 8.13, 64],
+    b: [-395.28, -7.34, 15.76, -388.36, -6.644, 6.71, 62],
   },
   {
-    where: 'pond',
+    where: 'gardens',
     name: 'AQ Gardens',
     place: 'The quadrangle in snow',
     day: 2.65,
@@ -163,7 +163,7 @@ export const stops = [
     b: [-21.358, 1.764, -13.41, -38.091, 3.973, -25.187, 47],
   },
   {
-    where: 'pond',
+    where: 'quad',
     name: 'Academic Quadrangle',
     place: 'Burnaby Mountain at dusk',
     day: 3.196,
@@ -290,6 +290,7 @@ export function tourController({ atlas, camera, game, setFloor, settings }) {
   }
   return {
     start,
+    indoorStops: [...new Set(items.map((item) => item.level).filter(Boolean))],
     stop,
     act,
     key,

@@ -3,7 +3,8 @@ import { halpern } from './halpern.js'
 import { studentUnionExterior } from './union-exterior.js'
 import { westStair } from './aq-west.js'
 import { mallCourt } from './mall-court.js'
-import { canopy, colonnades, waveCourt } from './convocation.js'
+import { mallBalcony } from './mall-balcony.js'
+import { canopy, colonnades } from './convocation.js'
 import { fixture } from './lamps.js'
 import * as T from 'three'
 import {
@@ -38,37 +39,83 @@ const grey = 0xafa697,
   red = 0xb51232
 export const entrances = [],
   flags = []
+// A plaque above the frame would be behind the beam or awning here.
+// Use the glazed transom above the moving door leaves for these signs.
+const transomSigns = new Set([
+  'AQ-02',
+  'AQ-03',
+  'AQ-04',
+  'BLU-200',
+  'DAC-100',
+  'DC-3000',
+  'EDB-03',
+  'LDC-03',
+  'MBC-02',
+  'RCB-06',
+  'RCB-07',
+  'RCB-09',
+  'SCB-03',
+  'SCC-03',
+  'SECB-100',
+  'SH-01',
+  'SH-02',
+  'SWH-100',
+  'TASC1-7000',
+  'TASC2-6000',
+  'WMC-03',
+])
 export function entry(level, title, x, y, z, yaw = 0, count = 2) {
   const cw = Math.cos(yaw),
     sw = Math.sin(yaw)
   function part(u, h, v, w, d, t, col, m = 'plain') {
     box(x + cw * u + sw * v, y + h, z + cw * v - sw * u, w, t, d, col, m, yaw)
   }
-  const W = count * 1.93
+  const leaves = count === 'single' ? 1 : count * 2
+  const W = leaves * 0.965
+  const covered = transomSigns.has(level)
   fixture(x + sw * 1.31, y + 3.19, z + cw * 1.31, W, 0.82, false)
   part(0, 1.55, 0, W + 0.46, 0.185, 3.1, metal)
-  for (let i = 0; i < count * 2; i++) {
+  for (let i = 0; i < leaves; i++) {
     let u = (i + 0.5) * 0.965 - W / 2
     part(u, 1.17, 0.124, 0.87, 0.055, 2.27, glass, 'doorGlass')
-    part(u, 2.69, 0.124, 0.87, 0.055, 0.49, glass, 'doorGlass')
+    if (!covered) part(u, 2.69, 0.124, 0.87, 0.055, 0.49, glass, 'doorGlass')
     part(u + (i % 2 === 0 ? 0.327 : -0.327), 1.045, 0.226, 0.03, 0.065, 0.58, 0xf7ead4)
     part(u, 0.125, 0.16, 0.925, 0.095, 0.2, 0xb5afa6)
     part(u, 1.13, 0.201, 0.87, 0.056, 0.057, 0x9e9b8e)
   }
-  for (let j = 0; j <= count * 2; j++)
+  for (let j = 0; j <= leaves; j++)
     part(j * 0.965 - W / 2, 1.177, 0.183, 0.086, 0.079, 2.364, 0x404142)
   part(0, 2.312, 0.178, W + 0.137, 0.108, 0.093, 0x414247)
-  part(0, 3.28, 0, W + 0.44, 0.34, 0.55, 0x302f2e)
+  const belowBalcony = level === 'DFA-03' || level === 'MBC-03'
+  const height = belowBalcony ? 1.875 : covered ? 2.617 : 3.28
+  if (belowBalcony) {
+    // Visible from across the plaza and, separately, from under the balcony.
+    sign(title, x, -2.548, 12.282, W + 0.24, 0.5, yaw, '#272729', '#f9f3e9')
+    part(0, height, 0.243, W + 0.12, 0.051, 0.341, 0x302f2e)
+  } else part(0, height, 0, W + 0.44, 0.34, 0.55, 0x302f2e)
+  const depth = belowBalcony ? 0.273 : 0.183
   if (level !== 'LIB-03')
-    sign(title, x + sw * 0.183, y + 3.28, z + cw * 0.183, W + 0.24, 0.56, yaw, '#272729', '#f9f3e9')
-  part(W / 2 + 0.45, 1.67, 0, 0.58, 0.19, 0.64, red)
+    sign(
+      title,
+      x + sw * depth,
+      y + height,
+      z + cw * depth,
+      belowBalcony ? W : W + 0.24,
+      belowBalcony ? 0.339 : covered ? 0.45 : 0.56,
+      yaw,
+      '#272729',
+      '#f9f3e9',
+    )
+  const badgeWidth = level === 'TASC2-6000' || level?.startsWith('SH-') ? 0.31 : 0.58
+  const badge = W / 2 + 0.16 + badgeWidth / 2
+  wall(x + cw * badge, y + 1.67, z - sw * badge, badgeWidth, badgeWidth * 1.1, 0.19, red, 'plain', yaw)
   sign(
     'SFU',
-    x + cw * (W / 2 + 0.45) + sw * 0.113,
+    x + cw * badge + sw * 0.113,
     y + 1.67,
-    z - sw * (W / 2 + 0.45) + cw * 0.113,
-    0.59,
-    0.51,
+    z - sw * badge + cw * 0.113,
+    badgeWidth,
+    badgeWidth * 0.88,
     yaw,
     '#bc0b2f',
   )
@@ -127,7 +174,6 @@ export const canada = canvasMap(360, 180, (c) => {
   c.fill()
 })
 export function wave(t) {
-  waveCourt(t)
   for (let k = 0; k < flags.length; k++) {
     const att = flags[k].geometry.attributes.position
     for (let j = 0; j < att.count; j++) {
@@ -148,11 +194,11 @@ function south() {
       w = 99 - i * 8.1,
       h = -1.89 - i * 2.38
     wall(x, h - 8.7, z, w, 17.38, 16.3, 0x918478)
-    box(x, h, z, w + 0.7, 0.4, 16.62, stone)
+    wall(x, h, z, w + 0.7, 0.4, 16.62, stone)
     for (let side of [-1, 1])
       for (let j = 0; j < 3; j++) {
         box(x + (side * w) / 2, h - 2 - j * 3.43, z, 0.42, 2.32, 16.15, 0x4e7176, 'glass')
-        box(x + (side * w) / 2, h - 0.62 - j * 3.43, z, 0.83, 0.56, 16.44, 0xa39b89)
+        wall(x + (side * w) / 2, h - 0.62 - j * 3.43, z, 0.83, 0.56, 16.44, 0xa39b89)
       }
   }
   wall(-176, -7.02, 27.65, 90, 12.23, 18.38, grey)
@@ -163,15 +209,17 @@ function south() {
     box(u, -3.126, 18.179, 0.081, 3.969, 0.128, 0x3c3b39, 'plain')
     box(u + 0.68, -2.313, 18.183, 1.381, 0.11, 0.149, 0x474646, 'plain')
     box(u + 0.68, -4.575, 18.123, 1.394, 1.067, 0.23, 0x9b978e, 'aggregate')
-    box(u + 0.68, -4.034, 18.074, 1.355, 0.116, 0.328, 0xbdb6af, 'aggregate')
-    if (j % 6 === 1) box(u, -3.284, 18.042, 0.422, 3.82, 0.57, 0xb5ad9e, 'aggregate')
+    wall(u + 0.68, -4.034, 18.074, 1.355, 0.116, 0.328, 0xbdb6af, 'aggregate')
+    if (j % 6 === 1) wall(u, -3.284, 18.042, 0.422, 3.82, 0.57, 0xb5ad9e, 'aggregate')
   }
   for (let i = 0; i <= 16; i++) {
     const x = -219.2 + i * 5.37
-    if (Math.min(Math.abs(x + 145.17), Math.abs(x + 202)) > 3.815)
-      wall(x, -3.02, 16.64, 0.69, 4.2, 0.89, stone)
+    if (Math.min(Math.abs(x + 145.17), Math.abs(x + 202)) <= 3.815) continue
+    // At the open end the gallery extends over the last pier.
+    const top = i === 16 ? -3.077 : -0.92
+    wall(x, (top - 5.12) / 2, 16.64, 0.69, top + 5.12, 0.89, stone)
   }
-  box(-176, -0.76, 17.56, 91, 0.81, 4.81, stone)
+  box(-176, 0.07, 17.56, 91, 0.81, 4.81, stone)
   for (let i = 0; i <= 7; i++) {
     const x = -185 + i * 4.25
     box(x, 0.574, 37, 4.15, 3.44, 29.55, 0x67635e, 'plain', 0, 0, -0.15)
@@ -184,6 +232,7 @@ function south() {
 function plaza() {
   // Freedom Square and the broad staircase on the west side of the quadrangle.
   mallCourt()
+  mallBalcony()
   westStair(entry)
   halpern(entrances)
 }

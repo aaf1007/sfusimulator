@@ -1,9 +1,9 @@
 // The south science blocks run downhill in four long fingers. At the
 // bottom of the slope, service roads continue *under* several links.
-import { PI, box, wall, slab, cyl, seedFor, rand } from './kit.js'
+import { PI, box, wall, slab, cyl, beam, handrail, seedFor, rand } from './kit.js'
 import { entry } from './mall.js'
 import { roofLight, roofVent } from './north.js'
-import { structure, passage } from './science-fabric.js'
+import { structure, passage, stairway, ramp } from './science-fabric.js'
 import { scienceGardens } from './science-gardens.js'
 
 const grey = 0xaba69a,
@@ -99,7 +99,7 @@ function biology() {
     for (let i = 0; i <= 10; i++)
       box(s * (10.716 + i * 2.236), 3.71, 67.289, 0.147, 3.914, 0.195, cream, 'aggregate')
   }
-  entry('AQ-03', 'Biology  /  9000', 35.88, 2.08, 70.694, PI / 2, 2)
+  entry('AQ-03', 'Biology  /  9000', 35.88, 2.08, 70.694, PI / 2, 2).guideName = 'Biology 9000'
 }
 function physics() {
   structure(43.129, 86.218, 74.737, 86.435, 5.968, 3, 'nws', classic)
@@ -151,11 +151,66 @@ function kin() {
   slab(146.239, -5.459, 87.73, 4.235, 3.386, concrete, 'tile')
   entry('SCK-03', 'Kinesiology', 142.399, -5.456, 113.171, PI / 2, 2)
   slab(145.082, -5.457, 113.113, 5.881, 4.615, concrete, 'tile')
-  entry('SCP-03', 'Shrum  /  Physics', 98.547, -5.43, 86.717, 0, 2)
+  entry('SCP-03', 'Shrum • Physics', 98.547, -5.43, 86.717, 0, 2)
   slab(98.559, -5.43, 88.808, 5.99, 4.971, concrete, 'tile')
 }
 const concrete = 0xbdb8a9
+
+// The west walk climbs in short flights. Leave the full width of each
+// landing open across the slope while protecting the drop above the road.
+function southSciencesWalk() {
+  const lower = -17.53,
+    middle = -16.87,
+    upper = -16.22,
+    porch = -14.39
+  ramp(-126.55, 227.35, 3.2, 4.3, -19.48, -19.77)
+  stairway(-126.55, 221.1, 225.2, lower, -19.48, 3.29, { count: 13 })
+  slab(-124.77, lower, 219.98, 6.91, 2.24, concrete, 'tile', 1.4)
+  stairway(-123, 217.65, 218.86, middle, lower, 3.26, { count: 4 })
+  slab(-121.55, middle, 216.475, 6.25, 2.35, concrete, 'tile', 0.94)
+  stairway(-120.1, 214, 215.3, upper, middle, 3.26, { count: 4 })
+  slab(-118.52, upper, 212.875, 6.52, 2.25, concrete, 'tile', 0.74)
+  // The last flight climbs the bank beside the building. The pavement
+  // levels off before turning east under the projecting canopy.
+  stairway(-116.97, 208.04, 211.75, porch, upper, 3.26, { count: 12 })
+  slab(-117, porch, 207.77, 3.45, 0.54, concrete)
+  ramp(-117.04, 205.38, 3.39, 4.24, porch - 0.026, porch, true)
+  slab(-114.1, porch, 205.38, 2.5, 4.24, concrete)
+
+  // Return the handrails along the high side of the first landing.
+  for (const [x, z, u, v] of [
+    [-128.12, 221.1, -128.12, 218.79],
+    [-128.12, 218.79, -124.55, 218.79],
+    [-124.98, 221.01, -121.42, 221.01],
+  ]) {
+    handrail([x, lower + 0.97, z], [u, lower + 0.97, v], 0.039, steel)
+    beam([x, lower + 0.48, z], [u, lower + 0.48, v], 0.039, steel)
+    cyl((x + u) / 2, lower + 0.49, (z + v) / 2, 0.041, 0.044, 0.98, steel)
+  }
+  for (const [x, z] of [
+    [-128.12, 218.79],
+    [-121.42, 221.01],
+  ])
+    cyl(x, lower + 0.49, z, 0.041, 0.044, 0.98, steel)
+
+  // Double doors below the projecting roof at the west end of the 6000 corridor.
+  wall(-113.19, -12.65, 205.36, 0.58, 3.78, 4.16, concrete, 'aggregate')
+  box(-114.57, -10.55, 205.36, 3.52, 0.39, 4.33, concrete, 'aggregate')
+  box(-114.57, -10.773, 205.36, 3.43, 0.09, 4.24, 0xa6a09a, 'soffit')
+  for (const z of [203.48, 207.24]) {
+    box(-114.58, -11.014, z, 3.42, 0.484, 0.236, concrete, 'aggregate')
+    box(-113.51, -12.81, z, 0.18, 3.41, 0.27, 0x8d8983, 'aggregate')
+  }
+  box(-114.68, -10.84, 205.36, 0.256, 0.06, 1.69, 0xfff4ce, 'lit')
+  const door = entry('SSB-02', 'South Sciences  /  6000', -113.57, porch, 205.36, -PI / 2, 1)
+  door.landing = [-111.5, 205, -PI / 2]
+  door.guideName = 'South Sciences west'
+  door.foyer = { x: -112.72, z: 205.29, label: 'West steps' }
+  door.subtitle = 'West stairs · South Sciences Building'
+}
+
 function south() {
+  southSciencesWalk()
   const top = -2.256,
     h = { rise: 3.738 }
   structure(-109.983, -4.218, 191.086, 213.18, top, 4, 'nwes', h)

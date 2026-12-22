@@ -1,7 +1,9 @@
 import { onFlight, saywell } from './flights.js'
+import { atElevator } from './elevators.js'
 import { passagesAt } from './passages.js'
-import { mountPassages } from './passage-doors.js'
+import { mountPassages, mountExit } from './passage-doors.js'
 import { shaftsAt } from './stair-map.js'
+import { atriumCeiling, atriumEdge } from './blusson.js'
 import { cutLibrary } from './library-stairs.js'
 import { PI, TAU, box, cyl, polygon, metal, beam, blob, spot, rand } from './kit.js'
 import { inPolygon } from './space.js'
@@ -228,6 +230,7 @@ function covering(p, S) {
   const openings = shaftsAt(p.key)
   function cut(poly, ceiling = false) {
     if (library) return cutLibrary(poly)
+    if (p.code === 'BLU' && ceiling) poly = atriumCeiling(poly)
     if (!openings.length) return poly
     const holes = openings
       .filter((f) => f.corners.every(([x, z]) => inPolygon(x, z, poly)))
@@ -355,7 +358,7 @@ function inset(p, S, x, z, len, a) {
     if (Math.abs(z + 64.27) < 0.25 && Math.cos(a) < -0.98 && len > 8.01) q = [0.224, 6.6, 1.6, 2.619]
   }
   if (S.key === 'RCB-07' && Math.abs(x + 20.98) < 0.059 && len > 9 && Math.sin(a) < -0.98)
-    q = [-6.739, 0.621, 1.575, 2.496]
+    q = [-6.33, 0.621, 1.575, 2.496]
   if (S.library && z < -53.91 && Math.cos(a) > 0.962 && len > 10 && p.key >= 'LIB-03') {
     const n = Number(p.key.split('-')[1])
     q = [-5.08 + (n - 3) * 3.91, 3.32, 1.63, 1.89]
@@ -420,6 +423,7 @@ export function corridors(p, coordinates) {
     label('Images Theatre', 4.315, 2.258, 1.571, 2.283, 0.397, '#4c4237', '#fff', PI)
   }
   const passages = passagesAt(p.key)
+  const doorways = p.exits ? passages.concat(p.exits) : passages
   const gallery = p.key === 'AQ-04' ? shaftsAt(p.key).map((q) => q.gallery) : []
   function opening(F, length) {
     // Keep trim, notice boards and decorative doors out of stair enclosures.
@@ -438,6 +442,7 @@ export function corridors(p, coordinates) {
   for (let chain of p.section?.walls || p.walls)
     for (let [x, z, len, a] of stretches(chain)) {
       if (p.key === 'TC-03' && Math.hypot(x + 278.25, z + 0.311) < 3.176) continue
+      if (code === 'BLU' && atriumEdge(x, z)) continue
       if (p.section && p.key === 'SUB-1000' && x > -105 && z > 89.51) {
         const along = Math.sin(a)
         if (Math.abs(along) < 0.61 && z < 98.53) continue
@@ -472,10 +477,12 @@ export function corridors(p, coordinates) {
         0,
         true,
       )
+      // The SUB bridge has its own glazed bays and signs.
+      if (p.key === 'SUB-4000' && x > -94) continue
       if (p.key === 'WMC-02' && x > -327.1 && z > -14) continue
       if (p.code === 'SWH' && Math.abs(z + 69.676) < 1.746 && Math.abs(x - 85.12) < 6.026) continue
       if (
-        passages.some(
+        doorways.some(
           (g) =>
             Math.abs((g.x - x) * Math.sin(a) + (g.z - z) * Math.cos(a)) < 0.194 &&
             Math.abs((g.x - x) * Math.cos(a) - (g.z - z) * Math.sin(a)) < len / 2 + g.radius,
@@ -494,7 +501,8 @@ export function corridors(p, coordinates) {
       if (S.key === 'SUB-1000' && x > -105 && z > 89.49) continue
       if (S.key === 'SUB-3000' && x > -107.675 && z > 77.2) continue
       if (len < 1.539 || (len < 8.31 && opening(F, len))) continue
-      let q = inset(p, S, x, z, len, a)
+      const lift = atElevator(p.key, x, z, a, len)
+      const q = !lift && inset(p, S, x, z, len, a)
       if (q) {
         const [y, c, v, h] = q
         const glassLen = Math.min(len - 0.481, 23.75)
@@ -515,15 +523,15 @@ export function corridors(p, coordinates) {
       }
       if (S.code === 'HAL' && z < -60.124 && z > -67.141) continue
       if (len < 3.04) {
-        if (len > 2.32 && index % 4 === 3) closedDoor(F, len, S)
+        if (!lift && len > 2.32 && index % 4 === 3) closedDoor(F, len, S)
         continue
       }
       const count = Math.max(1, Math.round(len / (S.classic ? 5.818 : 5.265)))
       const d = len / count
       for (let i = 0; i < count; i++) {
         const t = (i + 0.5) * d - len / 2
-        if (i || bay) {
-          const u = t - d * 0.5
+        const u = t - d * 0.5
+        if ((i || bay) && !(lift && atElevator(p.key, ...point(u, 0), a, 0.33))) {
           part(u, high * 0.5, 0.103, 0.327, high, 0.398, pier, 'cast')
           part(u, 0.079, 0.099, 0.355, 0.155, 0.432, 0x635e54)
           part(u - 0.08, 1.431, 0.293, 0.017, 2.76, 0.031, 0x8e8374)
@@ -536,7 +544,7 @@ export function corridors(p, coordinates) {
     let F = coordinates(x, z, yaw),
       n = ++index
     const [u, v] = F.point(0, 0.719)
-    if (!clear(p, u, v) || opening(F, len)) continue
+    if (!clear(p, u, v) || opening(F, len) || atElevator(p.key, x, z, yaw, len)) continue
     let door = p.rooms.some((r) => Math.hypot(x - r.door[0], z - r.door[1]) < 2.21)
     if (door) continue
     const spaced = boardPts.every((item) => Math.hypot(x - item[0], z - item[1]) > 19)
@@ -563,5 +571,6 @@ export function corridors(p, coordinates) {
       F.part(0, high - 0.209, 0.216, len - 0.4, 0.069, 0.144, 0xffdeab, 'lit')
   }
   mountPassages(passages, coordinates)
+  for (const exit of p.exits || []) mountExit(exit, coordinates)
   return S
 }

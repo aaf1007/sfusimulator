@@ -18,6 +18,37 @@ const names = {
   SUB: 'Student Union',
   MBC: 'MBC Food Court',
 }
+// The south corridor on the shared AQ 3000 plan serves Shrum 9000.
+// The room codes take precedence at the junction by the AQ theatres.
+export const shrumConcourse = (level, z, room) =>
+  level === 'AQ-03' && (room ? room.sims[0].startsWith('SSC') : z >= 65)
+
+// Project the glass from the interaction point out front. This is
+// also the near edge of the view back out to the street.
+export function streetGlass({ x, z, yaw }) {
+  return { x: x - 1.317 * Math.sin(yaw), z: z - 1.317 * Math.cos(yaw) }
+}
+
+// An indoor wall and the corresponding street facade use different
+// survey frames. The two panes face in opposite directions.
+export function linkExits(plans, entrances) {
+  for (const door of entrances) {
+    if (!door.foyer) continue
+    const { x, z, label, width = door.width } = door.foyer
+    const plan = plans[door.level]
+    if (!plan.exits) plan.exits = []
+    plan.exits.push({
+      x,
+      z,
+      label,
+      door,
+      yaw: door.yaw + Math.PI,
+      radius: width / 2,
+      outside: streetGlass(door),
+    })
+  }
+}
+
 export const passages = []
 const sides = new Map()
 function side([level, x, z, yaw], radius) {
@@ -26,8 +57,11 @@ function side([level, x, z, yaw], radius) {
     c = Math.cos(yaw)
   const id = passages.length
   const point = { x: x + s * 0.831, z: z + c * 0.831, level }
-  const name = code === 'AQ' && z > 116 ? 'Shrum Science Centre' : names[code]
-  const door = { id, level, code, name, x, z, yaw, s, c, radius, point }
+  // Keep AQ for the floor plan lookup, even when the far side opens into Shrum.
+  const shrum = shrumConcourse(level, z)
+  const name = shrum ? 'Shrum Science Centre' : names[code]
+  const label = shrum ? 'SSC' : code
+  const door = { id, level, code, name, label, x, z, yaw, s, c, radius, point }
   if (!sides.has(level)) sides.set(level, [])
   sides.get(level).push(door)
   passages.push(door)
@@ -81,3 +115,6 @@ pair(['SCB-03', -39.43, 154.465, 1.5708], ['SCC-03', -39.43, 154.505, -1.5708], 
 
 // Dining level between Maggie Benston Centre and the Student Union.
 pair(['MBC-02', -138.85, 80.64, -1.5708], ['SUB-2000', -137.324, 80.64, 1.5715], 1.061)
+
+// The covered walk belongs to SUB 4000 up to the west doors of AQ 3000.
+pair(['SUB-4000', -70.64, 63.24, -1.5708], ['AQ-03', -70.64, 63.24, 1.5708], 1.061)

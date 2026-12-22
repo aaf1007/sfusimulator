@@ -55,6 +55,20 @@ try {
       if (p.seat) throw Error('unable to stand')
     }
     arrive(-101.609)
+    const { studentSeats } = await import('/src/inside.js')
+    const bench = studentSeats.filter((s) => s.public && s.z === 81.005)
+    if (bench.length !== 4) throw Error('Missing bench at the Social Steps')
+    for (const seat of bench) {
+      walk(seat.x, 82.48)
+      walk(seat.x, 81.64)
+      for (let i = 0; i < 10; i++) tick(0)
+      if (p.hint?.target !== seat || !game.act() || p.seat !== seat)
+        throw Error('Cannot use the bench ' + where())
+      game.update(1 / 60, t, { x: 0, z: 0, rise: 0, fast: false })
+      game.act()
+      if (p.seat) throw Error('Cannot stand at the bench')
+      walk(seat.x, 82.48)
+    }
     for (let i = 0; i < 3; i++) atTable(i)
     walk(-92.138, 82.477)
     walk(-92.138, 87.155)

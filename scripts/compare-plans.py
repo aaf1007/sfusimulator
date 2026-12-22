@@ -82,8 +82,8 @@ def compare(folder):
             if (b, n) in classrooms:
                 matches[b, n] = overlap
             label = ' '.join(room['sims'])
-            if b == 'FPGH':
-                label = 'Gathering Hall'
+            if b == 'FPGH' and room['type'] == 'hall':
+                label = 'Great Hall'
             if (b, n) == ('RCB', '7200'):
                 label = 'RCB 7200'
             rows.append({

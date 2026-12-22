@@ -1,11 +1,13 @@
 // Render through the entrance into the adjacent landing. Off-axis projection
 // lets a viewer see across a lobby while passing its doors at street level.
 import * as T from 'three'
+import { visibleSection } from './aperture.js'
 import { Reflector } from 'three/addons/objects/Reflector.js'
 import { group, scene, night, time } from './kit.js'
 import { lighting } from './sky.js'
 import { withLobby, currentFloor } from './inside.js'
 import { openDoors } from './doors.js'
+import { streetGlass } from './passages.js'
 import { showRooms } from './visibility.js'
 import { indoorUniforms } from './illumination.js'
 import { supportsHDR, reflection } from './rendering.js'
@@ -111,10 +113,8 @@ function destination({ level, x, z, gallery }) {
       return z < -32 ? [-393.45, -47.71, Math.PI] : [-393.26, -14.52, 0.52]
     case 'WMC-03':
       return x < -398 ? [-438.3, -13.71, Math.PI] : [-339.21, -13.71, Math.PI]
-    case 'LDC-04':
+    case 'LDC-03':
       return [-370.66, 25.48, 2.55]
-    case 'SH-01':
-      return z < -35 ? [146.96, -49.14, 4.71] : [144.16, -19.08, 0]
     case 'BLU-200':
       return x < 260 ? [256.47, -73.31, Math.PI / 2] : [263.5, -77.29, 0]
     case 'SWH-200':
@@ -122,7 +122,7 @@ function destination({ level, x, z, gallery }) {
     case 'SWH-100':
       return [141.9, -109.39, 0]
     case 'BLU-100':
-      return z < -125 ? [243.91, -133.29, 3.53] : [240.59, z + 1.38, 3.73]
+      return [243.91, -133.29, 3.53]
     case 'RCB-06':
       return z < -140 ? [-80.91, -144.74, -Math.PI / 2] : [-77.79, -120.35, -Math.PI / 2]
     case 'RCB-07':
@@ -132,13 +132,13 @@ function destination({ level, x, z, gallery }) {
     case 'EDB-01':
       return [45.28, -153.13, 1.77]
     case 'EDB-02':
-      return x > 54 ? [73.34, -125.18, Math.PI / 2] : [22.43, -99.6, -1.37]
+      return [73.34, -125.18, Math.PI / 2]
+    case 'EDB-03':
+      return [21.18, -99.905, -Math.PI / 2]
     case 'DC-3000':
       return [-580.7, -1.29, Math.PI / 2]
     case 'ASB-09':
       return x > 215 ? [227.97, 79.95, 1.18] : x < 184 ? [174.37, 94.69, 5.5] : [201.95, 74.4, Math.PI]
-    case 'SECB-100':
-      return x > 331 ? [344.3, 144.44, Math.PI / 2] : [311.15, 143.82, -Math.PI / 2]
     case 'SSB-03':
       return [-60.22, 206.45, 0]
     case 'TASC1-7000':
@@ -170,9 +170,8 @@ export function openings(entrances) {
     else if (level === 'HAL-01') pane = { x: -88.225, y: y + 1.373, z, w: 3.065, h: 2.551 }
     else if (w)
       pane = {
-        x: x - Math.sin(a) * 1.317,
+        ...streetGlass(door),
         y: y + (door.low ? 0.997 : 1.17),
-        z: z - Math.cos(a) * 1.317,
         w: w - 0.103,
         h: door.low ? 1.857 : 2.236,
       }
@@ -181,51 +180,7 @@ export function openings(entrances) {
   }
   return result
 }
-// Clip the aperture against the current camera frustum, in local metres.
-// Near the glass most of the plane is off screen. Use the full render
-// target on the part that is still in sight, even at a grazing angle.
-function section(q, frustum) {
-  const { x, y, z, a, w, h } = q
-  const s = Math.sin(a),
-    c = Math.cos(a)
-  let polygon = [
-    [-w / 2, -h / 2],
-    [w / 2, -h / 2],
-    [w / 2, h / 2],
-    [-w / 2, h / 2],
-  ]
-  for (const plane of frustum.planes) {
-    const n = plane.normal,
-      origin = n.x * x + n.y * y + n.z * z + plane.constant
-    const U = c * n.x - s * n.z,
-      V = n.y
-    const distance = ([u, v]) => origin + u * U + v * V
-    let p = polygon.at(-1),
-      t = distance(p)
-    const clipped = []
-    for (const k of polygon) {
-      const d = distance(k)
-      if (d >= 0 !== t >= 0) {
-        const f = t / (t - d)
-        clipped.push([p[0] + (k[0] - p[0]) * f, p[1] + (k[1] - p[1]) * f])
-      }
-      if (d >= 0) clipped.push(k)
-      p = k
-      t = d
-    }
-    if (!clipped.length) return
-    polygon = clipped
-  }
-  const us = polygon.map((k) => k[0]),
-    vs = polygon.map((k) => k[1])
-  const l = Math.max(-w / 2, Math.min(...us) - 0.102),
-    r = Math.min(w / 2, Math.max(...us) + 0.102)
-  const b = Math.max(-h / 2, Math.min(...vs) - 0.088),
-    t = Math.min(h / 2, Math.max(...vs) + 0.088)
-  return [l, r, b, t]
-}
-
-export function entryViews(renderer, settings, plans, entrances) {
+export function entryViews(renderer, settings, plans, entrances, interiors) {
   const apertures = openings(entrances)
   // A cropped projection spans all three garden bays. Clip just inside the
   // shared glazing so the desks and whiteboards stay in parallax as we walk.
@@ -298,7 +253,7 @@ export function entryViews(renderer, settings, plans, entrances) {
       const offset = dx * c - dz * s,
         d = dx * s + dz * c
       if (d < 0.127 || Math.abs(offset) > q.w / 2 + 1.85 * d) continue
-      const crop = section(q, frustum)
+      const crop = visibleSection(q, frustum)
       if (!crop) continue
       selected = { q, d, offset, crop }
       range = distance
@@ -313,6 +268,11 @@ export function entryViews(renderer, settings, plans, entrances) {
       offset,
       crop: [left, right, bottom, top],
     } = selected
+    if (!interiors.ready(q.level)) {
+      interiors.warm(q.level)
+      previous = null
+      return
+    }
     const {
       x,
       y,

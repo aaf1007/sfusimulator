@@ -12,6 +12,7 @@ try {
   const result = await page.evaluate(async () => {
     const { indoors, space } = window.qa
     const floors = await import('/src/inside.js')
+    const { directorySite } = await import('/src/notices.js')
     const { boardIn } = await import('/src/boards.js')
     const seating = {}
     const { onFlight } = await import('/src/flights.js')
@@ -75,17 +76,26 @@ try {
         while (t < 8.93 && hall(x + dx * t, z + dz * t) === part) t += 0.244
         return t
       }
+      function crowdsAccess({ x, z, angle }, station) {
+        if (Math.hypot(x - station.x, z - station.z) < 2.69) return true
+        // Parallel hanging signs need a longer setback than an elevator
+        // call point. Leave both readable from six metres down the hall.
+        if (station.lift || station.yaw == null) return false
+        if (Math.round((2 * station.yaw) / Math.PI) % 2 !== angle) return false
+        const dx = Math.abs(x - station.x),
+          dz = Math.abs(z - station.z)
+        return (angle ? dx : dz) < 4.5 && (angle ? dz : dx) < 1.69
+      }
       function choose(wing) {
         const features = []
         for (let q of wing.rooms) {
           const { room: r } = q
-          const title =
-            r.feature ||
-            (['SCP', 'SCC', 'SCB', 'SCK'].includes(r.b) ? 'SSC ' + r.id : floors.roomName(r))
+          const title = r.feature || floors.roomName(r)
           features.push({ ...q, title })
         }
         for (let q of wing.areas) {
           const title =
+            q.area.label ||
             {
               'Library Stacks': 'Book stacks',
               'Library Study Area': 'Study space',
@@ -102,13 +112,16 @@ try {
           for (let angle = 0; angle < 2; angle++)
             for (let i = -2; i <= 2; i++)
               for (let j = -4; j <= 4; j++) {
-                const x = q.x + (angle ? j * 1.63 : i * 1.02),
-                  z = q.z + (angle ? i * 1.02 : j * 1.63)
+                // Even a few millimetres can put a sign on the wrong side
+                // of a grid cell. Route from the exact point we publish.
+                const x = +(q.x + (angle ? j * 1.63 : i * 1.02)).toFixed(2),
+                  z = +(q.z + (angle ? i * 1.02 : j * 1.63)).toFixed(2)
                 const ref = { x, z, angle }
                 if (
                   onFlight(key, x, z, 1.51) ||
                   hall(x, z) !== wing.part ||
-                  wing.stations.some((d) => dist(ref, d) < 2.69) ||
+                  !directorySite(p, x, z) ||
+                  wing.stations.some((d) => crowdsAccess(ref, d)) ||
                   features.some((d) => dist(ref, d) < 2.96)
                 )
                   continue
@@ -175,7 +188,7 @@ try {
           if (lines.every((q) => !q.length)) continue
           selected.push(s)
           left--
-          rows.push([+s.x.toFixed(2), +s.z.toFixed(2), s.angle, +s.w.toFixed(2), ...lines])
+          rows.push([s.x, s.z, s.angle, +s.w.toFixed(2), ...lines])
         }
       }
       for (const wing of floors.landings.wings) choose(wing)

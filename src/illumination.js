@@ -1,4 +1,4 @@
-import { saywell, levelsAt, coordinatesOn, flightHeight } from './flights.js'
+import { blussonStairs, saywell, levelsAt, coordinatesOn, flightHeight } from './flights.js'
 import * as T from 'three'
 import { scan } from './navigation.js'
 
@@ -70,8 +70,10 @@ export function lightPlan(g, blocks, plan, high) {
   // and contact shadows across the opening at a constant elevation.
   const shafts = new Set()
   for (let f of levelsAt(plan.key) || []) {
-    if ((!f.core && f !== saywell) || shafts.has(f.core)) continue
-    shafts.add(f.core)
+    if (f.core) {
+      if (shafts.has(f.core)) continue
+      shafts.add(f.core)
+    } else if (f !== saywell && !blussonStairs.includes(f)) continue
     const pad = f.width * 0.5 + 0.15
     const [x1, x2, z1, z2] = bounds(
       (f.x + f.endX) / 2,

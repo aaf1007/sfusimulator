@@ -1,10 +1,11 @@
 // The Arts and Social Sciences Complex wraps one landscaped court.
 // Saywell is two storeys. Blusson rises one storey higher to the east.
 import { PI, box, wall, cyl, slab, sign, blob, stair, seedFor, rand, pick, tint } from './kit.js'
-import { block, floor } from './space.js'
+import { block } from './space.js'
 import { bench, lamp, hedge, bin } from './garden.js'
 import { gardenWater } from './garden-water.js'
 import { entry } from './mall.js'
+import { ramp } from './science-fabric.js'
 import { roofLight, roofVent } from './north.js'
 
 const offWhite = 0xd5d1c3,
@@ -27,6 +28,18 @@ function skin(x, z, angle, length, start, levels, court, overhang = false) {
   const part = (u, y, v, w, h, d, color, m = 'plain', pitch = 0) => {
     box(x + u * c + v * s, y, z - u * s + v * c, w, h, d, color, m, angle, pitch)
   }
+  // The curtain wall extends beyond the structural shell on both sides
+  // of the courtyard, including the exposed ends of its timber posts.
+  block(
+    x + s * 0.05,
+    (floorBand[start] + floorBand[levels]) / 2,
+    z + c * 0.05,
+    length + 0.22,
+    floorBand[levels] - floorBand[start],
+    0.7,
+    angle,
+  )
+  const frontGallery = angle === 0 && z > -69 && z < -67 && x < 193
   const n = Math.round(length / 1.517),
     pitch = length / n
   for (let j = start; j < levels; j++) {
@@ -57,9 +70,16 @@ function skin(x, z, angle, length, start, levels, court, overhang = false) {
         }
       }
     }
-    if (!overhang) continue
+    if (!overhang || (frontGallery && j === 0)) continue
     const capY = high - 0.866
-    part(0, capY, 0.935, length + 0.223, 0.076, 2.064, 0x6c7e81, 'skylight', 0.044)
+    // The sun screen along the south gallery is an open bank of
+    // aluminium blades. The bright strips are visible from the AQ.
+    if (frontGallery) {
+      for (let i = 0; i < 10; i++) {
+        const v = 0.158 + i * 0.197
+        part(0, capY - 0.069 * v + 0.046, v, length + 0.037, 0.051, 0.143, silver, 'plain', 0.169)
+      }
+    } else part(0, capY, 0.935, length + 0.223, 0.076, 2.064, 0x6c7e81, 'skylight', 0.044)
     for (const v of [0.122, 0.847, 1.961])
       part(0, capY - 0.069 * v, v, length + 0.019, 0.077, 0.089, steel)
     for (let k = 0; k <= n; k++) {
@@ -133,26 +153,47 @@ function range(left, right, back, front, levels, roof, facades, green = true) {
   }
 }
 // Bridge linking the library side of the AQ to the covered gallery.
+function lowerWing() {
+  // Lounge 9080 fills the west bays under the glazed bridge. Only the
+  // narrow corridor on its north side continues past the light well.
+  wall(82.384, -0.899, -70.594, 19.036, 6.962, 4.861, darkGlass, 'glass')
+  wall(85.311, -0.813, -67.428, 13.241, 5.093, 1.55, concrete, 'aggregate')
+  wall(99.464, -0.899, -72.29, 15.164, 6.962, 1.379, darkGlass, 'glass')
+  // The grade drops toward the loading lane. Return the concrete
+  // sill around the corner and keep the glazing above it.
+  wall(91.952, -2.817, -69.276, 0.41, 3.87, 4.938, concrete, 'aggregate')
+  wall(99.591, -2.817, -72.191, 15.297, 3.87, 1.602, concrete, 'aggregate')
+  for (const y of [-0.886, 1.776, 2.506]) {
+    box(91.928, y, -69.843, 0.174, 0.117, 3.525, silver, 'plain')
+    box(99.449, y, -71.56, 15.225, 0.117, 0.153, silver, 'plain')
+  }
+  for (let i = 0; i <= 10; i++)
+    box(91.946 + i * 1.506, 0.844, -71.553, 0.073, 3.412, 0.159, frame, 'plain')
+  for (let i = 0; i < 3; i++)
+    box(91.945, 0.844, -68.195 - i * 1.133, 0.161, 3.412, 0.073, frame, 'plain')
+}
+
 function bridge() {
+  lowerWing()
   const left = 73.173,
     right = 124.07,
     x = (left + right) / 2,
     w = right - left,
     z = -70.438
   wall(x, 5.198, z, w, 4.21, 4.76, darkGlass, 'glass')
-  box(x, 2.923, z, w + 0.139, 0.566, 5.182, offWhite, 'aggregate')
-  box(x, 2.617, z, w, 0.089, 4.993, 0x8c7c67, 'soffit')
+  wall(x, 2.923, z, w + 0.139, 0.566, 5.182, offWhite, 'aggregate')
+  wall(x, 2.617, z, w, 0.089, 4.993, 0x8c7c67, 'soffit')
   for (let s of [-1, 1]) skin(x, z + 2.435 * s, s > 0 ? 0 : PI, w, 1, 2, true, s > 0)
   greenRoof(x, z, w, 5.33, 7.512)
   for (let k = 0; k < 7; k++) {
     const u = 75.142 + k * 7.62
     wall(u, -0.241, z, 0.76, 5.805, 3.264, concrete, 'aggregate')
-    box(u, 2.44, z, 1.269, 0.441, 5.27, concrete, 'aggregate')
+    wall(u, 2.44, z, 1.269, 0.441, 5.27, concrete, 'aggregate')
     box(u + 2.365, 2.561, z, 0.228, 0.107, 2.297, 0xffefbd, 'lit')
   }
   box(197.411, 7.67, -70.373, 10.014, 0.383, 5.327, concrete, 'aggregate')
   // Narrow enclosed crossover on the University Drive side.
-  box(197.658, 4.158, -125.941, 9.461, 3.609, 3.448, darkGlass, 'glass')
+  wall(197.658, 4.158, -125.941, 9.461, 3.609, 3.448, darkGlass, 'glass')
   box(197.658, 2.199, -125.941, 9.595, 0.29, 3.589, concrete, 'stone')
   box(197.658, 6.212, -125.941, 9.642, 0.431, 3.784, offWhite, 'aggregate')
   for (let i = -3; i <= 3; i++)
@@ -205,7 +246,7 @@ function terraces() {
     wall(x + q * 3.481, 1.017, v, 2.979, 4.281, 0.253, concrete, 'aggregate')
     wall(x + q * 4.807, 3.512, -85.8, 0.207, 1.104, 3.29, concrete, 'aggregate')
     for (let k of [0.206, 0.617, 1.083])
-      box(x + q * 3.445, lobby + k, v + 0.075, 2.884, 0.064, 0.069, steel, 'plain')
+      wall(x + q * 3.445, lobby + k, v + 0.075, 2.884, 0.064, 0.069, steel, 'plain')
     for (let i = -1; i <= 1; i++)
       cyl(x + q * 3.497 + i * 1.34, lobby + 0.505, v + 0.095, 0.041, 0.042, 1.177, steel)
     box(u, h - 0.239, mid, 0.248, 0.667, span + 0.25, offWhite, 'aggregate', 0, angle)
@@ -219,6 +260,54 @@ function terraces() {
   }
   box(x, h - 0.63, mid, width, 1.127, span + 0.12, concrete, 'aggregate', 0, angle)
   slab(x, lowest, -100.579, 3.858, 5.852, concrete, 'tile', 0.187)
+}
+// The three garden entrances sit between four columns. The eave is
+// cantilevered over the path, with no posts at the corners of the glass.
+const gardenFacade = 237.42
+function gardenCanopy() {
+  const west = 227.16,
+    north = -115.43,
+    south = -90.45
+  const width = gardenFacade - west,
+    depth = south - north
+  const x = (west + gardenFacade) / 2,
+    z = (north + south) / 2
+  const white = 0xe2e4df,
+    edge = 0xbac3c2
+  const column = 230.88,
+    top = 9.984
+  for (const v of [-112.7, -106.06, -99.5, -92.98]) {
+    const y = (lowest + top) / 2,
+      height = top - lowest
+    cyl(column, y, v, 0.148, 0.148, height, white, 'plain', 12)
+    block(column, y, v, 0.296, height, 0.296)
+    cyl(column, lowest + 0.058, v, 0.175, 0.175, 0.116, edge)
+    cyl(column, top - 0.07, v, 0.191, 0.191, 0.14, edge)
+    box(x, top + 0.168, v, width, 0.336, 0.168, white, 'plain')
+  }
+  // Angled metal sunshades run in rows under the transparent panels.
+  // The north bank has a raised section above the continuous front beam.
+  const pitch = depth / 23
+  for (let i = 0; i <= 23; i++) {
+    const v = north + pitch * i
+    box(x, 10.338, v, width, 0.152, 0.055, edge, 'plain')
+    if (i < 23) box(x, 10.159, v + pitch / 2, width, 0.048, 0.636, white, 'plain', 0, 0.424)
+  }
+  const rails = [west + 0.095, column, 234.12, gardenFacade - 0.09]
+  for (const u of rails) {
+    box(u, 10.456, z, 0.185, 0.306, depth + 0.082, white, 'plain')
+    box(u, 10.626, z, 0.198, 0.043, depth + 0.093, edge, 'plain')
+  }
+  const joint = north + 9 * pitch
+  box(x, 10.448, (joint + south) / 2, width, 0.038, south - joint, 0x98bbc6, 'skylight')
+  box(x, 10.958, (north + joint) / 2, width, 0.038, joint - north, 0x98bbc6, 'skylight')
+  for (const v of [north, joint]) box(x, 10.741, v, width, 0.502, 0.094, white, 'plain')
+  for (let i = 0; i <= 9; i++) {
+    box(x, 10.891, north + pitch * i, width, 0.126, 0.065, silver, 'plain')
+  }
+  for (const u of rails) {
+    box(u, 10.798, (north + joint) / 2, 0.115, 0.374, joint - north, edge, 'plain')
+  }
 }
 const black = 0x363d40
 function courtyard(water) {
@@ -285,23 +374,9 @@ function courtyard(water) {
     }
   }
   slab(144.417, lowest, -109.594, 4.19, 4.524, concrete, 'tile', 0.218)
-  slab(230.171, lowest, -103.334, 9.359, 19.252, concrete, 'tile', 0.224)
+  slab(231.454, lowest, -102.923, 11.94, 22.12, concrete, 'tile', 0.224)
   slab(222.604, lowest, -103.125, 6.072, 2.024, concrete, 'tile', 0.222)
-  // Timber pergola and its grid of skylights.
-  for (let i = 0; i < 7; i++) {
-    const u = 226.371 + i * 1.425
-    for (let z of [-114.957, -109.073, -103.104, -97.104, -91.192]) {
-      if (i % 3 !== 0 || Math.abs(z + 103.104) < 0.46 || (i === 3 && z < -94 && z > -114)) continue
-      wall(u, 2.868, z, 0.189, 7.91, 0.193, steel, 'plain')
-    }
-    box(u, 6.879, -103.1, 0.153, 0.566, 25.417, wood, 'cedar')
-  }
-  for (let k = 0; k <= 44; k++) {
-    const z = -115.39 + k * 0.567
-    box(230.533, 7.239, z, 9.288, 0.195, 0.086, offWhite, 'plain')
-    if (k % 11 === 0) box(230.533, 6.534, z, 8.941, 0.364, 0.237, steel, 'plain')
-  }
-  box(230.46, 7.36, -102.931, 9.181, 0.024, 24.962, 0x6d8e93, 'clearRail')
+  gardenCanopy()
   // The staggered terraces along the south edge double as places to sit.
   for (const [x, z] of [
     [151.74, -86.796],
@@ -350,7 +425,7 @@ function livingWall() {
         k,
       )
     }
-  box(246.461, 3.29, -66.831, 14.889, 0.344, 1.034, sand, 'aggregate')
+  wall(246.461, 3.29, -66.831, 14.889, 0.344, 1.034, sand, 'aggregate')
   hedge(246.444, -66.043, 13.891, 1.879, 0.528, lobby, 0x547137)
 }
 
@@ -376,35 +451,15 @@ function equipment() {
   roofVent(200.174, 6.287, -125.92, 2.1, 1.964)
 }
 function approach() {
-  const start = 160,
-    end = 192.832,
-    x = (start + end) / 2,
-    span = end - start,
-    west = 2.13
-  const rise = lobby - west,
-    z = -65.573,
-    d = 5.182
-  slab(142.024, west, z, 36.02, d, concrete, 'tile', 0.54)
-  box(
-    x,
-    (lobby + west) / 2 - 0.257,
-    z,
-    Math.hypot(span, rise),
-    0.514,
-    d,
-    concrete,
-    'tile',
-    0,
-    0,
-    Math.atan2(rise, span),
-  )
-  floor(x, z, span, d, (west + lobby) / 2, rise / span)
-  slab(220.793, lobby, z, 36.703, d, concrete, 'tile', 0.592)
+  slab(220.793, lobby, -65.573, 36.703, 5.182, concrete, 'tile', 0.592)
+  // SFU's North Parking Lot route meets the 9000 hall at the north facade.
+  // Join the sidewalk to the entrance without a step up to the lobby.
+  slab(139.7, lowest, -136.93, 6.36, 2.18, concrete, 'tile')
+  ramp(139.7, -139.18, 6.36, 2.32, -1.062, lowest, false, concrete)
   slab(242.23, lowest, -138.001, 8.881, 4.283, concrete, 'tile', 0.295)
-  for (const x of [135.26, 151.531, 167.769, 183.761, 210.143, 224.427]) {
-    const y = west + Math.min(1, Math.max(0, (x - start) / span)) * rise
-    lamp(x, y, -63.365, 3.896)
-  }
+  lamp(135.26, 3.215, -65.902, 3.896)
+  lamp(192.404, lobby, -61.827, 3.896)
+  for (const x of [210.143, 224.427]) lamp(x, lobby, -63.365, 3.896)
 }
 export function arts(water) {
   seedFor('Arts and Social Sciences')
@@ -413,18 +468,36 @@ export function arts(water) {
   range(124.04, 173.409, -83.998, -67.947, 2, 7.534, 'NSw')
   range(173.3, 192.676, -86.161, -67.942, 2, 7.883, 'NSe')
   range(202.238, 275.716, -135.986, -118.939, 3, 11.524, 'nSew')
-  range(234.937, 271.128, -119.046, -85.756, 3, 11.438, 'We', false)
+  range(gardenFacade, 271.128, -119.046, -85.756, 3, 11.438, 'We', false)
   range(202.37, 254.58, -86.09, -68.021, 3, 11.578, 'NSew')
-  range(254.503, 274.176, -86.769, -77.72, 3, 11.47, 'NSe', false)
+  range(254.503, 278.12, -86.769, -77.72, 3, 11.47, 'NSe', false)
   equipment()
   bridge()
   approach()
   courtyard(water)
   livingWall()
+  // The glazing turns the corner beside the living wall, then steps
+  // back to the west lobby doors. Keep the full width of the recess.
+  skin(256.31, -68.021, 0, 3.46, 1, 3, false)
+  skin(258.04, -69.45, PI / 2, 2.86, 1, 3, false)
+  skin(256.31, -70.88, PI, 3.46, 1, 3, false)
+  box(256.31, 11.287, -69.45, 3.55, 0.393, 2.95, concrete, 'aggregate')
   entry('SWH-200', 'Saywell Hall', 193.246, lobby, -77.82, PI / 2, 2)
   entry('SWH-100', 'Saywell Hall', 142.886, lowest, -109.62, PI / 2, 2)
   entry('BLU-200', 'Blusson Hall', 254.991, lobby, -73.31, PI / 2, 2)
-  for (const z of [-103.26, -110.57, -97.02])
-    entry('BLU-100', 'Blusson Hall', 234.448, lowest, z, -PI / 2, 2)
+  // The centre pair lines up with survey door 139 in the atrium plan.
+  // Fit the other two pairs between the timber posts on that same wall.
+  for (const [z, insideZ] of [
+    [-103.26, -104.43],
+    [-110.57, -110.93],
+    [-97.02, -98.19],
+  ]) {
+    const door = entry('BLU-100', 'Blusson Hall', gardenFacade - 0.489, lowest, z, -PI / 2, 1)
+    door.foyer = { x: 239.71, z: insideZ, label: 'Rain garden', glazed: true }
+    door.landing = [241.15, insideZ, -PI / 2]
+  }
   entry('BLU-100', 'Blusson Hall', 242.39, lowest, -136.531, PI, 2)
+  const northDoor = entry('SWH-100', 'Saywell Hall  /  North', 139.7, lowest, -136.32, PI, 2)
+  northDoor.guideName = 'Saywell north'
+  northDoor.subtitle = 'North Parking Lot · SWH 9000'
 }

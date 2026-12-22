@@ -5,6 +5,7 @@
   width: min(1030px, 94vw);
   max-height: 94dvh;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 17px;
 }
 .board-editor header small {
@@ -83,6 +84,7 @@
 }
 .board-editor .paper {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   place-items: center;
   overflow: hidden;
   border-radius: 11px;
@@ -121,6 +123,16 @@
   flex: 1;
   border-radius: 10px;
 }
+.menu-visible:has(#panel.board-editor .share-status) #message {
+  visibility: hidden;
+}
+.board-editor .share-status {
+  margin: 0;
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 650;
+  color: #90323b;
+}
 .board-editor footer {
   justify-content: space-between;
 }
@@ -153,6 +165,20 @@
   }
   .chalk-modes button {
     width: 37px;
+  }
+}
+@media (min-width: 480px) and (max-width: 580px) and (max-height: 520px) {
+  .board-editor .pens {
+    width: auto;
+    margin: 0;
+    gap: 6px;
+  }
+  .board-editor .pens button {
+    width: 29px;
+    height: 29px;
+  }
+  .board-editor .chalk-modes button {
+    width: 33px;
   }
 }
 @media (max-height: 520px) {

@@ -6,7 +6,7 @@ import { addLight, indoorUniforms, irradiance } from './illumination.js'
 import * as T from 'three'
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js'
 import earcut from 'earcut'
-import { block, floor, walkSurface } from './space.js'
+import { block, floor, floorAt, overhang, lowCeiling, walkSurface, railBarrier } from './space.js'
 
 export const TAU = Math.PI * 2,
   PI = Math.PI
@@ -23,6 +23,7 @@ export const pick = (a) => a[Math.floor(random() * a.length)]
 export const tint = (color, scale) => C(color).multiplyScalar(scale)
 export const scene = new T.Scene()
 export const climate = { value: new V() },
+  followDistance = { value: 0 },
   breeze = { value: 0 },
   time = { value: 0 },
   night = { value: 0 },
@@ -58,6 +59,20 @@ export const noise = canvasMap(256, 256, (ctx, w, h) => {
 })
 noise.wrapS = noise.wrapT = T.RepeatWrapping
 noise.colorSpace = T.NoColorSpace
+// Open a tapered sightline through foreground plants, from the lens to
+// the player's silhouette. Dither its edges so leaves still write depth.
+const thinFoliage = `
+  if (uFollowDistance > 0. && vViewPosition.z < uFollowDistance + .25) {
+    float t = min(vViewPosition.z / uFollowDistance, 1.);
+    vec2 radii = mix(vec2(.38),vec2(1.25,1.69),t);
+    vec2 offset = vViewPosition.xy - vec2(0.,.31*t);
+    float keep = smoothstep(.81,1.3,length(offset/radii));
+    keep = max(keep,smoothstep(.03,.25,vViewPosition.z-uFollowDistance));
+    float pattern = fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
+    if (pattern >= keep) discard;
+  }
+`
+
 // Material detail is evaluated in metres so adjacent pieces share the same grain.
 function finish(type, code, params = {}) {
   const room = [
@@ -88,6 +103,7 @@ function finish(type, code, params = {}) {
   const field =
     !room && !['lit', 'inside', 'display', 'clearRail', 'blocks', 'mallGlass', 'skylight'].includes(type)
   const organic = ['shrub', 'spray', 'petal', 'leaf', 'drift'].includes(type)
+  const foliage = (organic && type !== 'drift') || type === 'bark'
   const mat = new T.MeshLambertMaterial(params)
   mat.name = type
   mat.customProgramCacheKey = () => type
@@ -97,6 +113,7 @@ function finish(type, code, params = {}) {
     if (type === 'auto') s.uniforms.uOvercast = cloudUniforms.uOvercast
     if (field) Object.assign(s.uniforms, daylightUniforms, airUniforms)
     if (organic) s.uniforms.uClimate = climate
+    if (foliage) s.uniforms.uFollowDistance = followDistance
     Object.assign(s.uniforms, {
       uNoise: { value: noise },
       uTime: time,
@@ -133,6 +150,7 @@ function finish(type, code, params = {}) {
     ${room ? 'uniform sampler2D uPlan, uRoom;uniform vec4 uExtent, uPane, uFrame, uDayBeam;uniform vec2 uBars;' : ''}
 uniform sampler2D uNoise;uniform float uTime,uNight;uniform vec3 uSun,uHaze;
     varying vec3 vSite; varying vec3 vAxis;
+    ${foliage ? 'uniform float uFollowDistance;' : ''}
     ${field ? sampleSky + airShader : ''}
     ${type === 'glass' ? cloudShader : type === 'auto' ? 'uniform float uOvercast;' : ''}
     float gridline(vec2 p,float px){
@@ -145,6 +163,7 @@ uniform sampler2D uNoise;uniform float uTime,uNight;uniform vec3 uSun,uHaze;
       s.fragmentShader.replace(
         '#include <opaque_fragment>',
         `
+      ${foliage ? thinFoliage : ''}
       vec3 P=vSite; vec3 N=normalize(vAxis); vec3 A=abs(N);
       vec2 uvM=A.y>.7?P.xz:vec2(A.x>A.z?P.z:P.x,P.y);
       ${
@@ -426,25 +445,43 @@ export function group(s) {
 // Keep tiny geometry local. Omitting ground litter half a kilometre
 // away also culls it from reflection and shadow passes.
 const rangeGroups = [],
-  shrubGroups = []
+  shrubGroups = [],
+  buildingGroups = [],
+  signRanges = [],
+  eye = new T.Vector3()
 const cutoffs = {
   trim: 78,
   auto: 316,
   seat: 139,
   petal: 72,
   drift: 36,
-  spray: 184,
-  bark: 175,
+  spray: 149,
+  bark: 215,
   shade: 174,
   leaf: 315,
 }
+let rangeQuality
 export function detailRange(x, y, z, quality) {
+  if (rangeQuality === quality && (eye.x - x) ** 2 + (eye.y - y) ** 2 + (eye.z - z) ** 2 < 0.25) return
+  rangeQuality = quality
   const factor = quality === 'Performance' ? 0.71 : quality === 'High' ? 1.32 : 1
+  eye.set(x, y, z)
+  // Most lettering is too small to read at distance. Big signs and field
+  // markings remain visible longer than labels above a single doorway.
+  for (const { mesh, range } of signRanges)
+    mesh.visible = mesh.position.distanceToSquared(eye) < (range * factor) ** 2
+  for (const { mesh, base, middle, full } of buildingGroups) {
+    // Use the nearest point of the block, including its roof when flying.
+    // Vary only the number of instances drawn, never their GPU buffers.
+    const distance = mesh.boundingBox.distanceToPoint(eye)
+    mesh.count = distance < 96 * factor ? full : distance < 225 * factor ? middle : base
+    mesh.visible = mesh.count > 0
+  }
   // Small hedge sprays fall below a few screen pixels in distant views.
   // Keep the clipped hedge itself at full detail at every distance.
   for (const [m, near, far] of shrubGroups) {
     const { center: p, radius } = m.boundingSphere
-    const low = (p.x - x) ** 2 + (p.y - y) ** 2 + (p.z - z) ** 2 > (51 * factor + radius) ** 2
+    const low = (p.x - x) ** 2 + (p.y - y) ** 2 + (p.z - z) ** 2 > (39 * factor + radius) ** 2
     m.geometry = low ? far : near
   }
   for (const [m, r] of rangeGroups) {
@@ -452,7 +489,26 @@ export function detailRange(x, y, z, quality) {
     m.visible = (p.x - x) ** 2 + (p.y - y) ** 2 + (p.z - z) ** 2 < (r * factor + radius) ** 2
   }
 }
-function batch(geo, material, color) {
+// Keep exterior walls and glass in the first section of a batch. Ledges
+// and mullions come next, followed by narrow rails, vents and joinery.
+// The second-largest dimension distinguishes a thin wall from a thin rod.
+function detailTier(geo, material) {
+  if (region === 'indoors' || region === 'guide' || material !== 'plain') return 0
+  const { x, y, z } = transform.scale
+  if (geo === cube) {
+    const width = Math.max(Math.min(x, y), Math.min(x, z), Math.min(y, z))
+    if (width < 0.19) return 2
+    if (width < 0.34) return 1
+  } else if (geo.type === 'CylinderGeometry') {
+    // Long supports under flags and light fixtures belong to the silhouette.
+    if (y > 4.5) return 0
+    if (x < 0.052) return 2
+    if (x < 0.105) return 1
+  }
+  return 0
+}
+
+function batch(geo, material, color, tier = detailTier(geo, material)) {
   let { x, z } = transform.position
   if (material === 'lit' && region !== 'indoors' && region !== 'guide') {
     const { x: w, z: d } = transform.scale
@@ -481,24 +537,48 @@ function batch(geo, material, color) {
         ? 32
         : cutoffs[material]
           ? 80
-          : region === 'out'
-            ? 168
-            : 0
+          : geo === cube && (material === 'plain' || material === 'stone') && region !== 'guide'
+            ? 112
+            : region === 'out'
+              ? 168
+              : 0
   const offset = region === 'indoors' ? 8 : grid / 2
   const tile = grid ? Math.floor((x + offset) / grid) + ':' + Math.floor((z + offset) / grid) : ''
   const id = region + ':' + (scope ? scope.uuid : tile) + ':' + geo.id + ':' + material
-  if (!groups.has(id)) groups.set(id, { geo, material, region, scope, values: [], colors: [] })
-  const data = groups.get(id)
+  if (!groups.has(id)) groups.set(id, { geo, material, region, scope, tiers: [] })
+  const bucket = groups.get(id)
+  if (material === 'bark' && transform.scale.x > 0.042) bucket.hasTrunks = true
+  const data = (bucket.tiers[tier] ??= { values: [], colors: [] })
   transform.updateMatrix()
   data.values.push(...transform.matrix.elements)
   const c = color?.isColor ? color : C(color)
   data.colors.push(c.r, c.g, c.b)
 }
 export function flush() {
-  for (const { geo, material, region, scope: owner, values, colors } of groups.values()) {
-    const m = new T.InstancedMesh(geo, mat(material), values.length / 16)
-    m.instanceMatrix.array.set(values)
-    m.instanceColor = new T.InstancedBufferAttribute(new Float32Array(colors), 3)
+  rangeQuality = undefined
+  for (const { geo, material, region, scope: owner, tiers, hasTrunks } of groups.values()) {
+    const base = (tiers[0]?.values.length ?? 0) / 16
+    const middle = base + (tiers[1]?.values.length ?? 0) / 16
+    const full = middle + (tiers[2]?.values.length ?? 0) / 16
+    const m = new T.InstancedMesh(geo, mat(material), full)
+    // These exterior batches already store world transforms per instance.
+    // Their container meshes stay at the origin throughout the walk.
+    if (!owner && region !== 'indoors' && region !== 'guide') {
+      m.matrixAutoUpdate = false
+      m.matrixWorldAutoUpdate = false
+    }
+    m.instanceColor = new T.InstancedBufferAttribute(new Float32Array(full * 3), 3)
+    let start = 0
+    for (const tier of tiers) {
+      if (!tier) continue
+      m.instanceMatrix.array.set(tier.values, start * 16)
+      m.instanceColor.array.set(tier.colors, start * 3)
+      start += tier.values.length / 16
+    }
+    if (full > base) {
+      m.computeBoundingBox()
+      buildingGroups.push({ mesh: m, base, middle, full })
+    }
     m.castShadow =
       material !== 'lit' && material !== 'inside' && material !== 'skylight' && material !== 'shade'
     m.receiveShadow = material !== 'lit'
@@ -509,26 +589,61 @@ export function flush() {
       const distant = (geos.coarseHedge ??= new T.IcosahedronGeometry(1.097, 0))
       shrubGroups.push([m, geo, distant])
     }
-    if (region !== 'indoors' && cutoffs[material]) rangeGroups.push([m, cutoffs[material]])
+    if (region !== 'indoors' && cutoffs[material]) {
+      // Keep trunks under distant crowns after the small twigs disappear.
+      const twigs = material === 'bark' && !hasTrunks
+      rangeGroups.push([m, twigs ? 84 : cutoffs[material]])
+    }
   }
   groups.clear()
 }
-export function shape(geo, x, y, z, w, h, d, color, material = 'plain', yaw = 0, pitch = 0, roll = 0) {
+export function shape(
+  geo,
+  x,
+  y,
+  z,
+  w,
+  h,
+  d,
+  color,
+  material = 'plain',
+  yaw = 0,
+  pitch = 0,
+  roll = 0,
+  tier,
+) {
   transform.position.set(x, y, z)
   transform.scale.set(w, h, d)
   transform.rotation.set(pitch, yaw, roll, 'YXZ')
-  batch(geo, material, color)
+  batch(geo, material, color, tier)
+}
+// The underlying building shell already includes its windows and roof.
+export function facadeTrim(x, y, z, w, h, d, color, material, yaw) {
+  shape(cube, x, y, z, w, h, d, color, material, yaw, 0, 0, 1)
 }
 export function box(x, y, z, w, h, d, color = stone, material = 'stone', yaw = 0, pitch = 0, roll = 0) {
   shape(cube, x, y, z, w, h, d, color, material, yaw, pitch, roll)
+  // Broad horizontal panels in the outdoor architecture include the
+  // underside of arcades, entrance canopies and raised corridors.
+  const overhead = w >= 1 && d >= 1 && w * d >= 4 && h >= 0.025
+  if (overhead && region !== 'indoors' && !scope && !pitch && !roll) overhang(x, y, z, w, h, d, yaw)
 }
 export function wall(x, y, z, w, h, d, color = stone, material = 'stone', yaw = 0) {
-  box(x, y, z, w, h, d, color, material, yaw)
+  shape(cube, x, y, z, w, h, d, color, material, yaw)
   block(x, y, z, w, h, d, yaw)
 }
-export function slab(x, y, z, w, d, color = stone, material = 'tile', thick = 0.24) {
-  box(x, y - thick / 2, z, w, thick, d, color, material)
-  floor(x, z, w, d, y)
+export function slab(x, y, z, w, d, color = stone, material = 'tile', thick = 0.24, options) {
+  shape(cube, x, y - thick / 2, z, w, thick, d, color, material)
+  floor(x, z, w, d, y, 0, 0, thick, options)
+}
+// Sloping slabs share their end heights with the walking surface.
+export function incline(x1, x2, z, y1, y2, depth, color, material = 'stone') {
+  const x = (x1 + x2) / 2,
+    w = x2 - x1,
+    y = (y1 + y2) / 2,
+    angle = Math.atan2(y2 - y1, w)
+  floor(x, z, w, depth, y, (y2 - y1) / w, 0, 0.26)
+  box(x, y - 0.13, z, w / Math.cos(angle), 0.26, depth, color, material, 0, 0, angle)
 }
 export function cyl(x, y, z, rt, rb, h, c, m = 'plain', n = 10, yaw = 0, pitch = 0, roll = 0) {
   const s = Math.max(rt, rb),
@@ -548,6 +663,28 @@ export function beam(a, b, r, c = metal, m = 'plain', r2 = r, n = 7) {
   transform.scale.set(s, v.length(), s)
   transform.quaternion.setFromUnitVectors(new V(0, 1, 0), v.normalize())
   batch((geos[id] ??= new T.CylinderGeometry(a0, b0, 1, n)), m, c)
+}
+export function handrail(a, b, radius, color = metal) {
+  beam(a, b, radius, color)
+  railBarrier(a, b, 2 * radius)
+}
+export function guardrail(points, color, cap = metal) {
+  for (let j = 1; j < points.length; j++) {
+    const [x, y, z] = points[j - 1]
+    const [u, end, v] = points[j]
+    const n = Math.ceil(Math.hypot(u - x, v - z) / 1.45)
+    for (let i = j === 1 ? 0 : 1; i <= n; i++) {
+      const t = i / n
+      const a = x + (u - x) * t,
+        b = z + (v - z) * t
+      // The ground can dip below a straight run of fence.
+      const base = y + (end - y) * t
+      const height = 1.08 + Math.max(0, base - floorAt(a, b))
+      cyl(a, base + 1.06 - height / 2, b, 0.033, 0.033, height, color)
+    }
+    handrail([x, y + 1.06, z], [u, end + 1.06, v], 0.04, cap)
+    for (const rise of [0.19, 0.48, 0.77]) beam([x, y + rise, z], [u, end + rise, v], 0.024, color)
+  }
 }
 export function blob(x, y, z, w, h, d, c, m = 'leaf', detail = 0, yaw = 0, pitch = 0, roll = 0) {
   if (!geos['b' + detail]) {
@@ -575,7 +712,7 @@ export function polygon(rings, y, c, m = 'plain', height = 0) {
     holes.push(count)
   }
   const idx = earcut(coords.flat(), holes, 2),
-    pos = coords.flatMap(([x, z]) => [x, y, z])
+    pos = coords.flatMap(([x, z]) => [x, typeof y === 'function' ? y(x, z) : y, z])
   if (height) {
     let i = 0
     for (const ring of rings) {
@@ -583,18 +720,38 @@ export function polygon(rings, y, c, m = 'plain', height = 0) {
         const [x, z] = ring[k],
           [a, b] = ring[(k + 1) % ring.length],
           j = pos.length / 3
-        pos.push(x, y, z, a, y, b, x, y - height, z, a, y - height, b)
+        const start = pos[3 * (i + k) + 1],
+          end = pos[3 * (i + ((k + 1) % ring.length)) + 1]
+        pos.push(x, start, z, a, end, b, x, start - height, z, a, end - height, b)
         idx.push(j, j + 1, j + 2, j + 2, j + 1, j + 3)
       }
       i += ring.length
     }
   }
-  const material = mat(m).clone()
-  material.onBeforeCompile = mat(m).onBeforeCompile
-  material.customProgramCacheKey = mat(m).customProgramCacheKey
-  material.side = T.DoubleSide
-  material.color.set(c)
-  return addMesh(geometry(pos, idx), material, group(region))
+  return surfaceMesh(pos, idx, c, m)
+}
+
+// A floor switch replaces the geometry, but the plaster, carpet and
+// other finishes stay the same. Keep one program per finish and carry
+// each room's colour on its vertices.
+const surfaceMaterials = new Map()
+export function surfaceMesh(pos, idx, color, finish) {
+  const base = mat(finish)
+  if (!surfaceMaterials.has(base)) {
+    const material = base.clone()
+    material.onBeforeCompile = base.onBeforeCompile
+    material.customProgramCacheKey = base.customProgramCacheKey
+    material.side = T.DoubleSide
+    material.vertexColors = true
+    material.userData.shared = true
+    surfaceMaterials.set(base, material)
+  }
+  const tint = C(color)
+  const colors = new Float32Array(pos.length)
+  for (let i = 0; i < pos.length; i += 3) tint.toArray(colors, i)
+  const g = geometry(pos, idx)
+  g.setAttribute('color', new T.BufferAttribute(colors, 3))
+  return addMesh(g, surfaceMaterials.get(base), group(region))
 }
 const outsideSigns = new Map(),
   floorSigns = new Map()
@@ -638,6 +795,7 @@ export function sign(
   const mesh = addMesh(new T.PlaneGeometry(w, h), signs.get(id), group(region), false, !lit)
   mesh.rotation.y = yaw
   mesh.position.set(x, y, z)
+  if (!local && region !== 'guide') signRanges.push({ mesh, range: Math.max(65, w * 65, h * 120) })
   return mesh
 }
 const shadeMat = new T.MeshBasicMaterial({
@@ -658,8 +816,9 @@ const shadeMat = new T.MeshBasicMaterial({
 })
 mats.shade = shadeMat
 const flat = new T.PlaneGeometry()
-export function spot(x, y, z, w, d, yaw = 0) {
-  shape(flat, x, y + 0.014, z, w, d, 1, 0xffffff, 'shade', yaw, -PI / 2)
+const groundPlane = flat.clone().rotateX(-PI / 2)
+export function spot(x, y, z, w, d, yaw = 0, pitch = 0, roll = 0) {
+  shape(groundPlane, x, y + 0.014, z, w, 1, d, 0xffffff, 'shade', yaw, pitch, roll)
 }
 export function stair(
   x,
@@ -672,37 +831,36 @@ export function stair(
   n = Math.ceil(Math.abs(y2 - y1) / 0.16),
   color = stone,
   finish = 'stone',
+  yaw = 0,
 ) {
   const along = axis === 'x',
+    dx = along ? Math.cos(yaw) : Math.sin(yaw),
+    dz = along ? -Math.sin(yaw) : Math.cos(yaw),
     step = length / n,
-    rise = (y2 - y1) / n
+    rise = (y2 - y1) / n,
+    w = along ? step : width,
+    d = along ? width : step,
+    h = Math.abs(rise) + 0.22
   for (let i = 0; i < n; i++) {
     const u = (i + 0.5) * step - length / 2,
       top = y1 + rise * i + Math.max(rise, 0),
-      h = Math.abs(rise) + 0.22
-    box(
-      x + (along ? u : 0),
-      top - h / 2,
-      z + (along ? 0 : u),
-      along ? step : width,
-      h,
-      along ? width : step,
-      color,
-      finish,
-    )
-    box(
-      x + (along ? u : 0),
-      top - 0.042,
-      z + (along ? 0 : u),
-      along ? step + 0.005 : width,
-      0.039,
-      along ? width : step + 0.005,
-      0x71685e,
-      'plain',
-    )
+      cx = x + u * dx,
+      cy = top - h / 2,
+      cz = z + u * dz
+    shape(cube, cx, cy, cz, w, h, d, color, finish, yaw)
+    // Each tread is too narrow for the automatic canopy check. Stop a
+    // jump and the trailing camera at its underside when walking below.
+    lowCeiling(cx, cy, cz, w, h, d, yaw)
+    box(cx, top - 0.042, cz, w + (along ? 0.005 : 0), 0.039, d + (along ? 0 : 0.005), 0x71685e, 'plain', yaw)
   }
-  walkSurface(x, z, along ? length : width, along ? width : length, (a, b) => {
-    const distance = (along ? a - x : b - z) + length / 2
+  // Use the actual rotated tread footprint, including at diagonal
+  // landings where the bounding rectangle extends onto the lawn.
+  const spanX = Math.abs(dx) * length + Math.abs(dz) * width
+  const spanZ = Math.abs(dz) * length + Math.abs(dx) * width
+  walkSurface(x, z, spanX, spanZ, (a, b) => {
+    const distance = (a - x) * dx + (b - z) * dz + length / 2
+    if (yaw && (Math.abs((a - x) * dz - (b - z) * dx) > width / 2 + 0.001 || distance < -0.001 || distance > length + 0.001))
+      return -Infinity
     const i = Math.min(n - 1, Math.max(0, Math.floor(distance / step)))
     return y1 + i * rise + Math.max(rise, 0)
   })
@@ -907,6 +1065,7 @@ export function dropGroup(key) {
   layers.delete(key)
 }
 // Repeating facade modules use local facade metres, plus a surveyed roof elevation.
+export const facadeStyle = { siding: 3, punched: 4, spandrel: 5, louvres: 6, panels: 7, metal: 8, tower: 9, cladding: 10 }
 export const elevationMaterial = finish(
   'elevation',
   `
@@ -915,13 +1074,19 @@ export const elevationMaterial = finish(
   float u=fract(p.x),v=fract(p.y);
   vec2 cell=floor(p);
   vec3 nr=texture2D(uNoise,(cell+floor(P.xz*.01)+.5)/256.).rgb;
-  float shade=smoothstep(.07,.2,v)*(1.-smoothstep(.78,.98,v));
-  float glassTop=style>1.5?.985:.78;
-  float bot=style>1.5?.045:.21;
-  float side=style<.5?.19:style<1.5?.036:.017;
+  int family=int(style+.5);
+  bool siding=family==${facadeStyle.siding};
+  bool punched=family==${facadeStyle.punched};
+  bool spandrel=family==${facadeStyle.spandrel};
+  bool louvres=family==${facadeStyle.louvres};
+  bool tower=family==${facadeStyle.tower};
+  bool cladding=family==${facadeStyle.cladding};
+  bool closed=family==${facadeStyle.panels}||family==${facadeStyle.metal};
+  float glassTop=family==2?.985:spandrel?.94:louvres?.66:tower?.91:cladding?.88:.78;
+  float bot=family==2?.045:spandrel?.26:louvres?.30:tower?.13:cladding?.15:.21;
+  float side=family==0?.19:family==1?.036:siding?.108:punched?.225:spandrel?.27:tower?.052:cladding?.314:.017;
   float fw=min(.12,max(fwidth(p.x),fwidth(p.y))*.62+.002);
   float win=smoothstep(side-fw,side+fw,min(u,1.-u))*smoothstep(bot-fw,bot+fw,v)*(1.-smoothstep(glassTop-fw,glassTop+fw,v));
-  float light=clamp(dot(N,uSun)*.5+.5,.2,1.);
   vec3 reflected=reflect(normalize(P-cameraPosition),N);
   vec3 sky=mix(vec3(.024,.06,.085),uHaze*.37,smoothstep(-.16,.35,reflected.y+nr.g*.14));
   vec3 pane=sky*(.42+nr.r*.58)*(1.-.86*uNight);
@@ -929,10 +1094,23 @@ export const elevationMaterial = finish(
   pane+=vec3(1.5,.85,.46)*pow(max(0.,dot(uSun,reflected)),122.)*(1.-uNight);
   float bar=(1.-smoothstep(.006,.015+fw,abs(u-.5)))*min(1.,.016/fw);
   float rail=(1.-smoothstep(.004,.009+fw,abs(v-.602)))*min(1.,.012/fw);
-  pane=mix(pane,outgoingLight*.29,max(bar,rail));
+  if(tower) pane=mix(pane,vec3(.078,.15,.19)*(1.-uNight),.18);
+  pane=mix(pane,outgoingLight*.29,cladding?rail:max(bar,rail));
+  win*=smoothstep(.31,.41,vModule.w);
   vec3 concrete=outgoingLight*(.77+.22*smoothstep(.03,.6,v)+.09*nr.r);
   concrete*=1.-.28*gridline(p,.009);
-  outgoingLight=mix(concrete,pane,win);
+  if(siding||louvres||cladding) concrete*=1.-.29*gridline(vec2(.5,p.y*17.),.056);
+  if(family==${facadeStyle.metal}) concrete*=1.-.43*gridline(vec2(p.x*14.,.5),.09);
+  if(spandrel&&v<bot&&abs(u-.5)<.23) concrete*=vec3(.75,.27,.074)*(.72+.45*nr.g);
+  if(siding||punched||spandrel||louvres||cladding) {
+    vec3 trim=spandrel?outgoingLight*.063:louvres?outgoingLight*vec3(1.5,.94,.19):
+      siding?vec3(.55,.57,.56)*(.18+.82*max(0.,dot(N,uSun)))*(1.-.88*uNight):outgoingLight*1.1;
+    float inset=min(min(u,1.-u)-side,min(v-bot,glassTop-v));
+    float edge=1.-smoothstep(.012-fw,.023+fw,abs(inset));
+    concrete=mix(concrete,trim,edge);
+    pane=mix(pane,trim,max(max(bar,rail),edge));
+  }
+  outgoingLight=closed?concrete:mix(concrete,pane,win);
 `,
   { vertexColors: true, side: T.DoubleSide },
 )
@@ -940,9 +1118,9 @@ const initBuilding = elevationMaterial.onBeforeCompile
 elevationMaterial.onBeforeCompile = (s) => {
   initBuilding(s)
   s.vertexShader =
-    'attribute vec3 moduleInfo; varying vec3 vModule;\n' +
+    'attribute vec4 moduleInfo; varying vec4 vModule;\n' +
     s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vModule=moduleInfo;')
-  s.fragmentShader = 'varying vec3 vModule;\n' + s.fragmentShader
+  s.fragmentShader = 'varying vec4 vModule;\n' + s.fragmentShader
 }
 
 finish(

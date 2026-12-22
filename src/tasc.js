@@ -1,12 +1,12 @@
 // The two complexes step in opposite directions down the south slope.
 // Surveyed footprints and surface heights fix the volumes here. The
 // fins and brise-soleils follow the elevations in the building directory.
-import { box, wall, cyl, slab, sign, PI, seedFor, rand } from './kit.js'
-import { wallPart, structure, ramp } from './science-fabric.js'
+import { box, wall, cyl, slab, stair, handrail, sign, PI, seedFor, rand, surfaceMesh } from './kit.js'
+import { wallPart, structure, stairway, ramp } from './science-fabric.js'
 import { roofVent, roofLight } from './north.js'
 import { entry } from './mall.js'
 import { deciduous, hedge, bench, lamp, bin } from './garden.js'
-import { terrain } from './space.js'
+import { mix, terrain, walkSurface } from './space.js'
 import { racks } from './street.js'
 
 const white = 0xdeddd4,
@@ -266,8 +266,155 @@ function tascTwo() {
   slab(108.219, -10.705, 177.926, 8.266, 4.363, ash, 'tile', 0.399)
   entryTwo()
 }
+
+// The stair head is level, but the sidewalk beside it falls to the south.
+// Blend the last rows of paving into the grade along the road.
+function eastLanding(top, y) {
+  const start = 296,
+    north = 192.93,
+    depth = 5.302
+  const z = north + depth / 2
+  slab((top + start) / 2, y, z, start - top, depth, ash, 'tile', 0.72)
+  // The kerb runs southwest, parallel to Science Road.
+  const kerb = (v) => 299.29 - (v - north) * (2.6 / 10.9)
+  const width = kerb(north) - start
+  const height = (u, v) => {
+    const end = kerb(v)
+    if (u > end + 0.001) return -Infinity
+    const grade = mix(y, terrain(end, v) + 0.015, (u - start) / (end - start))
+    return Math.max(grade, terrain(u, v) + 0.015)
+  }
+  walkSurface(start + width / 2, z, width, depth, height)
+  const points = [],
+    faces = []
+  const columns = 8,
+    rows = 16
+  for (let j = 0; j <= rows; j++) {
+    const v = north + (j * depth) / rows
+    for (let i = 0; i <= columns; i++) {
+      const u = mix(start, kerb(v), i / columns)
+      const k = points.length / 3
+      points.push(u, height(u, v), v)
+      if (!i || !j) continue
+      const above = k - columns - 1
+      faces.push(above - 1, k - 1, above, above, k - 1, k)
+    }
+  }
+  // Close the exposed edges above the grass.
+  for (const v of [north, north + depth]) {
+    const k = points.length / 3
+    for (const u of [start, kerb(v)]) {
+      const h = height(u, v)
+      points.push(u, h, v, u, h - 0.36, v)
+    }
+    faces.push(k, k + 1, k + 2, k + 2, k + 1, k + 3)
+  }
+  surfaceMesh(points, faces, ash, 'tile')
+}
+
+// Science Road runs above the east doors. The stairs climb to the
+// sidewalk while the driveway continues south at the lower level.
+function eastCourt() {
+  const court = -11.835,
+    sidewalk = -10.43,
+    foot = 292.14,
+    top = 294.7,
+    z = 195.71
+  const railStart = 292.5
+  const railBase = (x) => court + ((sidewalk - court) * (x - foot)) / (top - foot)
+  slab((284.55 + foot) / 2, court, 195.71, foot - 284.55, 5.032, ash, 'tile', 0.618)
+  slab(290.793, court, 200.805, 3.374, 5.158, ash, 'aggregate', 0.31)
+  eastLanding(top, sidewalk)
+  stair((foot + top) / 2, z, court, sidewalk, top - foot, 5.032, 'x', 9, ash, 'aggregate')
+  for (const side of [-1, 1]) {
+    const edge = z + side * 2.411
+    // Start the rails in line with the cheek wall, clear of the turn
+    // into the driveway. Seat the posts in the treads below the rail.
+    handrail([railStart, railBase(railStart) + 1.014, edge], [top, sidewalk + 1.014, edge], 0.036, metal)
+    for (let i = 0; i < 4; i++) {
+      const x = mix(railStart, top, i / 3)
+      cyl(x, railBase(x) + 0.504, edge, 0.034, 0.034, 1.024, metal)
+    }
+  }
+  wall(290.521, -11.183, 192.932, 11.318, 2.11, 0.476, stone, 'aggregate')
+  hedge(290.336, 192.414, 11.628, 1.394, 1.275, -10.265, 0x546338)
+  wall(294.57, -11.283, 198.433, 4.14, 1.866, 0.355, stone, 'aggregate')
+  hedge(294.58, 199.212, 3.55, 1.251, 1.142, -11.41, 0x637440)
+  const door = entry('TASC1-7000', 'TASC 1  /  7000', 287.96, court, 195.44, PI / 2, 1)
+  door.landing = [283.83, 196.45, PI / 2]
+  door.guideName = 'TASC 1 east'
+  door.foyer = { x: 285.53, z: 196.64, label: 'East steps' }
+  door.subtitle = 'East court · Technology and Science Complex 1'
+}
+
+// The east end of the TASC 2 corridor projects towards the curved
+// walk between the buildings. Its glass roof sits below the sunshades.
+function eastVestibule() {
+  const y = -9.77,
+    z = 191.39
+  const door = entry('TASC2-7000', 'TASC 2  /  7000', 143.63, y, z, PI / 2, 1)
+  door.landing = [139.96, 192.29, PI / 2]
+  door.guideName = 'TASC 2 east'
+  door.foyer = { x: 141.73, z: 192.3, label: 'East walk' }
+  door.subtitle = 'East walk · Technology and Science Complex 2'
+
+  slab(142.835, y, z, 2.495, 4.99, ash, 'tile', 0.39)
+  wall(142.57, y + 1.818, z, 1.61, 3.654, 4.61, glass, 'glass')
+  for (const side of [-1, 1]) {
+    const end = z + side * 2.362
+    wall(143.56, y + 1.72, z + side * 1.774, 0.135, 3.48, 1.19, glass, 'glass')
+    wall(142.7, y + 1.72, end, 1.886, 3.48, 0.149, glass, 'glass')
+    for (const x of [142.642, 143.624]) {
+      box(x, y + 1.731, end, 0.144, 3.556, 0.179, metal)
+    }
+    for (const h of [0.16, 2.327, 3.491]) {
+      box(143.62, y + h, z + side * 1.752, 0.164, 0.123, 1.242, metal)
+      box(142.706, y + h, end, 1.937, 0.125, 0.189, metal)
+    }
+  }
+  box(142.904, y + 3.672, z, 2.76, 0.099, 5.133, 0x829a9d, 'skylight')
+  for (const x of [141.931, 143.01, 144.244])
+    box(x, y + 3.689, z, 0.109, 0.176, 5.247, white)
+  for (let i = -2; i <= 2; i++)
+    box(142.904, y + 3.683, z + i * 1.272, 2.754, 0.153, 0.103, white)
+}
+
+// The glass roof marks the lower south entrance. The approach from
+// the east curves around the stair, keeping both routes open.
+function southCourt() {
+  const court = -14.56,
+    middle = -15.18,
+    sidewalk = -15.745
+  slab(61.19, court, 230.145, 8.956, 7.57, ash, 'tile', 0.357)
+  slab(59.728, court, 234.845, 11.88, 1.83, ash, 'tile', 0.395)
+  stairway(57.37, 235.76, 237.36, court, middle, 6.67, { count: 4 })
+  slab(56.048, middle, 238.22, 9.314, 1.72, ash, 'tile', 0.74)
+  stairway(55.73, 239.08, 240.68, middle, sidewalk, 8.54, { count: 4 })
+  slab(55.694, sidewalk, 242.34, 8.668, 3.32, ash, 'tile', 0.31)
+  // Folded metal fascia and two skylights between the concrete walls.
+  const roof = court + 3.59
+  for (const x of [57.115, 64.823]) {
+    for (const z of [226.98, 232.337]) wall(x, court + 1.794, z, 0.293, 3.61, 0.353, white, 'aggregate')
+    box(x, roof - 0.11, 229.742, 0.342, 0.444, 6.811, white, 'aggregate')
+  }
+  for (const z of [226.775, 229.688, 232.767])
+    box(60.962, roof - 0.04, z, 7.828, 0.274, 0.695, white, 'aggregate')
+  for (const z of [228.231, 231.184]) {
+    box(60.967, roof, z, 7.583, 0.086, 2.46, 0x9fbcbd, 'skylight')
+    for (let i = -3; i <= 3; i++) box(60.967 + i * 0.944, roof - 0.027, z, 0.084, 0.157, 2.506, tin)
+  }
+  const door = entry('TASC2-6000', 'TASC 2  /  6000', 63.18, court, 226.901, 0, 1)
+  door.landing = [60.58, 221.45, 0]
+  door.guideName = 'TASC 2 south'
+  door.foyer = { x: 60.58, z: 223.3, label: 'South walk' }
+  door.subtitle = 'South walk · Technology and Science Complex 2'
+}
+
 export function technology() {
   seedFor('Technology and Science Complex')
   tascOne()
   tascTwo()
+  eastCourt()
+  southCourt()
+  eastVestibule()
 }

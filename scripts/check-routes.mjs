@@ -10,11 +10,12 @@ try {
     const I = await import('/src/inside.js'),
       { route, readPaths } = await import('/src/navigation.js')
     const { scenes, atlas } = await import('/src/atlas.js')
-    const index = atlas(indoors)
+    const { transportLift } = await import('/src/transport-lift.js')
+    const directory = atlas(indoors)
     const g = await readPaths(await (await fetch('/walking.bin')).arrayBuffer())
     const problems = [],
       routes = []
-    function trace(g, key, a, b) {
+    function trace(g, key, a, b, limit = Infinity) {
       const path = route(g, a, b),
         out = !g.parts
       const issues = []
@@ -22,7 +23,7 @@ try {
         problems.push([key, 'route'])
         return
       }
-      let prev = key.startsWith('TC start below') ? a.y : null,
+      let prev = a.y ?? null,
         length = 0,
         blocked = false
       const sample = (x, z) => {
@@ -46,31 +47,41 @@ try {
         length += d
         for (let j = 0; j <= n; j++) sample(u + ((x - u) * j) / n, v + ((z - v) * j) / n)
       }
+      if ((b.key === 'central-parkade' || transportLift.stops.includes(b)) && Math.abs(prev - b.y) > 0.1)
+        issues.push(['wrong deck', prev, b.y])
+      if (Math.round(length) > limit) issues.push(['detour', Math.round(length), limit])
       if (issues.length) problems.push([key, issues[0], issues.length])
       routes.push([key, path.length, Math.round(length)])
     }
     const start = scenes[0]
     for (const [i, d] of [...entrances, ...scenes.slice(1)].entries())
       trace(g, (d.key || d.level) + '__' + i, start, d)
+    const parkade = directory.index.get('point/central-parkade')
+    for (const z of [-24, 24]) {
+      const road = { x: -263, z }
+      trace(g, 'Central Parkade ' + z, road, parkade, 28)
+    }
+    const [street, middle, upper] = transportLift.stops
     for (const [label, z] of [
       ['south', 19.5],
       ['north', -20],
     ]) {
       const a = { x: -277.5, z },
         b = { x: -277.5, z: 0 }
-      trace(g, 'TC crossing ' + label, a, b)
-      if (routes.at(-1)[2] > 23) problems.push([label, 'lost lower passage', routes.at(-1)])
-      trace(
-        g,
-        'TC start below ' + label,
-        { x: -280, z: z * 0.73, y: space.floorAt(-280, z * 0.73, -9) },
-        b,
-      )
-      if (routes.at(-1)[2] > 19) problems.push([label, 'lost lower start', routes.at(-1)])
+      trace(g, 'TC crossing ' + label, a, b, 23)
+      // Sample the street below the pedestrian gallery. A fixed height
+      // limit above Level 2000 would start inside its north wall.
+      const below = { x: -280, z: z * 0.73 }
+      below.y = space.footing(below.x, below.z, street.y)
+      trace(g, 'TC start below ' + label, below, b, 19)
     }
+    // All three approaches end at the same map pixel on different decks.
+    trace(g, 'TC island crossing', { x: -265, z: 22, y: street.y }, street, 12)
+    trace(g, 'TC south corridor', { x: -280, z: 15.5, y: middle.y }, middle, 20)
+    trace(g, 'TC upper walk', { x: -280, z: 15.5, y: upper.y }, upper, 21)
     for (const [id, plan] of Object.entries(indoors)) {
       I.loadFloor(plan)
-      for (const pin of index.features.filter((q) => q.level === id)) {
+      for (const pin of directory.features.filter((q) => q.level === id)) {
         const wing = I.wingFor(pin),
           goal = wing.areas.find((q) => q.area === pin.area)
         const name = id + '#' + pin.area.id

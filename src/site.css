@@ -51,6 +51,12 @@ body {
     -apple-system,
     sans-serif;
 }
+#loading a {
+  color: white;
+  padding: 12px;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
 body {
   font-size: 15px;
   letter-spacing: -0.022em;
@@ -341,6 +347,12 @@ h1 {
   backdrop-filter: var(--blur);
   -webkit-backdrop-filter: var(--blur);
 }
+@media (pointer: coarse) {
+  .tools .open-menu {
+    min-width: 44px;
+    min-height: 44px;
+  }
+}
 .tools button:not(.open-menu) {
   backdrop-filter: none;
   background: none;
@@ -481,40 +493,6 @@ body:not(.playing) .open-menu,
   box-shadow: var(--shadow);
   border-radius: 30px;
 }
-.instructions {
-  display: flex;
-  align-items: center;
-  gap: 20px;
-  padding: 11px 20px;
-  font-weight: 550;
-  font-size: 12px;
-  white-space: nowrap;
-  animation: tips 6.8s ease both;
-}
-@keyframes tips {
-  0%,
-  100% {
-    opacity: 0;
-  }
-  8%,
-  88% {
-    opacity: 1;
-  }
-}
-.instructions span {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-.instructions svg {
-  width: 16px;
-  height: 16px;
-}
-.instructions kbd {
-  font-size: 11px;
-  height: 20px;
-  min-width: 20px;
-}
 .interact {
   max-width: 86vw;
   padding: 11px 16px;
@@ -530,6 +508,12 @@ body:not(.playing) .open-menu,
   background: white;
   height: 22px;
   width: 22px;
+}
+#hud[data-input='pad'] .interact kbd {
+  background: #2359b6;
+  color: white;
+  border-radius: 50%;
+  flex-shrink: 0;
 }
 .interact i svg {
   width: 15px;
@@ -644,8 +628,7 @@ body:not(.playing) .open-menu,
   .tools {
     right: max(14px, env(safe-area-inset-right));
   }
-  .instructions,
-  .interact kbd {
+  #hud:not([data-input='pad']) .interact kbd {
     display: none !important;
   }
   .locator {
@@ -843,7 +826,56 @@ body:not(.playing) .open-menu,
     animation-duration: 0.01ms !important;
     transition-duration: 0.01ms !important;
   }
-  .instructions {
-    animation: none !important;
+}
+
+.building-wait {
+  width: min(350px, 90vw);
+  margin: auto;
+  border: 0;
+  border-radius: 20px;
+  color: var(--ink);
+  background: var(--panel);
+  padding: 22px;
+  box-shadow: 0 14px 48px #121c2260;
+}
+.building-wait::backdrop {
+  background: #101e2990;
+}
+.building-wait strong {
+  font-size: 19px;
+  font-weight: 800;
+}
+.building-wait p {
+  color: #505f68;
+  font-size: 14px;
+  margin: 8px 0 18px;
+}
+.building-wait div {
+  display: flex;
+  justify-content: flex-end;
+  gap: 9px;
+}
+.building-wait button {
+  font-weight: 700;
+  padding: 9px 17px;
+  border-radius: 24px;
+  background: #14212e0f;
+}
+.building-wait .accent {
+  color: white;
+  background: var(--red);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .building-wait[open],
+  .building-wait[open]::backdrop {
+    animation: wait-for-interior 0.15s 0.16s backwards;
+  }
+  @keyframes wait-for-interior {
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 1;
+    }
   }
 }

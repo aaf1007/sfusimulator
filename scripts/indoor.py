@@ -7,8 +7,9 @@ from collections import defaultdict
 from shapely.affinity import affine_transform
 import networkx as nx
 data=json.load(open('ref/sfu.json'))+json.load(open('ref/student.json'))
-public_levels=set('AQ-02 AQ-03 AQ-04 AQ-05 AQ-06 ASB-08 ASB-09 ASB-10 BLU-100 BLU-200 BLU-300 DAC-100 DC-1000 DC-200 DC-3000 DFA-01 DFA-02 DFA-03 DIS1-2000 DIS1-3000 EDB-01 EDB-02 EDB-03 FPGH-100 FPGH-1000 GAM-1000 HAL-01 LDC-0 LDC-00 LDC-01 LDC-02 LDC-04 LIB-01 LIB-02 LIB-03 LIB-04 LIB-05 LIB-06 LIB-07 MBC-00A MBC-00B MBC-01 MBC-02 MBC-03 MBC-04 RCB-06 RCB-07 RCB-08 RCB-09 SCB-01 SCB-02 SCB-03 SCC-01 SCC-02 SCC-03 SCK-02 SCK-03 SCP-03 SECB-100 SH-01 SH-02 SH-03 SSB-02 SSB-03 SUB-1000 SUB-2000 SUB-3000 SUB-4000 SUB-5000 SWH-100 SWH-200 TASC1-7000 TASC2-7000 TASC1-8000 TASC1-9000 TASC2-6000 TASC2-8000 TASC2-9000 SSB-01 SSB-04 SCK-01 SCK-05 SCP-01 SCP-02 TC-03 WMC-01 WMC-02 WMC-03 WMC-04 WMC-05'.split())
+public_levels=set('AQ-02 AQ-03 AQ-04 AQ-05 AQ-06 ASB-08 ASB-09 ASB-10 BLU-100 BLU-200 BLU-300 DAC-100 DC-1000 DC-200 DC-3000 DFA-01 DFA-02 DFA-03 DIS1-2000 DIS1-3000 EDB-01 EDB-02 EDB-03 FPGH-100 FPGH-1000 GAM-1000 HAL-01 LDC-0 LDC-00 LDC-01 LDC-02 LDC-03 LDC-04 LIB-01 LIB-02 LIB-03 LIB-04 LIB-05 LIB-06 LIB-07 MBC-00A MBC-00B MBC-01 MBC-02 MBC-03 MBC-04 RCB-06 RCB-07 RCB-08 RCB-09 SCB-01 SCB-02 SCB-03 SCC-01 SCC-02 SCC-03 SCK-02 SCK-03 SCP-03 SECB-100 SH-01 SH-02 SH-03 SSB-02 SSB-03 SUB-1000 SUB-2000 SUB-3000 SUB-4000 SUB-5000 SWH-100 SWH-200 TASC1-7000 TASC2-7000 TASC1-8000 TASC1-9000 TASC2-6000 TASC2-8000 TASC2-9000 SSB-01 SSB-04 SCK-01 SCK-05 SCP-01 SCP-02 TC-03 WMC-01 WMC-02 WMC-03 WMC-04 WMC-05'.split())
 venues={
+ 'SH-02':{'202':('Strand Hall lounge','SH 202 Strand Hall public lounge seating',[150.251,-21.303,-1.571,-.12])},
  'WMC-02':{'2800':('Math West','WMX WMC 2800 Math West Mathematics Community Zone tables TA study mathematical expressions',[-322.66,8.261,.116,-.031])},
  'TC-03':{'3000':('Rotunda study lounge','TC3000 3000 Transportation Centre Rotunda lounge study atrium',[-280.431,-8.861,-2.868,.082])},
  'LIB-05':{'5102':('Silent study · LIB 5102','LIB5102 5102 study silent library quiet desks',[-140.988,-36.332,.012,-.076])},
@@ -27,9 +28,9 @@ venues={
  'EDB-01':{'7550':('Wellness Education Hub','EDB 7550 gymnasium education movement', [37.753,-86.405,1.783,.041])},
  'DC-200':{'2021':('Dining Commons · Main hall','Dining food cafeteria dinner lunch',[-597.25,10.88,1.231,.048]),'201':('Dining hall · South','Dining hall annex seats',[-616.98,28.63,-1.611,-.062])},
  'DC-3000':{'3009':('Dining Commons · Mezzanine','Dining Commons loft balcony',[-599.511,-2.111,2.034,-.163])},
- 'LDC-00':{'0-01':('West Gym','Performance basketball court West Gymnasium varsity',[-476.62,52.91,1.133,.032]),'088':('Fitness mezzanine','Fitness centre cardio',[-430.354,63.098,1.503,-.082]),'091':('West Gym annex','Gymnasium',None)},
+ 'LDC-00':{'0-01':('West Gym','Performance basketball court West Gymnasium varsity',[-476.62,52.91,1.133,.032]),'088':('Fitness Centre','Fitness mezzanine entrance weight room cardio LDC088',[-430.354,63.098,1.503,-.082]),'091':('West Gym annex','Gymnasium',None)},
  'LDC-01':{'104':('East Gym','East Gymnasium basketball volleyball badminton',[-388.96,25.09,2.751,.085]),'130':('Central Gym','Central Gymnasium indoor sports basketball volleyball',[-450.34,26.69,-2.34,.061]),'105':('Aquatic Centre','Swimming pool diving lanes dive tank',[-345.04,24.98,2.974,.023]),'1-07':('West Gym balcony','Spectator seating',[-491.21,31.407,-3.118,-.315]),'191':('Gym annex','Gymnasium',None)},
- 'LDC-0':{'80':('Fitness Centre','Weight room gym exercise cardio treadmills',[-422.14,66.971,1.524,.041]),'8':('Activity studio','Gymnasium',None)},
+ 'LDC-0':{'80':('Fitness Centre · Weights','Weight room gym exercise cardio treadmills',[-422.14,66.971,1.524,.041]),'8':('High Performance Centre','HPC activity studio strength training weights barbells Gymnasium',[-434.72,39.51,.07,-.1])},
  'LDC-02':{'204':('Pool balcony','Aquatic Centre spectator seats',[-364.35,32.64,-1.948,-.214])}
 }
 out={}; levels=defaultdict(list); meta={};aliases={}
@@ -63,6 +64,8 @@ def precise_rings(p):
  return [np.round(r.coords,3).tolist()[:-1] for r in [p.exterior,*p.interiors]]
 room_outlines={}
 tanks=[]
+# Match the level buttons on the two Lorne Davies passenger elevators.
+ldc_levels={'0':'0','00':'00','01':'100','02':'200','03':'300','04':'400'}
 for f in data:
  t=f['attributes'];b=t['bl_abbr'];l=t['fl_id'];i=t['rm_id'];typ=t['rm_type']
  if not f.get('geometry'):continue
@@ -93,7 +96,8 @@ for f in data:
   room_outlines[b,i]=max(parts(raw),key=lambda part:part.area)
  levels[zone].append((b,i,typ,p))
  aliases[(b,i)]=[t.get('sims_building') or b,t.get('sims_room') or i]
- if b==zone.split('-')[0]:meta[zone]=(t['bl_name'],t['fl_name'])
+ if b==zone.split('-')[0]:
+  meta[zone]=(t['bl_name'],ldc_levels[l]+' Level' if b=='LDC' else t['fl_name'])
 # 2113.1 is a 1.95 m² ancillary footprint tucked into the corner of
 # GIScience Lab 2. Include the footprint with the room it serves.
 aq=levels['AQ-02']
@@ -636,6 +640,11 @@ for zone,items in sorted(levels.items()):
   rooms.append(room)
  halls=merge(unary_union([halls,*links]),.41).difference(occupied)
  halls=join_halls(halls,occupied)
+ if zone=='SUB-4000':
+  # SFU's reference 11 route runs east to AQ 3000 beneath the upper
+  # bridge. Join the two concourse walls without moving their rooms.
+  bridge=box(-94.38,61.87,-70.64,65.73)
+  halls=halls.union(box(-94.61,61.87,-70.64,65.73))
  regions=sorted([p for p in parts(halls) if p.area>2],key=lambda p:-p.area)
  if not regions:continue
  # Only place walls along circulation edges which are not already room walls.
@@ -662,9 +671,13 @@ for zone,items in sorted(levels.items()):
    mark=[-107.733,43.04] if i=='3100' else [x,z]
    areas.append(dict(id=i,type=t,p=rings(max(parts(p),key=lambda k:k.area)),mid=mark,r=round(r,2),label=label,aliases=words,entry=entry))
    continue
-  if t in ['Public Lounge','Service desk','Welcome desk','Student Lounge','Gymnasium','Swimming Pool Areas','Library Stacks','Bookstore','Gallery, Display Room','Library Study Area','Public Study Area','Dining','Dance Studio','Public Seating'] and p.area>(40 if t=='Library Study Area' else 49):
-   if t=='Public Lounge' and zone!='TC-03':
-    lounge.append([t,x,z,round(r,1)]);continue
+  # A named lounge can be smaller than the general area cutoff. Keep
+  # the existing sofas and use the visitor side of the table for its pin.
+  if t=='Public Lounge' and zone!='TC-03':
+   if r>.9 or p.area>49:lounge.append([t,x,z,round(r,1)])
+   if i in venues.get(zone,{}):
+    areas.append(dict(id=i,type=t,p=rings(max(parts(p),key=lambda k:k.area)),mid=[x,z],r=round(r,2)))
+  elif t in ['Public Lounge','Service desk','Welcome desk','Student Lounge','Gymnasium','Swimming Pool Areas','Library Stacks','Bookstore','Gallery, Display Room','Library Study Area','Public Study Area','Dining','Dance Studio','Public Seating'] and p.area>(40 if t=='Library Study Area' else 49):
    areas.append(dict(id=i,type=t,p=rings(max(parts(p),key=lambda k:k.area)),mid=[x,z],r=round(r,2),box=rectangle(p)))
   elif r>.9:lounge.append([t,x,z,round(r,1)])
  out[zone]={'code':building,'key':zone,'name':meta[zone][0],'level':meta[zone][1],'rooms':rooms,'halls':[rings(p) for p in regions],'walls':walls,'spawn':center(regions[0]),'lounges':lounge,'areas':areas,'access':stairs}
@@ -683,6 +696,10 @@ for zone,items in sorted(levels.items()):
  if zone=='TC-03':out[zone]['spawn']=[-279.12,-8.986]
  if zone=='LIB-03':out[zone]['spawn']=[-175.18,-29.01]
  if zone=='SUB-3000':out[zone]['spawn']=[-106.11,33.47]
+ if zone=='SUB-4000':
+  areas.append(dict(id='bridge',label='SUB–AQ Covered Bridge',type='Walkway',p=rings(bridge),
+      mid=[-85.48,63.8],r=1.93,entry=[-89.82,63.8,-1.571,-.043],
+      aliases='Covered bridge to AQ SUB 4000 AQ 3000 Student Union Academic Quadrangle lower bridge'))
  if extras:print(zone,'isolated:',len(extras))
 # The GIS polygons for the library stair cores are drawn only on alternating storeys.
 # Carry the nearest measured landing to the intermediate floor, checked against its public path.
@@ -704,15 +721,18 @@ for key in ['DC-200','DC-3000']:
 # separately from the surveyed indoor polygons on the storey beneath.
 terrace=box(-290.38,-17.311,-266.149,17.169).difference(Point(-278.25,-.311).buffer(5.366,quad_segs=16))
 shape=rings(terrace)
-out['TC-03']['access'].append(['lift',-268.84,12.434,rings(box(-269.93,9.12,-267.57,11.064))])
+out['TC-03']['access'].append(['terrace',-268.84,12.434,rings(box(-269.93,9.12,-267.57,11.064))])
 out['TC-03']['inferredAccess']=True
 out['TC-RF']={'code':'TC','key':'TC-RF','name':'Transportation Centre','level':'Rooftop','outdoor':True,'deck':-1.796,
  'rooms':[],'halls':[shape],'spawn':[-278.832,-11.29],'walls':[],'lounges':[],
- 'access':[['lift',-278.64,-12.322,rings(box(-279.863,-14.88,-277.27,-13.278))]],'inferredAccess':True,
+ 'access':[['terrace',-278.64,-12.322,rings(box(-279.863,-14.88,-277.27,-13.278))]],'inferredAccess':True,
  'areas':[dict(id='terrace',label='Rooftop terrace',type='Outdoor seating',p=shape,mid=[-278.04,11.21],
      r=5.163,box=[-278.209,11.37,22.4,10.47],entry=[-280.726,11.556,-1.343,-.081],
      aliases='TC rooftop terrace patio roof rotunda transportation centre SFU seating outdoor red umbrellas')]}
 out['HAL-01']['spawn']=[-91.151,-63.522]
+# The broadest point on 1000 is by the far west lift. The public
+# entrance from the Saywell walk opens at the turn in corridor 1049.
+out['SH-01']['spawn']=[144.97,-47.91]
 from cascade import cut_cascade
 cut_cascade(out)
 print('levels',len(out),'rooms',sum(len(k['rooms']) for k in out.values()))

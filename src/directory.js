@@ -1,5 +1,7 @@
 import { clamp } from './space.js'
 import { icon } from './icons.js'
+import { mapInput } from './map-input.js'
+import { transportLift, transportStopAt } from './transport-lift.js'
 import { rescale } from './cartography.js'
 import { levelNumber, floorQuery } from './atlas.js'
 const typeIcon = { building: 'building', point: 'pin', floor: 'layers', room: 'cap', area: 'book' }
@@ -10,14 +12,19 @@ const safe = (s) =>
     .replaceAll('>', '&gt;')
     .replaceAll('"', '&quot;')
 const kilometers = (n) => (n > 999 ? (n / 1000).toFixed(1) + ' km' : Math.round(n) + ' m')
-export function directory(panel, { game, atlas, chart, go, mark, pin, initial, visits }) {
+export function directory(panel, { game, atlas, chart, outdoorDistance, go, mark, pin, initial, visits }) {
   const p = game.p
   let tab = p.level ? 'rooms' : 'point',
     filter = p.level?.split('-')[0] || null,
     selected = null,
+    passage = null,
+    beforeSearch = null,
     results = []
   const s = { x: -116, z: 14, scale: 1.1, level: null, player: p, selected: null }
-  let render = 0
+  let render = 0,
+    refit = null,
+    preview,
+    disposed = false
   panel.className = 'directory'
   panel.innerHTML = `
     <section class="map-sidebar">
@@ -53,16 +60,21 @@ export function directory(panel, { game, atlas, chart, go, mark, pin, initial, v
     if (!render) render = requestAnimationFrame(paint)
   }
   function resize() {
+    const { w, h } = s
     Object.assign(s, rescale(canvas))
+    if (s.w !== w || s.h !== h) fitMap()
+    const tools = $('.carto-actions')
+    s.tools = { left: tools.offsetLeft, top: tools.offsetTop, bottom: tools.offsetTop + tools.offsetHeight }
     invalidate()
   }
-  function setScale(value, x = s.w / 2, y = s.h / 2) {
-    const v = clamp(value, s.level ? 0.39 : 0.225, s.level ? 39 : 9.5)
-    s.x += (x - s.w / 2) * (1 / s.scale - 1 / v)
-    s.z += (y - s.h / 2) * (1 / s.scale - 1 / v)
-    s.scale = v
-    constrain()
-    invalidate()
+  function fitMap() {
+    if (!refit) return
+    // The card can wrap to several lines. Use the visible strip between
+    // it and the floor switcher, with room for an arrow on each edge.
+    const title = $('.map-title')
+    const top = title.offsetTop + title.offsetHeight + 22
+    const bottom = card.offsetTop - 22
+    refit(Math.max(0, bottom - top), (s.h - bottom - top) / 2)
   }
   function constrain() {
     if (s.level) {
@@ -81,16 +93,25 @@ export function directory(panel, { game, atlas, chart, go, mark, pin, initial, v
       card.replaceChildren()
       return
     }
-    let a = selected,
-      place = a.kind === 'point',
-      metric =
-        p.ready && p.level === (a.level || null) && !a.level
-          ? kilometers(Math.hypot(p.x - a.x, p.z - a.z)) + ' away'
-          : a.subtitle
+    const a = selected
+    const place = a.kind === 'point'
+    const title = passage ? a.code + ' · ' + a.title : a.title
+    let metric = passage ? 'Via ' + passage.name : a.subtitle
+    if (p.ready && !p.level && !a.level) {
+      const { metres, walk, elevator } = outdoorDistance(a)
+      metric = elevator
+        ? 'Via elevator · Level ' + elevator
+        : kilometers(metres) + (walk ? ' walk' : ' away')
+    }
+    if (a.exterior && p.ready && !p.level) {
+      metric = (a.address ? a.subtitle : 'Exterior') + ' · ' + metric
+    }
+    if (a.offset > 1 && a.id.startsWith('placed/')) metric = 'Nearest path · ' + a.offset + ' m from tap'
     const seats = a.room?.seating?.seats.length / 3
     if (seats) metric = seats + (seats === 1 ? ' seat' : ' seats') + ' in game'
-    card.innerHTML = `<div><b>${safe(a.title)}</b><span>${safe(metric)}</span></div>
+    card.innerHTML = `<div><b>${safe(title)}</b><span>${safe(metric)}</span></div>
       ${p.ready ? `<button id="mark" aria-label="${pin?.id === a.id ? 'Remove destination' : 'Pin destination'}" title="${pin?.id === a.id ? 'Remove destination' : 'Pin destination'}" class="${pin?.id === a.id ? 'marked' : ''}">${icon('flag')}</button>` : ''}
+      ${a.key === 'pond' && !p.challenge ? `<button class="map-run" data-act="run" title="AQ Speedrun" aria-label="AQ Speedrun">${icon('games')}<span>AQ Speedrun</span></button>` : ''}
       <button id="map-go" class="accent">${place ? 'Go here' : a.room ? 'Enter room' : 'Enter'} ${icon('arrow')}</button>
       <button id="unselect" aria-label="Clear selection">${icon('x')}</button>`
     $('#map-go').onclick = () => go(selected)
@@ -108,13 +129,51 @@ export function directory(panel, { game, atlas, chart, go, mark, pin, initial, v
       floors.value = s.level
     }
   }
-  function choose(item, focus = true) {
+  function previewFloor(item) {
+    if (disposed || item !== selected) return
+    const request = input.value ? atlas.interiors.warm(item.level) : atlas.interiors.load(item.level)
+    if (!request) {
+      if (atlas.interiors.ready(item.level)) {
+        drawCard()
+        invalidate()
+      }
+      return
+    }
+    request.then(
+      () => {
+        if (disposed || item !== selected) return
+        drawCard()
+        invalidate()
+      },
+      () => {
+        if (!disposed && item === selected)
+          $('#result-total').textContent = 'Interior unavailable. Select again to retry.'
+      },
+    )
+  }
+  function choose(item, focus = true, via) {
+    clearTimeout(preview)
+    refit = null
+    passage = via
     selected = s.selected = item
+    if (item?.level && !atlas.interiors.ready(item.level)) {
+      // Typing can briefly select several buildings. A direct trip still
+      // requests the final destination right away.
+      if (input.value) preview = setTimeout(() => previewFloor(item), 180)
+      else previewFloor(item)
+    }
     if (item && focus) {
       s.level = item.level || null
       s.x = item.x
       s.z = item.z
-      if (item.level) {
+      if (via && s.scale > 5) {
+        // Keep the zoom and look into the new corridor with the return
+        // arrow still within reach, even on a short screen.
+        refit = (height, offset) => {
+          s.x = via.x + (13 + via.s * Math.max(0, s.w - 210) * 0.27) / s.scale
+          s.z = via.z + (offset + via.c * height * 0.27) / s.scale
+        }
+      } else if (item.level) {
         const plan = atlas.indoors[item.level],
           coords = [...plan.halls, ...plan.rooms.map((r) => r.p)].flat(2)
         const xs = coords.map((a) => a[0]),
@@ -131,22 +190,25 @@ export function directory(panel, { game, atlas, chart, go, mark, pin, initial, v
             const zExtent = 2 * Math.max(...ring.map(([, z]) => Math.abs(z - s.z)))
             s.scale = clamp(Math.min((s.w - 91) / xExtent, (s.h - 181) / zExtent) * 0.82, 5.3, 24)
           } else s.scale = clamp(Math.min(s.w, s.h * 0.86) / 55.86, 5.3, 16)
+          s.z += 17 / s.scale
         } else {
-          // Leave the inter-building arrows clear of the floor switcher,
-          // zoom controls and destination card, including on small screens.
-          const short = s.h < 400,
-            margin = short ? 170 : 207
-          s.scale = clamp(Math.min((s.w - 113) / (w + 4), (s.h - margin) / (d + 4)), 0.39, 22)
-          s.x = x0 + w / 2 + 13 / s.scale
-          s.z = z0 + d / 2 + (short ? 3 : 5) / s.scale
+          // Keep the arrows clear of the controls and card after rotation.
+          // A manual pan or zoom takes precedence over this initial framing.
+          refit = (height, offset) => {
+            s.scale = clamp(Math.min((s.w - 127) / (w + 4), height / (d + 4)), 0.39, 22)
+            s.x = x0 + w / 2 + 19 / s.scale
+            s.z = z0 + d / 2 + offset / s.scale
+          }
         }
-      } else s.scale = Math.max(s.scale > 4.5 ? 1.67 : s.scale, 1.65)
-      s.z += 17 / s.scale
+      } else {
+        s.scale = Math.max(s.scale > 4.5 ? 1.67 : s.scale, 1.65)
+        s.z += 17 / s.scale
+      }
     }
     floorHead()
     drawCard()
-    for (const node of list.querySelectorAll('[data-n]'))
-      node.classList.toggle('chosen', results[+node.dataset.n] === selected)
+    fitMap()
+    updateRows()
     invalidate()
   }
   function campus() {
@@ -160,19 +222,34 @@ export function directory(panel, { game, atlas, chart, go, mark, pin, initial, v
     input.value = ''
     rows()
   }
-  function showBuilding(zone, lvl) {
+  function showBuilding(zone, lvl, via) {
     filter = zone.code
     tab = 'rooms'
     input.value = ''
-    choose(atlas.index.get('floor/' + (lvl || zone.level)))
+    choose(atlas.index.get('floor/' + (lvl || zone.level)), true, via)
     rows()
+  }
+  // Search previews the first match. Activating that row travels, while
+  // activating another row previews it. Building rows always show floors.
+  function updateRows() {
+    for (const button of list.querySelectorAll('[data-pick]')) {
+      const item = results[+button.dataset.pick]
+      const chosen = item === selected
+      const row = button.parentElement
+      if (button.title && row.classList.contains('chosen') === chosen) continue
+      row.classList.toggle('chosen', chosen)
+      const action = item.kind === 'building' ? 'Show floors in' : chosen ? 'Travel to' : 'Preview'
+      button.title = action + ' ' + item.title
+      button.setAttribute('aria-label', button.title + ', ' + button.querySelector('small').textContent)
+    }
   }
   function rows() {
     const q = input.value.trim()
+    if (!q) beforeSearch = null
     const set = q
       ? undefined
       : tab === 'point'
-        ? atlas.scenes
+        ? atlas.places
         : tab === 'buildings'
           ? atlas.buildings
           : filter
@@ -201,8 +278,8 @@ export function directory(panel, { game, atlas, chart, go, mark, pin, initial, v
           a.kind === 'room' && a.code !== a.title.split(' ')[0]
             ? a.subtitle.replace(/Level \d+/, a.code)
             : a.subtitle
-        return `<div data-n="${i}" class="map-row ${a === selected ? 'chosen' : ''}">
-        <button data-pick="${i}" class="pick"><span class="cell-icon">${icon(typeIcon[a.kind])}</span><span><b>${safe(a.title)}</b><small>${safe(sub)}</small></span></button>
+        return `<div data-n="${i}" class="map-row${a.kind === 'building' ? ' building-row' : ''}">
+        <button data-pick="${i}" class="pick"><span class="cell-icon">${icon(typeIcon[a.kind])}</span><span><b>${safe(a.title)}</b><small>${safe(sub)}</small></span><span aria-hidden="true" class="pick-action">${a.kind === 'building' ? 'Floors' : 'Go'}</span></button>
         <button class="quick" data-jump="${i}" title="Travel to ${safe(a.title)}" aria-label="Travel to ${safe(a.title)}">${icon('open')}</button>
       </div>`
       })
@@ -212,8 +289,12 @@ export function directory(panel, { game, atlas, chart, go, mark, pin, initial, v
       (rows ||
         `<div class="none"><strong>No matches</strong><p>Try a building code or room number, like WMC or 3182.</p></div>`)
     list.scrollTop = 0
-    if (q && results.length) choose(results[0])
-    else if (q) choose(null)
+    if (!q) updateRows()
+    else if (results.length) choose(results[0])
+    else {
+      if (beforeSearch) Object.assign(s, beforeSearch)
+      choose(null)
+    }
   }
   list.addEventListener('click', (e) => {
     const jump = e.target.closest('[data-jump]'),
@@ -249,12 +330,23 @@ export function directory(panel, { game, atlas, chart, go, mark, pin, initial, v
       tab = key
       rows()
     }
-  input.addEventListener('input', rows)
+  function updateSearch() {
+    // Previewing a result changes the visible floor and the travel target.
+    // Clearing the query must restore the map that was being browsed.
+    if (input.value.trim()) {
+      beforeSearch ??= { level: s.level, x: s.x, z: s.z, scale: s.scale }
+    } else {
+      if (beforeSearch) Object.assign(s, beforeSearch)
+      choose(null)
+    }
+    rows()
+  }
+  input.addEventListener('input', updateSearch)
   input.addEventListener('keydown', (e) => {
     if (!results.length) return
     if (e.key === 'Enter') {
       e.preventDefault()
-      go(selected || results[0])
+      if (selected) go(selected)
       return
     }
     if (!['ArrowDown', 'ArrowUp'].includes(e.key)) return
@@ -266,102 +358,68 @@ export function directory(panel, { game, atlas, chart, go, mark, pin, initial, v
   })
   $('#clear-finder').onclick = () => {
     input.value = ''
-    rows()
+    updateSearch()
     input.focus()
   }
   $('.building-back').onclick = campus
   floors.onchange = () => showBuilding(atlas.byCode[floors.value.split('-')[0]], floors.value)
-  $('#zoom-in').onclick = () => setScale(s.scale * 1.6)
-  $('#zoom-out').onclick = () => setScale(s.scale / 1.6)
+  $('#zoom-in').onclick = () => zoom(1.6)
+  $('#zoom-out').onclick = () => zoom(1 / 1.6)
   $('#here').onclick = () => {
-    choose(null)
+    input.value = ''
+    filter = p.plan?.code || null
+    tab = p.level ? 'rooms' : 'point'
     s.x = p.x
     s.z = p.z
     s.level = p.level
     s.scale = p.plan ? 8 : 2.35
-    floorHead()
-    invalidate()
+    choose(null)
+    rows()
   }
-  canvas.addEventListener(
-    'wheel',
-    (e) => {
-      const rect = canvas.getBoundingClientRect()
-      e.preventDefault()
-      setScale(
-        s.scale * Math.exp(clamp(-e.deltaY * 0.00226, -0.54, 0.54)),
-        e.clientX - rect.left,
-        e.clientY - rect.top,
-      )
+  const zoom = mapInput(canvas, s, {
+    limitScale: (value) => clamp(value, s.level ? 0.39 : 0.225, s.level ? 39 : 9.5),
+    change() {
+      refit = null
+      constrain()
+      invalidate()
     },
-    { passive: false },
-  )
-  const points = new Map()
-  let moved = 0,
-    gap = 0
-  const pinch = () => {
-    let [a, b] = [...points.values()]
-    return Math.hypot(a.x - b.x, a.y - b.y)
-  }
-  canvas.onpointerdown = (e) => {
-    canvas.setPointerCapture(e.pointerId)
-    points.set(e.pointerId, { x: e.clientX, y: e.clientY })
-    if (points.size === 2) gap = pinch()
-    moved = points.size === 1 ? 0 : 15
-  }
-  canvas.onpointermove = (e) => {
-    const pt = points.get(e.pointerId)
-    if (!pt) return
-    const x = e.clientX - pt.x,
-      z = e.clientY - pt.y
-    pt.x = e.clientX
-    pt.y = e.clientY
-    if (points.size === 2) {
-      const d = pinch()
-      if (gap > 5) setScale((s.scale * d) / gap)
-      gap = d
-      return
-    }
-    s.x -= x / s.scale
-    s.z -= z / s.scale
-    moved += Math.abs(x) + Math.abs(z)
-    constrain()
-    invalidate()
-  }
-  canvas.onpointerup = (e) => {
-    const rect = canvas.getBoundingClientRect()
-    if (moved < 7 && points.has(e.pointerId)) {
-      const a = chart.hit(s, e.clientX - rect.left, e.clientY - rect.top)
+    pick(x, y) {
+      const a = chart.hit(s, x, y)
       if (a?.kind === 'passage') {
-        const { level, code, point, s: dx, c: dz } = a.peer,
-          scale = s.scale
-        showBuilding(atlas.byCode[code], level)
-        if (scale > 5) {
-          s.scale = scale
-          s.x = point.x + (dx * s.w * 0.213) / scale
-          s.z = point.z + (dz * s.h * 0.197 + 17) / scale
-          choose(null)
-        }
+        const door = a.peer
+        showBuilding(atlas.byCode[door.code], door.level, door)
+      } else if (transportLift.stops.includes(a)) {
+        // The stops occupy the same pixel. Offer every level before travel.
+        const current = transportLift.stops.includes(selected) ? selected : transportStopAt(p)
+        input.value = 'TC Elevator'
+        updateSearch()
+        if (current) choose(current, false)
       } else if (a?.kind === 'building') showBuilding(a)
-      else choose(a || null, false)
-    }
-    points.delete(e.pointerId)
-  }
-  canvas.onpointercancel = (e) => points.delete(e.pointerId)
+      else {
+        const target = game.mapPin(a)
+        choose(target || null, target?.offset > 1)
+      }
+    },
+  })
   resize()
   campus()
-  if (p.level) showBuilding(atlas.byCode[p.level.split('-')[0]], p.level)
-  else if (pin) choose(pin)
+  if (initial === 'map' && pin) {
+    if (pin.level) showBuilding(atlas.byCode[pin.level.split('-')[0]], pin.level)
+    choose(pin)
+  } else if (p.level) showBuilding(atlas.byCode[p.level.split('-')[0]], p.level)
   if (initial === 'room') {
     tab = 'rooms'
     filter = null
     rows()
     input.focus({ preventScroll: true })
-  } else if (initial !== 'levels' && innerWidth > 820 && matchMedia('(pointer:fine)').matches)
+  } else if (initial !== 'levels' && matchMedia('(pointer:fine)').matches)
     input.focus({ preventScroll: true })
   const observer = new ResizeObserver(resize)
   observer.observe(canvas)
   return {
     dispose() {
+      disposed = true
+      clearTimeout(preview)
       observer.disconnect()
       cancelAnimationFrame(render)
     },

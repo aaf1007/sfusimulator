@@ -1,5 +1,6 @@
-import { box, slab, wall, stair, sign, PI, beam, metal, glass, tint, spot } from './kit.js'
-import { block, floor, terrain } from './space.js'
+import { ExtrudeGeometry, Shape } from 'three'
+import { box, slab, wall, stair, sign, PI, beam, metal, glass, polygon, shape } from './kit.js'
+import { block, inPolygon, lowCeiling, overhang, railBarrier, terrain, walkSurface } from './space.js'
 import { bench, bin, deciduous, flowers, hedge } from './garden.js'
 import { entry } from './mall.js'
 
@@ -21,9 +22,12 @@ function glazedWing(x1, x2, z1, z2, base, height, levels) {
   wall(x, 0.5 * (base + top), z, w, top - base, d, 0x425263, 'glass')
   for (let i = 0; i <= levels; i++) {
     const h = base + i * height
-    box(x, h + 0.176, z, w + 0.704, 0.642, d + 0.636, concrete)
-    box(x, h - 0.199, z, w + 0.59, 0.109, d + 0.535, shade)
-    box(x, h + 0.486, z, w + 0.748, 0.071, d + 0.675, coping)
+    // The foundation projects beyond the glazing, from ankle height in
+    // the arcade to above head height on the downhill side.
+    const band = i === 0 ? wall : box
+    band(x, h + 0.176, z, w + 0.704, 0.642, d + 0.636, concrete)
+    band(x, h - 0.199, z, w + 0.59, 0.109, d + 0.535, shade)
+    band(x, h + 0.486, z, w + 0.748, 0.071, d + 0.675, coping)
     if (i === levels) continue
     for (let s of [-1, 1]) {
       box(x, h + height - 0.694, z + s * (d / 2 + 0.04), w, 0.086, 0.129, frame, 'plain')
@@ -49,7 +53,15 @@ function glazedWing(x1, x2, z1, z2, base, height, levels) {
           'plain',
         )
         if (j % 4 === 0 || j === n)
-          box(x + a * 1.001, (base + top) / 2, z + b * 1.002, 0.413, top - base + 0.246, 0.437, concrete)
+          wall(
+            x + a * 1.001,
+            (base + top) / 2,
+            z + b * 1.002,
+            0.413,
+            top - base + 0.246,
+            0.437,
+            concrete,
+          )
       }
     }
   }
@@ -97,7 +109,10 @@ function skylight(x, z, w, d, sill, peak) {
 }
 function guard(x, z, w, d) {
   const long = w > d
-  wall(x, main + 0.315, z, w, 0.78, d, concrete)
+  // Keep the cap and its narrower handrail one obstacle. Separate
+  // colliders let the player's feet catch on a sliver of the cap.
+  block(x, main + 0.512, z, w, 1.174, d)
+  box(x, main + 0.315, z, w, 0.78, d, concrete)
   box(x, main + 0.718, z, w + 0.05, 0.079, d + 0.05, coping)
   box(x, main + 1.055, z, long ? w : 0.091, 0.088, long ? 0.091 : d, metal, 'plain')
   const len = Math.max(w, d),
@@ -107,30 +122,243 @@ function guard(x, z, w, d) {
     box(x + (long ? u : 0), main + 0.863, z + (long ? 0 : u), 0.044, 0.367, 0.044, metal, 'plain')
   }
 }
-function flight(x, z, dir, run, width) {
-  const top = main,
-    bottom = lower
-  stair(x, z, dir > 0 ? bottom : top, dir > 0 ? top : bottom, run, width, 'x', 21, concrete)
-  const h = Math.hypot(run, top - bottom),
-    rot = dir * Math.atan((top - bottom) / run)
-  for (let s of [-1, 1]) {
-    const vz = z + s * (width * 0.5 - 0.08)
-    for (let i = 0; i < 12; i++)
-      block(
-        x + dir * ((i + 0.5) / 12 - 0.5) * run,
-        bottom - 0.743 + ((top - bottom) * (i + 0.5)) / 12,
-        vz,
-        run / 12,
-        3.12,
-        0.084,
-      )
-    box(x, (top + bottom) * 0.5 - 0.143, vz, 0.96 * h, 0.573, 0.176, concrete, 'stone', 0, 0, rot)
-    box(x, (top + bottom) * 0.5 + 0.928, vz, h + 0.263, 0.062, 0.062, metal, 'plain', 0, 0, rot)
-    for (let i = -3; i <= 3; i++) {
-      let u = x + (dir * run * i) / 6,
-        y = (top + bottom) * 0.5 + ((top - bottom) * i) / 6
-      wall(u, y + 0.423, vz, 0.061, 1.004, 0.071, frame, 'plain')
+// The southeast stair curves out from the upper walk towards the south
+// corridor. One radial slice forms each tread, including the lowest one.
+function courtyardSteps() {
+  const cx = -395.48,
+    cz = 2.62
+  const inner = 10.14,
+    outer = 12.57
+  const start = 0.277,
+    end = 0.94
+  const steps = 21,
+    angle = (end - start) / steps,
+    rise = (main - lower) / steps
+  function point(radius, i) {
+    const a = start + i * angle
+    return [cx + radius * Math.sin(a), cz + radius * Math.cos(a)]
+  }
+
+  // A narrow rectangular tread leaves cracks on the outer curve.
+  // Reuse one wedge and turn it about the centre of the flight.
+  const outline = new Shape()
+  outline.moveTo(0, -inner)
+  outline.lineTo(0, -outer)
+  for (const r of [outer, inner]) outline.lineTo(r * Math.sin(angle), -r * Math.cos(angle))
+  outline.closePath()
+  const wedge = new ExtrudeGeometry(outline, { depth: 1, bevelEnabled: false })
+  wedge.rotateX(-PI / 2)
+  for (let i = 0; i < steps; i++) {
+    const a = start + i * angle,
+      top = lower + rise * (i + 1)
+    shape(wedge, cx, lower - 0.03, cz, 1, top - lower + 0.03, 1, concrete, 'stone', a)
+    const [x, z] = point((inner + outer) / 2, i)
+    box(x, top - 0.043, z, 0.017, 0.048, outer - inner, 0x776b5f, 'plain', a)
+  }
+
+  const north = [point(inner, steps), [-386.41, 7.2], [-380.99, 7.2]]
+  const south = [point(outer, steps), [-384.54, 10.59], [-380.99, 10.59]]
+  const landing = [[...north, ...south.slice().reverse()]]
+  polygon(landing, main, concrete, 'stone', main - lower + 0.03)
+  walkSurface(-387.25, 11, 12.64, 8.1, (x, z) => {
+    const dx = x - cx,
+      dz = z - cz
+    const a = Math.atan2(dx, dz)
+    if (a > end) return inPolygon(x, z, landing) ? main : -Infinity
+    const r = Math.hypot(dx, dz)
+    if (a < start || r < inner || r > outer) return -Infinity
+    return lower + Math.min(steps, 1 + Math.floor((a - start) / angle)) * rise
+  })
+
+  // Continue the cheek walls up to the handrails so neither a pedestrian
+  // nor a camera on the lower path can enter the solid stair foundation.
+  function edge([x, z], [u, v], y, h, post) {
+    const length = Math.hypot(u - x, v - z)
+    const mid = (y + h) / 2
+    const heading = Math.atan2(u - x, v - z)
+    block(
+      (x + u) / 2,
+      (lower + mid + 1) / 2,
+      (z + v) / 2,
+      0.144,
+      mid + 1.06 - lower,
+      length + 0.02,
+      heading,
+    )
+    box(
+      (x + u) / 2,
+      mid + 0.081,
+      (z + v) / 2,
+      0.172,
+      0.42,
+      Math.hypot(length, h - y) + 0.025,
+      coping,
+      'stone',
+      heading,
+      -Math.atan2(h - y, length),
+    )
+    for (const offset of [0.62, 0.99])
+      beam([x, y + offset, z], [u, h + offset, v], offset === 0.99 ? 0.049 : 0.022, metal)
+    if (post) beam([x, y + 0.25, z], [x, y + 1, z], 0.034, frame)
+  }
+  for (const [radius, side] of [
+    [inner, north],
+    [outer, south],
+  ]) {
+    for (let i = 0; i < steps; i++) {
+      const y = lower + i * rise
+      edge(point(radius, i), point(radius, i + 1), y, y + rise, i % 3 === 0)
     }
+    for (let i = 1; i < side.length; i++) {
+      const [x, z] = side[i - 1],
+        [u, v] = side[i]
+      const count = Math.ceil(Math.hypot(u - x, v - z) / 1.44)
+      const at = (j) => [x + ((u - x) * j) / count, z + ((v - z) * j) / count]
+      for (let j = 0; j < count; j++) edge(at(j), at(j + 1), main, main, true)
+    }
+  }
+}
+// Both sides of the open courtyard continue under the upper arcade.
+// Leave the walk clear between the glazing and the concrete gym fins.
+function corridorBays(west, east) {
+  const length = east - west,
+    centre = (west + east) / 2
+  slab(centre, lower, 16.05, length, 3.7, 0xb6b0a3, 'tile')
+  wall(centre, lower + 1.39, 14.15, length, 2.82, 0.64, shade)
+  box(centre, lower + 0.187, 14.49, length, 0.374, 0.056, concrete)
+  box(centre, lower + 2.49, 14.51, length, 0.592, 0.09, concrete)
+  box(centre, lower + 0.004, 14.775, length, 0.009, 0.191, 0x8f5c46, 'plain')
+  for (let i = 0; i < 9; i++) {
+    const x = west + ((i + 0.5) * length) / 9
+    box(x, lower + 1.29, 14.487, 5.86, 1.76, 0.042, 0x46565b, 'glass')
+    for (let j = -2; j <= 2; j++)
+      box(x + j * 1.47, lower + 1.29, 14.52, 0.062, 1.79, 0.052, frame, 'plain')
+    box(x, lower + 2.717, 15.52, 1.83, 0.106, 0.37, frame, 'plain')
+    box(x, lower + 2.65, 15.52, 1.72, 0.041, 0.29, 0xfff0c9, 'lit')
+  }
+}
+
+function southCorridor() {
+  const west = -462.06
+  corridorBays(west, -405.81)
+  corridorBays(-380.99, -326.47)
+  wall(west + 0.165, lower + 1.39, 16.05, 0.33, 2.82, 3.7, concrete)
+  sign('←   Parkade', west + 0.338, lower + 1.644, 15.55, 1.98, 0.386, PI / 2, '#303536')
+  sign('Courtyard   →', -459.39, lower + 1.643, 14.566, 2.29, 0.386, 0, '#303536')
+  wall(-457.118, lower + 1.39, 17.19, 1.41, 2.82, 1.47, concrete)
+  for (const x of [-457.26, -406.54, -379.8, -349.5, -328.4]) {
+    wall(x, lower + 2.527, 15.52, 0.117, 0.506, 2.11, frame, 'plain')
+    const east = x < -405 ? 'Courtyard   ↑' : 'TC elevator   ↑'
+    const westbound = x < -450 ? '←   Parkade' : x < -405 ? 'Parkade   ↑' : 'Courtyard   ↑'
+    sign(east, x - 0.064, lower + 2.504, 15.52, 1.94, 0.312, -PI / 2, '#303536')
+    sign(westbound, x + 0.064, lower + 2.504, 15.52, 1.94, 0.312, PI / 2, '#303536')
+  }
+}
+// The spring aerial shows the paving and benches. In the autumn flight
+// a pitched white cover spans this square. The court stays open below it.
+function courtShelter() {
+  const cx = -394.58,
+    cz = 0.207,
+    span = 9.25
+  const eave = lower + 2.75,
+    ridge = lower + 4.58
+  const pitch = Math.atan2(ridge - eave, span / 2)
+  const slope = Math.hypot(span / 2, ridge - eave)
+  const aluminium = 0xabaaa3
+  for (const side of [-1, 1]) {
+    const z = cz + (side * span) / 2
+    box(
+      cx,
+      (eave + ridge) / 2,
+      (cz + z) / 2,
+      span + 0.17,
+      0.071,
+      slope + 0.08,
+      0xe6e3d9,
+      'plain',
+      0,
+      side * pitch,
+    )
+    box(cx, eave - 0.116, z, span + 0.163, 0.251, 0.098, 0xe5dfcf, 'plain')
+    box(cx, eave - 0.232, z, span + 0.167, 0.041, 0.107, 0x9c4434, 'plain')
+    for (let i = 0; i <= 3; i++) {
+      const x = cx + (i / 3 - 0.5) * span
+      wall(x, (lower + eave) / 2, z, 0.098, eave - lower, 0.098, aluminium, 'plain')
+      wall(x, lower + 0.114, z, 0.294, 0.228, 0.32, frame, 'plain')
+      beam([x, eave - 0.03, z], [x, ridge - 0.08, cz], 0.077, aluminium)
+      const brace = eave - 0.49
+      beam([x, brace, z], [x, brace + 0.86, z - side * 1.19], 0.039, frame)
+      // Follow the brace up from the post. A full-length box would
+      // block jumps where the diagonal is well above head height.
+      for (let j = 0; j < 6; j++) {
+        const t = (j + 0.5) / 6
+        lowCeiling(x, brace + t * 0.86, z - side * t * 1.19, 0.078, 0.86 / 6 + 0.078, 1.19 / 6 + 0.078)
+      }
+    }
+    // Subdivide the sloping underside for the trailing camera.
+    for (let i = 0; i < 10; i++) {
+      const h = eave + ((ridge - eave) * i) / 10
+      overhang(cx, h - 0.027, z - (side * (i + 0.5) * span) / 20, span + 0.17, 0.115, span / 20)
+    }
+    lowCeiling(cx, eave - 0.12, z, span + 0.17, 0.265, 0.107)
+    bench(cx + side * 1.94, lower, cz - side * 1.31, (-side * PI) / 2, 3.77, true)
+  }
+  box(cx, ridge, cz, span + 0.18, 0.106, 0.139, 0xe9e3d7, 'plain')
+}
+
+// A low brick seat wall curves around the planting at the foot of the stair.
+function courtBed() {
+  const rim = [
+    [-397.61, 12.35],
+    [-396.99, 11.16],
+    [-396.12, 10.04],
+    [-395, 9.06],
+    [-393.72, 8.2],
+    [-392.31, 7.53],
+    [-390.77, 7.08],
+    [-389.12, 6.84],
+    [-387.78, 6.77],
+    [-387.7, 8.05],
+    [-388.44, 9.29],
+    [-389.49, 10.34],
+    [-390.7, 11.23],
+    [-392.07, 11.95],
+    [-393.64, 12.46],
+    [-395.14, 12.68],
+    [-396.47, 12.56],
+  ]
+  const height = lower + 0.478
+  const base = [rim]
+  polygon(base, height, 0xac674a, 'plain', 0.495)
+  walkSurface(-392.64, 9.73, 10.26, 6.15, (x, z) => (inPolygon(x, z, base) ? height : -Infinity))
+  const soil = [
+    [-396.86, 12.39],
+    [-394.97, 10.99],
+    [-393.4, 10.63],
+    [-392.14, 10.1],
+    [-390.9, 9.23],
+    [-390.03, 8.2],
+    [-389.44, 6.9],
+    ...rim.slice(8),
+  ]
+  polygon([soil], height + 0.021, 0x493526, 'soil')
+  for (let i = 0; i < rim.length; i++) {
+    const [x, z] = rim[i],
+      [u, v] = rim[(i + 1) % rim.length]
+    const a = Math.atan2(u - x, v - z)
+    const length = Math.hypot(u - x, v - z)
+    wall((x + u) / 2, height - 0.231, (z + v) / 2, 0.172, 0.532, length + 0.057, 0x8c5140, 'plain', a)
+    box((x + u) / 2, height + 0.022, (z + v) / 2, 0.237, 0.081, length + 0.066, coping, 'stone', a)
+  }
+  for (const [x, z] of [
+    [-394.61, 11.8],
+    [-393.31, 11.49],
+    [-391.98, 10.97],
+    [-390.79, 10.19],
+    [-389.79, 9.25],
+    [-388.96, 8.17],
+  ]) {
+    flowers(x, height - 0.108, z, 1.15, 1.04, 8)
   }
 }
 function courtyard() {
@@ -139,18 +367,15 @@ function courtyard() {
   for (let s of [-1, 1]) {
     const east = s === 1,
       x = east ? -381 : -405.8
-    wall(x + s * 0.587, lower + 1.52, 4, 1.18, 3.221, 27.81, concrete)
-    const z = east ? 10.58 : 15.04
-    flight(x - s * 3.725, z, s, 7.45, 3.44)
-    const d = z - 1.86 + 9.95
-    guard(x + s * 0.12, -9.95 + d / 2, 0.38, d)
-    if (east) guard(x + 0.11, 15.21, 0.38, 5.32)
-    else guard(x - 0.11, 17.48, 0.38, 0.778)
-    // A row of small planting beds flanks the long lantern.
+    wall(x + s * 0.587, lower + 1.52, 2.2825, 1.18, 3.221, 24.375, concrete)
+    if (east) {
+      courtyardSteps()
+      guard(-380.88, -1.375, 0.38, 17.15)
+      guard(-380.89, 14.248, 0.38, 7.315)
+    } else guard(-405.92, 3.95, 0.38, 27.8)
     for (let i = 0; i < (east ? 2 : 4); i++) {
-      const x = -394.65 + 6.92 * s,
-        z = -4.09 + i * 5.519
-      if (s < 0 && i === 3 && z > 12) continue
+      const x = east ? -386.67 : -400.78,
+        z = -4.14 + i * 5.57
       wall(x, lower + 0.228, z, 2.07, 0.469, 2.07, concrete)
       box(x, lower + 0.472, z, 2.16, 0.077, 2.16, coping)
       flowers(x, lower + 0.506, z, 1.876, 1.876, 18)
@@ -164,19 +389,20 @@ function courtyard() {
     }
   }
   guard(-393.4, -10.158, 24.993, 0.366)
-  skylight(-394.58, 0.207, 9.47, 9.15, -7.59, -4.81)
-  box(-394.58, lower + 0.472, 0.207, 9.57, 0.981, 9.262, 0x414a4a, 'glass')
-  block(-394.58, lower + 0.447, 0.207, 9.57, 0.93, 9.259)
-  for (let i of [-1, 1]) bench(-394.58, lower, 0.207 + i * 5.414, i === 1 ? 0 : PI, 6.9, true)
+  courtShelter()
+  courtBed()
+  bench(-402.27, lower, -1.91, PI / 2, 2.17, true)
+  bench(-401.85, lower, 10.24, PI / 2, 2.05, true)
   wall(-393.4, lower + 1.493, -10.09, 24.9, 3.179, 0.41, 0x304552, 'glass')
   for (let i = -7; i <= 7; i++)
     box(-393.4 + i * 1.702, lower + 1.43, -9.816, 0.085, 2.939, 0.131, frame, 'plain')
   entry('WMC-02', 'West Mall Centre   /   2000', -394.49, lower, -9.61, 0, 2)
   bin(-384.78, lower, -8.72)
-  // Drainage and contrasting paving around the lower landing.
-  for (let t of [-1, 1]) {
-    box(-394.58 + t * 5.283, lower + 0.009, 0.208, 0.088, 0.018, 10.53, shade, 'plain')
-    box(-394.58, lower + 0.009, 0.208 + t * 5.254, 10.544, 0.018, 0.085, shade, 'plain')
+  // Bands of red brick subdivide the paving on the lower level.
+  for (let i = 0; i < 9; i++) {
+    const x = -404.72 + i * 2.812
+    box(x, lower + 0.003, 1.66, 0.242, 0.008, 22.41, 0x9a5d48, 'plain')
+    box(-393.39, lower + 0.004, -8.41 + i * 2.779, 24.56, 0.009, 0.235, 0x9a5d48, 'plain')
   }
 }
 function arcade(x1, x2, z, depth, s) {
@@ -193,8 +419,10 @@ function arcade(x1, x2, z, depth, s) {
     wall(u, -4.452, z + s * (depth * 0.5 - 0.344), 0.4, 3.155, 0.38, concrete)
     box(u, -5.851, z + s * (depth * 0.5 - 0.344), 0.469, 0.383, 0.457, shade)
     if (j % 4 === 1) {
-      bench(u + 1.942, main, z + s * (depth * 0.5 - 0.624), s > 0 ? PI : 0, 2.612, true)
-      bin(u - 0.638, main, z + s * (depth * 0.5 - 0.588))
+      // The gym's concrete fins project into the south arcade.
+      const row = s > 0 ? z + 0.26 : z - depth / 2 + 0.624
+      bench(u + 1.942, main, row, s > 0 ? PI : 0, 2.612, true)
+      bin(u - 0.638, main, row + s * 0.036)
     }
   }
 }
@@ -229,7 +457,10 @@ function north() {
   slab(at, lower, -50.34, 5.624, 3.068, concrete)
   for (let side of [-1, 1]) {
     const x = at + side * 2.475
-    beam([x, y + 0.95, z - run / 2], [x, lower + 0.95, z + run / 2], 0.044, metal)
+    const start = [x, y + 0.95, z - run / 2],
+      end = [x, lower + 0.95, z + run / 2]
+    beam(start, end, 0.044, metal)
+    railBarrier(start, end, 0.088)
     for (let i = 0; i <= 9; i++)
       box(
         x,
@@ -296,19 +527,27 @@ function north() {
 export function westCentre() {
   const west = -405.8,
     east = -381
-  for (const [left, right] of [
-    [-468.23, west],
-    [east, -326.15],
+  // Two exterior stairs at the west portal descend to the parkade walks.
+  for (const [left, right, depth = 35.8] of [
+    [-468.23, -465.46],
+    [-465.46, -462.06, 19.2],
+    [-462.06, -458.51],
+    [-458.51, west, 36.86],
+    [east, -326.15, 36.86],
   ]) {
     const x = (left + right) / 2
-    slab(x, main, 0, right - left, 36.86, concrete, 'tile', 0.54)
-    box(x, main - 4.913, 0, right - left, 9.42, 36.7, shade)
+    slab(x, main, 0, right - left, depth, concrete, 'tile', 0.54)
+    const south = left >= -462.06 ? 14.2 : depth / 2 - 0.08
+    const north = -depth / 2 + 0.08
+    box(x, main - 4.913, (north + south) / 2, right - left, 9.42, south - north, shade)
   }
+  southCorridor()
   slab(-393.4, main, -14.164, 24.81, 8.392, concrete, 'tile')
   slab(-393.4, lower, -10.655, 24.81, 2.165, concrete, 'tile')
   for (const [start, end] of [
     [-458.51, -409.263],
-    [-377.148, -327.49],
+    // Leave the return walk around the columns clear at the Rotunda.
+    [-377.148, -328.56],
   ]) {
     const x = (start + end) * 0.5
     glazedWing(start, end, -12.433, 12.742, main - 0.232, 3.65, 1)
@@ -336,13 +575,19 @@ export function westCentre() {
     )
   }
   north()
+  // Protect the exposed edge behind the arcade columns. The courtyard
+  // interrupts the wings, but its north walk continues at the same level.
+  guard(-392.33, -18.495, 132.36, 0.34)
+  guard(-458.42, -18.16, 0.19, 0.77)
+  guard(-458.42, 18.05, 0.19, 0.55)
+  guard(-457.77, 18.27, 1.52, 0.19)
   arcade(-459.8, -326.19, -15.76, 5.69, -1)
   for (let x of [-451.25, -438.3, -352.79, -339.21]) {
     const west = x < -400
     if (x === -438.3 || x === -339.21)
       entry('WMC-03', 'West Mall Centre   /   3000', x, main, -12.848, PI, 2)
     else {
-      box(x, -3.941, -12.741, 5.11, 2.67, 0.276, 0x353c43, 'plain')
+      wall(x, -3.941, -12.741, 5.11, 2.67, 0.276, 0x353c43, 'plain')
       sign('WEST MALL CENTRE', x, -3.668, -12.917, 4.95, 0.747, PI, '#2f3639')
       sign(
         west ? '←   3500     •     WEST' : 'EAST     •     3200   →',
@@ -358,11 +603,16 @@ export function westCentre() {
   }
   for (let q of [-1, 1]) {
     const x = q === 1 ? -322.347 : -463.76
-    box(x, -3.737, 0.143, 0.217, 1.231, 5.817, frame, 'plain')
+    // Both end signs span the covered pedestrian route. Keep the bottom
+    // above a walker's head and let the crossbar stop a jump.
+    const board = main + 2.95
+    wall(x, board, 0.143, 0.217, 1.231, 5.817, frame, 'plain')
     const a = (q * PI) / 2
-    sign('West Mall Centre', x + 0.124 * q, -3.496, 0.143, 5.57, 0.531, a, '#313d40')
-    sign('←   3000     /     2000   →', x + 0.125 * q, -4.028, 0.143, 4.437, 0.395, a, '#313d40')
-    for (let i of [-1, 1]) wall(x, -4.709, 0.143 + 2.75 * i, 0.134, 2.709, 0.144, metal, 'plain')
+    sign('West Mall Centre', x + 0.124 * q, board + 0.241, 0.143, 5.57, 0.531, a, '#313d40')
+    // Both levels open to the north, on opposite sides of the reader at each end.
+    const levels = q > 0 ? '3000    /    2000    ↗' : '↖    3000    /    2000'
+    sign(levels, x + 0.125 * q, board - 0.291, 0.143, 4.437, 0.395, a, '#313d40')
+    for (let i of [-1, 1]) wall(x, main + 1.475, 0.143 + 2.75 * i, 0.134, 2.95, 0.144, metal, 'plain')
   }
   courtyard()
 }

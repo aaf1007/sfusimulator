@@ -176,7 +176,7 @@ function centre(q, coordinates, upper) {
   for (let i = 0; i < 4; i++) weights(-461.87, b, 59.223 + i * 2.821, 8)
   for (let i = 0; i < 24; i++) machine(-464.46 + i * 1.661, m, 61.077, i >= 12)
 }
-function studio(q) {
+function highPerformance(q) {
   polygon(q.p, 0.004, 0xc09b66, 'parquet')
   gymMirror(-434.981, 1.558, 24.469, 10.884, 2.712, 0)
   for (let i = -3; i <= 3; i++)
@@ -186,19 +186,29 @@ function studio(q) {
     box(-434.784, 3.969, z, 11.229, 0.253, 0.463, 0xaaa59b, 'cast')
     for (let j of [-1, 1]) box(-434.784 + 2.782 * j, 3.808, z, 3.129, 0.076, 0.321, 0xffeecd, 'lit')
     if (Math.abs(i) <= 1)
-      for (let j of [-2, -1, 1, 2])
-        box(-434.818 + j * 1.967, 0.021, z, 0.79, 0.026, 1.973, j > 0 ? 0x326b70 : 0x505f87, 'fabric')
+      for (const side of [-1, 1])
+        box(-434.818 + side * 1.53, 0.021, z, 0.79, 0.026, 1.973, side > 0 ? 0x326b70 : 0x505f87, 'fabric')
+  }
+  // Keep a clear centre aisle from the south end to the mirrored wall.
+  for (const side of [-1, 1]) {
+    const x = -434.91 + side * 3.92
+    for (const z of [28.7, 34.64]) {
+      box(x, 0.017, z - 0.7, 2.73, 0.03, 3.53, rubber, 'inside')
+      pressRack(x, 0.03, z)
+      bench(x, 0.03, z - 1.45)
+    }
+    weights(x - side * 0.41, 0, 40.19, 6)
   }
   box(-434.889, 4.212, 32.772, 12.061, 0.314, 17.019, 0xe0dbcd, 'plaster')
 }
 export function fitness(q, coordinates) {
   switch (q.label) {
     case 'Fitness Centre':
-    case 'Fitness mezzanine':
-      centre(q, coordinates, q.label === 'Fitness mezzanine')
+    case 'Fitness Centre · Weights':
+      centre(q, coordinates, q.id === '088')
       break
-    case 'Activity studio':
-      studio(q)
+    case 'High Performance Centre':
+      highPerformance(q)
       break
     default: {
       const [x, z, w, d] = q.box

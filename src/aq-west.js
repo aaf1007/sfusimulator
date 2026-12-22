@@ -1,6 +1,15 @@
 // West stair, looking uphill from Freedom Square. X is the long axis of
 // the mall. The bearings of the landing strips come from the orthophoto.
-import { PI, box, wall, slab, stair, sign, seedFor, spot, beam } from './kit.js'
+import { PI, box, wall, slab, stair, sign, seedFor, spot, beam, handrail } from './kit.js'
+import { block, floor, outdoorRadius } from './space.js'
+import {
+  balconyLevel,
+  galleryCentre,
+  galleryEnd,
+  galleryRail,
+  galleryStart,
+  galleryWidth,
+} from './underpasses.js'
 import { deciduous } from './garden.js'
 import { planter } from './mall-court.js'
 
@@ -12,7 +21,11 @@ const axis = -0.553,
 const first = -4.864,
   terrace = -2.762,
   middle = -0.615,
-  gallery = 2.08
+  gallery = 2.08,
+  balcony = 0.809,
+  stairOffset = 17.587,
+  stairDepth = 4.838,
+  stairEnd = -72.904
 function cover(x1, x2, z1, z2, h, c = 0xcfcac1, m = 'deckTile', thick = 0.346) {
   slab((x1 + x2) / 2, h, (z1 + z2) / 2, x2 - x1, z2 - z1, c, m, thick)
 }
@@ -24,9 +37,12 @@ function run(a, b, y1, y2, n, radius, returns = 0) {
   for (let j = 0; j < n; j++) {
     const x = a + (j + 0.5) * step,
       h = y1 + (j + 1) * rise
-    slab(x, h, axis, step + 0.0015, width, 0xc9c2b8, 'stepStone', 0.372)
-    box(x - step / 2, h - 0.043, axis, 0.016, 0.029, width, 0x8c857d, 'plain')
-    box(x - step / 2 + 0.026, h + 0.002, axis, 0.049, 0.007, width, edge, 'aggregate')
+    // Extend each tread up to its matching return. Filling this triangle
+    // with the bottom landing creates a cliff along the diagonal.
+    const span = returns ? width + 2 * (n - j - 1) * step : width
+    slab(x, h, axis, step + 0.0015, span, 0xc9c2b8, 'stepStone', 0.372)
+    box(x - step / 2, h - 0.043, axis, 0.016, 0.029, span, 0x8c857d, 'plain')
+    box(x - step / 2 + 0.026, h + 0.002, axis, 0.049, 0.007, span, edge, 'aggregate')
     for (let v = spacing; v < width - 0.04; v += spacing) {
       box(x, h + 0.003, axis - radius + v, step, 0.009, 0.018, trim, 'plain')
       box(x - step * 0.5 - 0.005, h - rise * 0.56, axis - radius + v, 0.013, rise, 0.018, trim, 'plain')
@@ -39,7 +55,6 @@ function run(a, b, y1, y2, n, radius, returns = 0) {
       const w = end - (x - step * 0.5)
       slab(end - w * 0.5, h, z, w, 0.001 + step, 0xc9c2b8, 'stepStone', 0.383)
       box(end - w * 0.5, h - 0.042, z + s * step * 0.5, w, 0.036, 0.016, 0x827e75, 'plain')
-      if (j > 0) cover(a, x - step * 0.5, z - step * 0.5, z + step * 0.5, y1)
     }
   }
 }
@@ -53,60 +68,116 @@ function parapet(x, z, w, d, y, h) {
   box(x, y + h - 0.042, z, w + 0.047, 0.099, d + 0.058, edge, 'aggregate')
   box(x, y + h - 0.127, z, w + 0.022, 0.023, d + 0.03, trim, 'plain')
 }
+// The SFU route from Halpern ends at the 2000 corridor under the
+// landing. The open walk above continues to Brown Hall's upper terrace.
+function northLanding(entry) {
+  const z = -69.395
+  cover(-76.5, -70.39, -71.6, -67.19, -6, stone, 'walkStone')
+  wall(-73.45, -5.72, -71.589, 6.06, 12.9, 0.341, bed, 'aggregate')
+  wall(-69.553, -5.72, z, 2.109, 12.9, 4.568, 0x374e50, 'glass')
+  wall(-73.504, -1.914, z, 5.772, 0.328, 4.19, 0xc0bfb5, 'soffit')
+  box(-76.346, -0.812, z, 0.192, 2.868, 4.319, bed, 'aggregate')
+  box(-76.404, -2.19, z, 0.215, 0.118, 4.372, trim, 'plain')
+  for (const side of [-1, 1]) {
+    const jamb = z + side * 2.008
+    box(-73.492, -4.196, jamb, 5.753, 3.642, 0.147, 0xb9b4ab, 'aggregate')
+    box(-73.491, -5.838, jamb, 5.774, 0.332, 0.171, trim, 'aggregate')
+    box(-73.501, -2.203, z + side * 1.215, 4.328, 0.069, 0.169, 0xffefce, 'lit')
+  }
+  const door = entry('AQ-02', 'AQ  /  2000', -70.752, -6, z, -PI / 2, 1)
+  door.landing = [-69.23, -68.72, -PI / 2]
+  door.guideName = 'AQ Halpern'
+  door.foyer = { x: -70.61, z: -68.61, label: 'Halpern', width: 1.01 }
+  door.subtitle = 'Halpern Centre path · AQ 2000'
+
+  cover(-76.385, -70.357, -73.456, -68.514, balcony, 0xbbb7b0, 'walkStone', 0.467)
+  stair(-69.35, -70.519, balcony, gallery, 2.015, 4.012, 'x', 7, stone, 'stepStone')
+  cover(-68.394, -67.864, -72.525, -68.514, gallery, 0xbbb7b0, 'walkStone')
+  parapet(-76.32, -70.981, 0.24, 4.954, balcony, 1.035)
+  parapet(-75.858, -73.331, 0.69, 0.241, balcony, 1.035)
+  parapet(-72.519, -73.331, 0.858, 0.241, balcony, 1.035)
+  parapet(-72.192, -72.884, 0.217, 0.739, balcony, 1.035)
+  parapet(-70.016, -72.425, 4.478, 0.25, balcony, gallery - balcony + 1.035)
+  parapet(-67.979, -70.201, 0.444, 4.388, gallery, 1.035)
+}
+
 function sideGallery(s, entry) {
-  const z = axis + s * 15.694
+  const z = galleryCentre(s)
   // Recess the 2000-level doors under the two side walks. Only the
   // exposed upper terrace and the lower approach use the same plan.
   cover(-95, -89.031, axis + s * 13.83 - 2.981, axis + s * 13.83 + 2.981, -6)
   const portal = axis + s * 13.488
   wall(-88.861, -4.669, axis + s * 14.684, 0.34, 3.536, 7.451, 0x475159, 'glass')
   entry('AQ-02', 'AQ   /   2000', -89.122, -6, portal, -PI / 2, 1)
-  const start = -129.994,
-    end = -89.021,
+  const start = galleryStart,
+    end = galleryEnd,
     len = end - start
-  slab((start + end) * 0.5, -2.688, z, len, 4.365, 0xbdb9b2, 'deckTile', 0.464)
-  box((start + end) * 0.5, -3.069, z, len, 0.178, 4.332, 0xded8cd, 'soffit')
-  for (let v of [13.594, 17.81]) {
-    const q = axis + s * v
+  // Walkers use the whole slab. Keep only the clear strip between the
+  // parapets on the upper grid, so the narrow path under the north rail
+  // still reaches the two western openings beside the Library.
+  const mid = (start + end) / 2
+  slab(mid, balconyLevel, z, len, galleryWidth, 0xbdb9b2, 'deckTile', 0.464, { secondary: true })
+  const halfRail = 0.125
+  floor(mid, z, len, 2 * (galleryRail - halfRail - outdoorRadius), balconyLevel)
+  box((start + end) * 0.5, -3.069, z, len, 0.178, galleryWidth - 0.033, 0xded8cd, 'soffit')
+  for (const q of [z - galleryRail, z + galleryRail]) {
     box((start + end) * 0.5, -2.899, q, len, 0.658, 0.294, stone, 'aggregate')
     box((start + end) * 0.5, -2.504, q, len, 0.131, 0.36, edge, 'aggregate')
-    parapet((start + end) / 2, q, len, 0.219, -2.63, 0.753)
+    // Keep the cap above a full jump, including the motor's toe clearance.
+    parapet(mid, q, len, 2 * halfRail, -2.63, 0.9)
   }
   for (let j = 0; j < 11; j++) {
     const x = start + ((j + 0.115) * len) / 10.85
-    wall(x, -4.561, axis + s * 13.839, 0.494, 2.876, 1.212, 0xbab3a6, 'aggregate')
-    box(x - 0.242, -4.532, axis + s * 13.823, 0.048, 2.732, 1.093, 0xa39c92, 'aggregate')
-    box(x, -3.38, axis + s * 13.833, 0.613, 0.338, 1.477, 0xaba99f, 'aggregate')
-    box(x, -5.945, axis + s * 13.851, 0.58, 0.12, 1.24, trim, 'aggregate')
+    // The last support belongs on the outer edge to clear the AQ doors.
+    const column = axis + s * (j === 10 ? 17.02 : 13.839)
+    wall(x, -4.561, column, 0.494, 2.876, 1.212, 0xbab3a6, 'aggregate')
+    box(x - 0.242, -4.532, column - s * 0.016, 0.048, 2.732, 1.093, 0xa39c92, 'aggregate')
+    box(x, -3.38, column - s * 0.006, 0.613, 0.338, 1.477, 0xaba99f, 'aggregate')
+    box(x, -5.945, column + s * 0.012, 0.58, 0.12, 1.24, trim, 'aggregate')
     if (j % 2 === 0) {
       box(x + 1.14, -3.189, z, 1.583, 0.084, 0.374, 0x62605d, 'plain')
       box(x + 1.14, -3.241, z, 1.447, 0.024, 0.172, 0xfff0d2, 'lit')
     }
-    box(x, -2.219, axis + s * 13.474, 0.025, 0.701, 0.034, 0x958e81, 'plain')
+    box(x, -2.219, z - s * (galleryRail + 0.134), 0.025, 0.701, 0.034, 0x958e81, 'plain')
   }
+  // The north walk ends at the Library overlook. Its opposite number
+  // continues west along the viewing balcony.
+  if (s < 0) parapet(start + 0.11, z, 0.25, galleryWidth, -2.63, 0.9)
   // The raised walk beside the court is a storey lower than the
   // top of the return stairs. Seven risers take it up into the AQ.
-  const balcony = 0.809,
-    wing = axis + s * 43.981
-  wall(-72.367, -5.562, wing, 8.028, 12.184, 47.949, 0xb6ad9c, 'aggregate')
+  const wing = axis + s * 43.981
+  // End the plinth at the south jamb of the Halpern approach.
+  const cut = s < 0 ? 1.22 : 0
+  wall(-72.367, -5.562, wing + cut / 2, 8.028, 12.184, 47.949 - cut, 0xb6ad9c, 'aggregate')
   slab(-73.371, balcony, wing, 6.028, 47.96, 0xbbb7b0, 'walkStone', 0.467)
   stair(-69.35, wing, balcony, gallery, 2.015, 47.959, 'x', 7, stone, 'stepStone')
   slab(-68.129, gallery, wing, 0.53, 47.96, 0xbbb7b0, 'walkStone', 0.346)
   for (let i = 0; i < 6; i++) {
-    const z = axis + s * (24.013 + i * 7.99)
-    box(-76.4, -3.359, z, 0.103, 7.848, 7.927, i % 2 ? 0xa99f91 : 0xb8ad9b, 'aggregate')
-    box(-76.423, -2.992, z, 0.197, 0.278, 7.982, 0x948b7e, 'aggregate')
-    box(-76.409, -2.833, z, 0.203, 0.033, 7.982, trim, 'plain')
+    const inset = i === 5 ? cut : 0
+    const z = axis + s * (24.013 + i * 7.99) + inset / 2
+    box(-76.4, -3.359, z, 0.103, 7.848, 7.927 - inset, i % 2 ? 0xa99f91 : 0xb8ad9b, 'aggregate')
+    box(-76.423, -2.992, z, 0.197, 0.278, 7.982 - inset, 0x948b7e, 'aggregate')
+    box(-76.409, -2.833, z, 0.203, 0.033, 7.982 - inset, trim, 'plain')
   }
   for (let i = 0; i <= 6; i++) {
-    const z = axis + s * (20.018 + i * 7.95)
-    box(-76.547, -3.5, z, 0.519, 8.332, 0.41, bed, 'aggregate')
-    if (s < 0 || i !== 6) box(-76.543, 0.863, z, 0.601, 0.472, 0.594, bed, 'aggregate')
+    const z = axis + s * (20.018 + i * 7.95) + (i === 6 ? cut : 0)
+    wall(-76.547, -3.5, z, 0.519, 8.332, 0.41, bed, 'aggregate')
+    if (s < 0 || i !== 6) wall(-76.543, 0.863, z, 0.601, 0.472, 0.594, bed, 'aggregate')
   }
-  if (s < 0) parapet(-76.32, wing, 0.24, 47.946, balcony, 1.035)
-  else {
+  if (s < 0) {
+    parapet(-76.32, wing, 0.24, 47.946, balcony, 1.035)
+    northLanding(entry)
+  } else {
     parapet(-76.32, 40.572, 0.24, 41.998, balcony, 1.035)
     parapet(-76.32, 67.024, 0.24, 0.798, balcony, 1.035)
+    // Turn the wall back up the south end of the steps. Start the rise
+    // on the landing so a diagonal jump from the gallery stays inside.
+    let left = -76.2
+    for (const [right, rise] of [[-74.3, 0], [-73.2, 1], [-72.1, 2], [-68.26, 3]]) {
+      const height = 1.035 + (gallery - balcony) * rise / 3
+      parapet((left + right) / 2, 67.284, right - left, 0.24, balcony, height)
+      left = right
+    }
   }
   // The last 1.27 m of the transverse stair descends to the balcony.
   for (let i = 0; i < 7; i++) {
@@ -114,24 +185,25 @@ function sideGallery(s, entry) {
     slab(-74.61, gallery - ((gallery - balcony) * i) / 7, v, 3.362, 0.298, stone, 'stepStone', 0.379)
   }
   const a = -81.127,
-    b = -72.904,
-    depth = 4.838
-  const face = axis + s * 17.587
+    b = stairEnd
+  const face = axis + s * stairOffset
   wall(-84.973, -8.352, axis + s * 16.877, 8.157, 10.853, 6.289, 0xa89f91, 'aggregate')
   cover(-89.032, a + 0.018, face - 2.442, face + 2.442, terrace, stone, 'deckTile', 0.553)
-  cover(-89.032, a + 0.018, z - 2.39, z + 2.39, terrace, stone, 'deckTile', 0.518)
+  cover(-89.032, a + 0.018, z - galleryWidth / 2, z + galleryWidth / 2, terrace, stone, 'deckTile', 0.518)
   wall(-87.341, -4.482, axis + s * 18.885, 3.299, 3.058, 2.574, 0xaaa095, 'aggregate')
   parapet(-85.021, axis + s * 19.886, 8.034, 0.237, terrace, 0.945)
+  // These steps rest on solid concrete all the way to the lower court.
+  block((a + b) / 2, (terrace - 7) / 2, face, b - a, terrace + 7, stairDepth)
   for (let i = 0; i < 28; i++) {
     const h = terrace + ((gallery - terrace) * (i + 1)) / 28
     const x = a + ((i + 0.5) * (b - a)) / 28
-    slab(x, h, face, (b - a) / 28 + 0.003, depth, 0xc5bfb5, 'stepStone', h + 7)
-    box(x - 0.144, h - 0.04, face, 0.012, 0.035, depth, 0x8c857d, 'plain')
+    slab(x, h, face, (b - a) / 28 + 0.003, stairDepth, 0xc5bfb5, 'stepStone', h + 7)
+    box(x - 0.144, h - 0.04, face, 0.012, 0.035, stairDepth, 0x8c857d, 'plain')
     box(x, h + 0.007, axis + s * 19.892, (b - a) / 28 + 0.003, 0.206, 0.239, bed, 'aggregate')
     if (i < 16) box(x, -4.641, axis + s * 19.892, (b - a) / 28 + 0.003, 3.935, 0.221, bed, 'aggregate')
   }
   const line = axis + s * 19.852
-  beam([a, terrace + 1.04, line], [b, gallery + 1.04, line], 0.036, 0x4e5354)
+  handrail([a, terrace + 1.04, line], [b, gallery + 1.04, line], 0.036, 0x4e5354)
   for (let i = 0; i <= 7; i++) {
     let x = a + ((b - a) * i) / 7,
       h = terrace + ((gallery - terrace) * i) / 7
@@ -154,7 +226,9 @@ export function westStair(entry) {
   run(-94.432, -91.691, -6, first, 8, 8.221, -89.058)
   cover(-91.692, -89.057, axis - 8.221, axis + 8.221, first)
   run(-89.058, -83.898, first, terrace, 15, 8.221)
-  cover(-83.899, -76.677, axis - 14.947, axis + 14.947, terrace)
+  // Meet the inner edge of both side stairs, including the first riser.
+  const radius = stairOffset - stairDepth / 2
+  cover(-83.899, -76.677, axis - radius, axis + radius, terrace)
   // 2021 plan shows a return on both sides of each set of risers.
   run(-76.679, -72.892, terrace, -1.411, 9, 9.276, -72.81)
   run(-72.892, -71.378, -1.411, middle, 5, 7.992)
@@ -183,7 +257,7 @@ export function westStair(entry) {
     wall(-74.869, -0.433, axis + s * 13.871, 3.761, 5.028, 2.517, 0xada797, 'aggregate')
     cover(
       -76.747,
-      -72.992,
+      stairEnd,
       axis + s * 14.027 - 1.173,
       axis + s * 14.027 + 1.173,
       gallery,

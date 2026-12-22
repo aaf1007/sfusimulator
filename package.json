@@ -2,20 +2,34 @@
   "name": "burnaby-simulator",
   "version": "1.0.0",
   "scripts": {
-    "test": "npm run build && node scripts/test.mjs",
-    "dev": "vite",
-    "build": "node scripts/licenses.mjs && vite build && node scripts/package.mjs",
+    "test": "npm run test:server && npm run build && node scripts/test.mjs",
+    "bake:games": "node scripts/game-covers.mjs",
+    "dev": "vite --mode campus",
+    "build": "node scripts/licenses.mjs && vite build && vite build --mode online && node scripts/package.mjs",
     "preview": "vite preview",
-    "bake:paths": "node scripts/pathmap.mjs && node scripts/campus-life.mjs && node scripts/wayfinding.mjs && node scripts/passage-views.mjs",
+    "bake:paths": "node scripts/pathmap.mjs && node scripts/arena.mjs && node scripts/campus-life.mjs && node scripts/wayfinding.mjs && node scripts/passage-views.mjs",
     "bake:light": "node scripts/skyfield.mjs",
     "bake:sky": "node scripts/clouds.mjs",
-    "friends": "node scripts/friends.mjs"
+    "friends": "node scripts/friends.mjs",
+    "online": "npm run build && wrangler dev --ip 127.0.0.1 --port 8792",
+    "deploy": "npm run build && wrangler deploy",
+    "test:server": "node --test tests/*.test.mjs",
+    "test:load": "npm run build && node scripts/test-online.mjs --load",
+    "test:capacity": "npm run build && node scripts/test-online.mjs --capacity",
+    "test:feedback": "npm run build && node scripts/test-online.mjs --feedback",
+    "test:streaming": "npm run build && node scripts/test-online.mjs --streaming",
+    "test:performance": "npm run build && node scripts/test-online.mjs --performance",
+    "test:https": "npm run build && node scripts/test-online.mjs --https",
+    "test:webkit": "npm run build && node scripts/test-online.mjs --webkit",
+    "test:online": "npm run build && node scripts/test-online.mjs",
+    "moderate": "node scripts/moderate.mjs"
   },
   "type": "module",
   "dependencies": {
     "@fontsource-variable/archivo": "^5.3.1",
     "@fontsource-variable/manrope": "^5.3.2",
     "@fontsource/ibm-plex-mono": "^5.3.2",
+    "@simplewebauthn/server": "^14.2.1",
     "earcut": "^3.2.4",
     "lucide": "^1.91.0",
     "three": "^0.187.0"
@@ -23,8 +37,11 @@
   "devDependencies": {
     "playwright": "^1.66.0",
     "prettier": "^3.10.3",
+    "sharp": "0.35.5",
     "vite": "^8.4.2",
-    "vite-plugin-singlefile": "^2.3.4"
+    "vite-plugin-singlefile": "^2.3.4",
+    "wrangler": "^4.176.0",
+    "ws": "^8.23.4"
   },
   "private": true,
   "description": "Explore Simon Fraser University on Burnaby Mountain in a browser."

@@ -1,5 +1,6 @@
 // Bake a walkable half-metre grid from the live geometry. High bits encode blocked
 // edges at cliffs and retaining walls. Low bits are the routing preference.
+import { walkingGrid } from '../src/walking-grid.mjs'
 import { launch, testSite } from './browser.mjs'
 import { writeFileSync } from 'node:fs'
 import { gzipSync } from 'node:zlib'
@@ -9,15 +10,10 @@ try {
   page.on('pageerror', (e) => console.error(e.stack))
   await page.goto(testSite)
   await page.waitForFunction(() => window.ready)
-  const res = await page.evaluate(async () => {
+  const res = await page.evaluate(async ({ x: x0, z: z0, width, height, step }) => {
     const { floorAt, solid, terrain } = window.qa.space
     const { paths } = await (await fetch('/campus.json')).json()
-    const step = 0.5,
-      x0 = -1200.5,
-      z0 = -415.5,
-      width = 4269,
-      height = 2303,
-      length = width * height
+    const length = width * height
     const canvas = document.createElement('canvas')
     canvas.width = width
     canvas.height = height
@@ -38,10 +34,28 @@ try {
     const map = c.getImageData(0, 0, width, height).data
     const data = new Uint8Array(length),
       values = new Float32Array(length)
-    function cliff(u, v, y, t, dx, dz) {
-      if (Math.abs(t - y) < 0.265) return false
-      const mid = floorAt(u + dx, v + dz)
-      return Math.max(Math.abs(mid - y), Math.abs(t - mid)) > 0.265
+    function blockedEdge(x, z, y, end, dx, dz) {
+      // Keep steep slopes out of the walking network even when the
+      // continuous terrain has no vertical lip.
+      if (Math.abs(end - y) >= 0.265) {
+        const mid = floorAt(x + dx / 2, z + dz / 2)
+        if (Math.max(Math.abs(mid - y), Math.abs(end - mid)) > 0.265) return true
+      }
+      // A post, a gap between decks or two risers can fit between
+      // clear cell centres. Sample at the same spacing as a route.
+      let previous = y
+      for (let i = 1; i <= 8; i++) {
+        const u = x + (dx * i) / 8,
+          v = z + (dz * i) / 8,
+          next = i === 8 ? end : floorAt(u, v)
+        if (Math.abs(next - previous) > 0.265 || solid(u, next, v, 0.281)) return true
+        // The motor checks headroom before lowering the feet. An edge
+        // serves both directions, so test the downhill step either way.
+        if (previous > next && solid(u, previous, v, 0.281)) return true
+        if (next > previous && solid(u - dx / 8, next, v - dz / 8, 0.281)) return true
+        previous = next
+      }
+      return false
     }
     for (let j = 1; j < height - 1; j++) {
       let z = z0 + step * j
@@ -62,11 +76,11 @@ try {
         if (cost === 3 && (z > 254 || z < -171 || x < -694 || x > 456)) cost = 5
         data[t] = cost
         values[t] = y
-        if (data[t - 1] && cliff(x, z, y, values[t - 1], -0.25, 0)) {
+        if (data[t - 1] && blockedEdge(x, z, y, values[t - 1], -step, 0)) {
           data[t] |= 64
           data[t - 1] |= 16
         }
-        if (data[t - width] && cliff(x, z, y, values[t - width], 0, -0.25)) {
+        if (data[t - width] && blockedEdge(x, z, y, values[t - width], 0, -step)) {
           data[t] |= 128
           data[t - width] |= 32
         }
@@ -106,7 +120,7 @@ try {
     }
     window.navBytes = data
     return { length, end }
-  })
+  }, walkingGrid)
   console.log('Connected square metres', res.end / 4)
   const arrays = []
   for (let start = 0; start < res.length; start += 1000000) {

@@ -62,7 +62,7 @@ export function gait(root, hips, legs) {
     return y
   }
   for (const leg of legs) leg.ankle = new Vector3()
-  return function animate(t, phase, speed, running, air, seated, footing) {
+  return function animate(t, phase, speed, running, air, seated, footing, ride = 0) {
     const m = seated ? 0 : smooth(speed / 1.13),
       r = clamp(running) * m
     const contact = plantedFor(r),
@@ -128,6 +128,20 @@ export function gait(root, hips, legs) {
       hipY = Math.min(hipY, target.y + available - anchor.y + 0.167 * lift)
     }
     hips.position.y = seated ? 0.5 : hipY
+    hips.position.z = 0
+    if (ride) {
+      const bike = ride === 1
+      hips.position.set(0, bike ? 1.036 : 0.967, bike ? 0.108 : 0)
+      hips.rotation.set(0, bike ? 0 : -0.99, 0)
+      for (const leg of legs) {
+        const s = leg.s
+        // Each ankle tracks the moving pedal, or a fixed point on the deck.
+        leg.pitch = 0
+        if (bike)
+          leg.ankle.set(0.097 * s, 0.44 + 0.153 * s * Math.cos(arc), -0.061 - 0.153 * s * Math.sin(arc))
+        else leg.ankle.set(0.042, 0.204, s * 0.216)
+      }
+    }
     for (const leg of legs) {
       const { s: side, upper, shin: lower, foot, ankle, pitch } = leg
       // Solve the two-bone chain in the rotating pelvis's local space.
@@ -148,7 +162,12 @@ export function gait(root, hips, legs) {
         'ZXY',
       )
       lower.rotation.x = seated ? -1.59 : mix(-bend, side === -1 ? -1.35 : -1.12, air)
-      aim.set(seated ? -0.01 : mix(pitch, -0.54, air), -side * (0.137 - 0.093 * m), 0, 'YXZ')
+      aim.set(
+        seated ? -0.01 : mix(pitch, -0.54, air),
+        ride ? (ride === 1 ? 0 : -1.25 + side * 0.13) : -side * (0.137 - 0.093 * m),
+        0,
+        'YXZ',
+      )
       axis.copy(hips.quaternion).multiply(upper.quaternion).multiply(lower.quaternion).invert()
       foot.quaternion.setFromEuler(aim).premultiply(axis)
     }

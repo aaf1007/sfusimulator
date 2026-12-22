@@ -4,8 +4,30 @@ import * as T from 'three'
 import { night, haze, sunDir, climate } from './kit.js'
 import { airShader, airUniforms } from './air.js'
 
+// Use the same crown for the scene, campus map and baked shadows.
+export function treeSize(x, z, height) {
+  // A green roof over the AQ–Saywell link was picked up as a tree.
+  if (x === 103 && z === -70) return [0, 0]
+  if (x >= -12 && x < 0.5 && z >= 217 && z < 229) {
+    const h = height * (z < 224 ? 0.28 : 0.47)
+    return [h, h * 0.612]
+  }
+  // Leave the TASC 2 level sign readable from the east path.
+  if (x === 146 && z === 190) return [height, height * 0.38]
+  // Thin overhanging crowns beside entrances and access paths.
+  const pruned =
+    (x === -604 && z === -54) ||
+    (x === -525 && z === 34) ||
+    ((x === 88 || x === 99) && z === -63) ||
+    (x === 145 && z === -112) ||
+    (x === 146 && z === -107) ||
+    (x === 150 && z === 87) ||
+    (x >= 176 && x < 271 && z >= 212 && z < 224)
+  return [height, pruned ? height * 0.51 : height]
+}
+
 export function skylineTrees(group, atlas, trees) {
-  const origin = new T.Vector2(),
+  const origin = new T.Vector3(),
     cutoff = { value: 192 }
   atlas.colorSpace = T.NoColorSpace
   const material = new T.ShaderMaterial({
@@ -25,16 +47,16 @@ export function skylineTrees(group, atlas, trees) {
       attribute vec3 base,shape,tint;
       varying vec2 vAtlas;
       varying vec3 vInk,site,right,up;
-      uniform vec2 uCenter;
+      uniform vec3 uCenter;
       uniform float uCut;
       void main(){
-        vec2 delta=base.xz-uCenter;
+        vec3 delta=base+vec3(0.,shape.x*.5,0.)-uCenter;
         if(dot(delta,delta)<uCut*uCut){
           gl_Position=vec4(3.,3.,3.,1.);
           return;
         }
         vec3 face=normalize(cameraPosition-base);
-        right=normalize(vec3(face.z,0.,-face.x));
+        right=length(face.xz)<.00001 ? vec3(1.,0.,0.) : normalize(vec3(face.z,0.,-face.x));
         float elevation=max(0.,face.y);
         up=normalize(mix(vec3(0.,1.,0.),cross(face,right),elevation));
         float pine=step(4.,shape.z);
@@ -102,8 +124,8 @@ export function skylineTrees(group, atlas, trees) {
     m.name = 'Forest slopes'
     group.add(m)
   }
-  return (x, z, radius) => {
-    origin.set(x, z)
+  return (x, y, z, radius) => {
+    origin.set(x, y, z)
     cutoff.value = radius
   }
 }

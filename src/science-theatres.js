@@ -186,6 +186,9 @@ export function studioStage(r, base, low, high, projection) {
   }
 }
 
+const ceilingFinish = new T.MeshBasicMaterial({ side: T.DoubleSide, vertexColors: true })
+ceilingFinish.userData.shared = true
+
 // Build a single set of curved surfaces per room. Each fold has a recessed
 // rear edge and a lip towards the lecturer. The gradient approximates the
 // reflected light from the continuous strip concealed above the next lip.
@@ -274,11 +277,5 @@ export function foldedCeiling(r, F, high, studio) {
   mesh.setAttribute('position', new T.Float32BufferAttribute(vertices, 3))
   mesh.setAttribute('color', new T.Float32BufferAttribute(colors, 3))
   mesh.setIndex(indices)
-  addMesh(
-    mesh,
-    new T.MeshBasicMaterial({ side: T.DoubleSide, vertexColors: true }),
-    group('indoors'),
-    false,
-    false,
-  )
+  addMesh(mesh, ceilingFinish, group('indoors'), false, false)
 }

@@ -39,6 +39,10 @@ try {
       if (best?.kind !== 'floor' || best.level !== level) issues.push('Wrong floor for ' + query)
     }
     const idle = { x: 0, z: 0, fast: false, rise: 0 }
+    // The surveyed covered walk joins SUB 4000 to AQ 3000. The open
+    // bridge above belongs to the ballroom level and has no passage.
+    const crossing = passages.find((g) => g.level === 'SUB-4000' && g.peer.level === 'AQ-03')
+    if (!crossing) issues.push('Missing covered bridge')
     for (const g of passages) {
       const check = (good, label) => {
         if (!good) issues.push(g.level + ' to ' + g.peer.level + ' ' + label)
@@ -56,6 +60,13 @@ try {
       game.update(0.018, 0, idle)
       check(!p.room && validSpot(p.x, p.z, 0.277), 'unsafe approach')
       check(p.hint?.type === 'passage' && p.hint.target === g, 'missing prompt')
+      if (g.peer.level === 'AQ-03') {
+        const shrum = g.code === 'TASC2' || g.code === 'ASB'
+        check(g.peer.code === 'AQ', 'wrong shared plan')
+        check(g.peer.label === (shrum ? 'SSC' : 'AQ'), 'wrong map arrow')
+        const name = shrum ? 'Shrum Science Centre' : 'Academic Quadrangle'
+        check(p.hint?.text === 'Continue to ' + name, 'wrong corridor name')
+      }
       let glass
       scene.traverse((o) => {
         if (
@@ -84,31 +95,59 @@ try {
     game.go(atlas.index.get('floor/AQ-02'))
     return { count: passages.length, issues }
   })
-  assert(count >= 46)
+  assert(count >= 48)
   assert.deepEqual(issues, [])
-  // Click the arrow as painted. Check that changing the map has not
-  // moved the player, then enter the building through its physical door.
-  await page.keyboard.press('m')
-  await page.locator('#map-view').waitFor()
-  await page.waitForTimeout(390)
-  const marker = await page.locator('#map-view').evaluate((canvas) => {
-    const { width: w, height: h } = canvas
-    const data = canvas.getContext('2d').getImageData(0, 0, w, h).data
-    const rect = canvas.getBoundingClientRect()
-    for (let y = 16; y < h - 20; y++)
-      for (let x = 5; x < w - 5; x++) {
-        const j = 4 * (y * w + x)
-        if (data[j] === 23 && data[j + 1] === 94 && data[j + 2] === 99)
-          return [rect.left + ((x + 1) * rect.width) / w, rect.top + ((y + 3) * rect.height) / h]
-      }
-  })
-  assert(marker, 'No passage drawn')
-  await page.mouse.click(...marker)
-  await page.waitForFunction(() => document.querySelector('.map-name')?.textContent === 'RCB', null, {
-    timeout: 4200,
-  })
-  assert.equal(await page.evaluate(() => window.qa.game.p.level), 'AQ-02')
-  await page.keyboard.press('Escape')
+  // Check the painted arrow in the floor overview and after zooming
+  // around it. Only a physical doorway should change the player's floor.
+  const arrow = (east = false) =>
+    page.locator('#map-view').evaluate((canvas, east) => {
+      const { width: w, height: h } = canvas
+      const data = canvas.getContext('2d').getImageData(0, 0, w, h).data
+      const rect = canvas.getBoundingClientRect()
+      for (let y = 16; y < h - 20; y++)
+        for (let x = east ? Math.floor(w / 2) : 5; x < w - 5; x++) {
+          const j = 4 * (y * w + x)
+          if (data[j] === 23 && data[j + 1] === 94 && data[j + 2] === 99)
+            return [rect.left + ((x + 1) * rect.width) / w, rect.top + ((y + 3) * rect.height) / h]
+        }
+    }, east)
+  for (const zoom of [false, true]) {
+    await page.setViewportSize(zoom ? { width: 1210, height: 732 } : { width: 568, height: 320 })
+    await page.keyboard.press('m')
+    await page.locator('#map-view').waitFor()
+    await page.waitForTimeout(390)
+    if (zoom) {
+      const point = await arrow()
+      assert(point, 'No passage to zoom in on')
+      await page.mouse.move(...point)
+      for (let i = 0; i < 4; i++) await page.mouse.wheel(0, -250)
+      await page.waitForFunction(() => parseInt(document.querySelector('#scale span').textContent) <= 10)
+    }
+    const marker = await arrow()
+    assert(marker, 'No passage drawn')
+    await page.mouse.click(...marker)
+    await page.waitForFunction(() => document.querySelector('.map-name')?.textContent === 'RCB', null, {
+      timeout: 4200,
+    })
+    assert.equal(await page.evaluate(() => window.qa.game.p.level), 'AQ-02')
+    assert.equal(
+      await page.evaluate(() => document.querySelector('.selected-place span')?.textContent),
+      'Via Robert C. Brown Hall',
+    )
+    if (!zoom) {
+      // The card covered both return arrows after rotating to portrait.
+      await page.setViewportSize({ width: 320, height: 568 })
+      await page.waitForTimeout(390)
+      const back = await arrow()
+      assert(back, 'Missing return arrow after rotation')
+      const card = await page.locator('.selected-place').boundingBox()
+      assert(back[1] + 17 < card.y, 'Destination card covers return arrow')
+      await page.mouse.click(back[0], back[1] + 7)
+      assert.equal(await page.locator('.map-name').textContent(), 'AQ')
+      assert.equal(await page.evaluate(() => window.qa.game.p.level), 'AQ-02')
+    }
+    await page.keyboard.press('Escape')
+  }
   await page.evaluate(async () => {
     const { passages } = await import('/src/passages.js')
     const { p } = window.qa.game
@@ -118,6 +157,17 @@ try {
   await page.waitForFunction(() => window.qa.game.p.hint?.type === 'passage')
   await page.keyboard.press('e')
   await page.waitForFunction(() => window.qa.game.p.level === 'RCB-07')
+  // On a small screen the eastward link used to sit behind Zoom out.
+  await page.setViewportSize({ width: 320, height: 568 })
+  await page.evaluate(() => qa.game.go(qa.atlas.index.get('floor/SWH-100')))
+  await page.keyboard.press('m')
+  await page.locator('#map-view').waitFor()
+  await page.waitForTimeout(390)
+  const east = await arrow(true)
+  assert(east, 'Missing Blusson arrow')
+  await page.mouse.click(...east)
+  assert.equal(await page.locator('.map-name').textContent(), 'BLU')
+  assert.equal(await page.evaluate(() => qa.game.p.level), 'SWH-100')
   assert.deepEqual(errors, [])
   console.log(count, 'passage directions, entry glazing, map navigation and interaction passed')
 } finally {

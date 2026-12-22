@@ -74,28 +74,39 @@ const rubber = 0x222327,
   silver = 0xbfc2c2,
   glass = 0x303c46,
   red = 0xb61b25
-export function parked(x, y, z, yaw, col, kind = 0) {
+export function parked(x, y, z, yaw, col, kind = 0, { bank = 0, pitch = 0 } = {}) {
   const cargo = kind === 2,
     scale = cargo ? 1.14 : kind === 1 ? 0.947 : 1,
     h = cargo ? 1.026 : kind === 1 ? 0.984 : 1
   const s = Math.sin(yaw),
     c = Math.cos(yaw)
-  const point = (u, k, v) => [x + c * u + s * v * scale, y + h * k, z - s * u + c * v * scale]
+  // Tilt the body, trim and wheel centres together on sloped parking bays.
+  const cos = Math.cos(bank),
+    sin = Math.sin(bank),
+    cp = Math.cos(pitch),
+    sp = Math.sin(pitch)
+  function point(u, k, v) {
+    // Match the YXZ order used by the mesh instances in kit.js.
+    const lateral = cos * u - sin * h * k
+    const top = sin * u + cos * h * k
+    const along = cp * v * scale + sp * top
+    return [x + c * lateral + s * along, y + cp * top - sp * v * scale, z - s * lateral + c * along]
+  }
   function part(u, k, v, w, t, d, tone, material = 'trim') {
-    box(...point(u, k, v), w, t * h, d * scale, tone, material, yaw)
+    box(...point(u, k, v), w, t * h, d * scale, tone, material, yaw, pitch, bank)
   }
   block(x, y + (cargo ? 1 : 0.78), z, 1.86, cargo ? 2 : 1.56, 4.405 * scale, yaw)
-  spot(x, y, z, 3.67, 7.526 * scale, yaw)
-  shape(chassis, x, y, z, 1, h, scale, col, 'auto', yaw)
+  spot(x, y, z, 3.67, 7.526 * scale, yaw, pitch, bank)
+  shape(chassis, x, y, z, 1, h, scale, col, 'auto', yaw, pitch, bank)
   if (cargo) {
-    shape(van, x, y, z, 1, h, scale, col, 'auto', yaw)
-    shape(canopy, x, y, z, 1, h, scale, glass, 'auto', yaw)
+    shape(van, x, y, z, 1, h, scale, col, 'auto', yaw, pitch, bank)
+    shape(canopy, x, y, z, 1, h, scale, glass, 'auto', yaw, pitch, bank)
     part(0, 1.48, -2.176, 1.396, 0.584, 0.036, glass, 'auto')
     part(0, 1.472, -2.211, 0.043, 0.848, 0.038, col)
     part(0, 0.613, -2.235, 0.019, 0.632, 0.046, rubber)
   } else {
-    shape(windows, x, y, z, 1, h, scale, glass, 'auto', yaw)
-    shape(roof, x, y, z, 1, h, scale, col, 'auto', yaw)
+    shape(windows, x, y, z, 1, h, scale, glass, 'auto', yaw, pitch, bank)
+    shape(roof, x, y, z, 1, h, scale, col, 'auto', yaw, pitch, bank)
   }
   for (let d of [-1, 1]) {
     part(0, 0.377, d * 2.231, 1.369, 0.085, 0.052, rubber)
@@ -128,11 +139,11 @@ export function parked(x, y, z, yaw, col, kind = 0) {
     }
     for (let f of [-1, 1]) {
       const v = f < 0 ? -1.449 : 1.441
-      cyl(...point(d * 0.824, 0.343, v), 0.34, 0.34, 0.223, rubber, 'plain', 12, yaw, 0, PI / 2)
-      cyl(...point(d * 0.944, 0.343, v), 0.239, 0.239, 0.035, silver, 'trim', 12, yaw, 0, PI / 2)
-      cyl(...point(d * 0.966, 0.343, v), 0.169, 0.169, 0.021, 0x47494b, 'trim', 10, yaw, 0, PI / 2)
+      cyl(...point(d * 0.824, 0.343, v), 0.34, 0.34, 0.223, rubber, 'plain', 12, yaw, pitch, bank + PI / 2)
+      cyl(...point(d * 0.944, 0.343, v), 0.239, 0.239, 0.035, silver, 'trim', 12, yaw, pitch, bank + PI / 2)
+      cyl(...point(d * 0.966, 0.343, v), 0.169, 0.169, 0.021, 0x47494b, 'trim', 10, yaw, pitch, bank + PI / 2)
       for (let i = 0; i < 3; i++)
-        box(...point(d * 0.984, 0.343, v), 0.014, 0.35, 0.043, silver, 'trim', yaw, (i * PI) / 3)
+        box(...point(d * 0.984, 0.343, v), 0.014, 0.35, 0.043, silver, 'trim', yaw, pitch + (i * PI) / 3, bank)
     }
   }
   part(0, 0.698, 2.23, 0.897, 0.129, 0.063, rubber)

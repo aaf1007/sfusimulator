@@ -1,10 +1,19 @@
-import { weatherChoices } from './weather.js'
+import { hosted } from './online-api.js'
+import { canTeach } from './tutorial.js'
+import { currentWeather, weatherChoices } from './weather.js'
 import { icon } from './icons.js'
 import { times } from './sky.js'
 
 export const dayIcons = ['morning', 'sun', 'golden', 'dusk', 'moon']
 const keys = [
   ['Move', 'W A S D'],
+  ['Games, rides and gestures', 'I'],
+  ...(hosted
+    ? [
+        ['Nearby chat', 'U'],
+        ['Wave', 'N'],
+      ]
+    : []),
   ['Look around', 'Drag / arrows'],
   ['Run', 'Shift'],
   ['Jump', 'Space'],
@@ -49,19 +58,21 @@ export function menu(panel, name, props) {
   let content = ''
   if (name === 'help') {
     content = `
+      ${canTeach(props.game.p) ? '<button class="start-tutorial" data-act="tutorial">' + icon('walk') + 'Play tutorial' + icon('next') + '</button>' : ''}
       <p class="hint-p">Click and drag to look around. Use the scroll wheel to adjust camera distance in third person. Press E at a marked door to enter or continue into the next building. Teal arrows on the map open the adjoining floor plan. Use Q for floors and separate wings, or find a stair or elevator sign.</p>
       <div class="binding-table">${keys.map(([label, key]) => `<div><span>${label}</span><kbd>${key}</kbd></div>`).join('')}</div>
       <h3>On a touch screen</h3>
       <p>Move with the left stick. Drag it farther to run. Swipe anywhere else to look and pinch to zoom. Tap the map to find a classroom.</p>
-      <h3>With a controller</h3><p>Use the sticks to move and look. A jumps, X interacts, Y changes the view, and the right trigger makes you run.</p>`
+      <h3>With a controller</h3><p>Press A to play. Use the sticks to move and look. A jumps, X interacts, Y changes the view or lands, and the right trigger makes you run. Start toggles the map. B closes menus.</p>`
   } else if (name === 'settings') {
     content = `<h3>Time of day</h3>${picker()}
       ${select('weather', 'Weather', weatherChoices)}
       <h3>View &amp; movement</h3>
       ${select('quality', 'Graphics', ['Performance', 'Balanced', 'High'])}
+      ${tick('adaptive', 'Adjust resolution for smoother play')}
       ${range('fov', 'Field of view', 48, 90, 1, '°')}
       ${range('sensitivity', 'Look sensitivity', 0.3, 2.4, 0.1, '×')}
-      ${tick('invert', 'Invert vertical look')}${tick('motion', 'Camera motion')}${tick('people', 'Campus pedestrians')}${tick('hints', 'Show tips at start')}
+      ${tick('invert', 'Invert vertical look')}${tick('motion', 'Camera motion')}${tick('people', 'Campus pedestrians')}${tick('tutorial', 'Show beginner tutorial')}
       <h3>Audio</h3>${tick('sound', 'Sound effects')}${tick('music', 'Ambient music')}${range('volume', 'Volume', 0, 1, 0.05)}
       <div class="linkrow">${button('help', 'Controls', 'keys')}${button('about', 'Credits', 'info')} ${document.fullscreenEnabled ? button('full', document.fullscreenElement ? 'Exit full screen' : 'Full screen', document.fullscreenElement ? 'collapse' : 'expand') : ''}</div>`
   } else if (name === 'about') {
@@ -77,7 +88,7 @@ export function menu(panel, name, props) {
       <p>Surrounding terrain from ${link('https://github.com/tilezen/joerd/blob/master/docs/attribution.md', 'Mapzen Terrain Tiles')}.</p>
       <p>Regional land cover © ${link('https://doi.org/10.5281/zenodo.7254221', 'ESA WorldCover project 2021')} / Contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium. The regional layer uses resampled classes under ${link('https://creativecommons.org/licenses/by/4.0/', 'CC BY 4.0')}.</p>
       <p>Graphics built with Three.js and Earcut. Icons by Lucide. Typefaces are Archivo, Manrope, and IBM Plex Mono. <a id="licenses" download="SFU-Simulator-licenses.txt">Software licences ${icon('open')}</a></p>
-      <h3>Privacy</h3><p>The game keeps your preferences and visits on this device. No sign-in or location access is required. In an invited group walk, players share their virtual position, outfit and gestures through the local host. Drawings stay in this tab.</p>`
+      <h3>Privacy</h3><p>The game keeps your preferences and visits on this device. No sign-in or location access is required. ${hosted ? 'Online play shares game location, outfit and gestures. Passkey profiles allow friends, nearby chat and opt-in shared drawings. Session cookies last seven days. Reports and optional feedback expire after 14 days. Feedback is sent without your session cookie. Anonymous activity counts and error categories are kept for 30 days. Enable Do Not Track or Global Privacy Control to opt out of activity counts.' : 'In a local group walk, players share their virtual position, outfit and gestures through the local host. Drawings stay in this tab.'}</p>`
   }
   panel.innerHTML = `<header><h2 id="panel-title">${heading[name]}</h2><button data-act="close" class="dismiss" aria-label="Close">${icon('x')}</button></header><section class="scrollbody scroller">${content}</section>`
   const a = panel.querySelector('#map-data')
@@ -85,8 +96,17 @@ export function menu(panel, name, props) {
   if (licenses) licenses.href = window.__CAMPUS__?.['licenses.txt'] || './licenses.txt'
   if (a) a.href = window.__CAMPUS__?.['campus.json'] || './campus.json'
   for (let e of panel.querySelectorAll('[data-setting]')) {
+    const key = e.dataset.setting
+    if (key === 'weather') {
+      const { p } = props.game
+      e.value = currentWeather(p, options)
+      e.disabled = p.challenge === 'snow'
+      if (e.disabled) e.previousElementSibling.textContent = 'Challenge weather'
+      else if (p.snowDay) e.previousElementSibling.textContent = 'Weather · Snowballs'
+      e.oninput = () => props.changeWeather(e.value)
+      continue
+    }
     e.oninput = () => {
-      const key = e.dataset.setting
       options[key] = e.type === 'range' ? Number(e.value) : e.type === 'checkbox' ? e.checked : e.value
       if (e.type === 'range') {
         const label = key === 'fov' ? '°' : key === 'sensitivity' ? '×' : ''
@@ -102,7 +122,8 @@ export function menu(panel, name, props) {
       }
       if (key === 'music' || key === 'sound') audio.mode(options.sound)
       if (key === 'volume') audio.volume()
-      if (key === 'quality') apply()
+      if (key === 'quality' || key === 'adaptive') apply()
+      if (key === 'tutorial') props.resetTutorial()
       prefs.save()
       renderDay()
     }
@@ -118,17 +139,18 @@ export function menu(panel, name, props) {
 
 // Show room tools only when a player can use them. Keyboard bindings stay
 // available while walking, even when the menu has never been opened.
-export function pauseMenu(panel, game, { seats, board }) {
+export function pauseMenu(panel, game, { seats, board, online }) {
   const { p } = game
-  const [name, area] = game.place()
+  const mystery = ['room', 'guess'].includes(p.challenge)
+  const [name, area] = mystery ? ['Challenge in progress', 'Look around for clues'] : game.place()
   const row = (act, label, symbol, key = '') =>
     `<button data-act="${act}">${icon(symbol)}${label}${key ? `<kbd>${key}</kbd>` : ''}</button>`
   const indoors = p.plan
     ? `<div class="floor-actions">
     ${seats ? row('seats', 'Choose a seat', 'seat', 'J') : ''}
     ${board ? row('board', 'Classroom board', 'notes', 'K') : ''}
-    ${row('levels', 'Change floor', 'layers', 'Q')}
-    ${row('exit', 'Go outside', 'exit', 'X')}
+    ${p.challenge ? '' : row('levels', 'Change floor', 'layers', 'Q')}
+    ${p.challenge ? '' : row('exit', 'Go outside', 'exit', 'X')}
   </div>`
     : ''
   panel.className = 'pause'
@@ -137,25 +159,38 @@ export function pauseMenu(panel, game, { seats, board }) {
     <section class="scroller">
     ${indoors}
     <div>
-    ${row('map', 'Campus map', 'map', 'M')}
+    ${p.challenge ? row('endGame', 'End challenge', 'flag') : row('games', 'Campus games', 'games', 'I')}
+    ${p.sport || p.ride ? row('endFree', p.ride ? 'Step off' : p.sport === 'snow' ? 'Stop throwing snowballs' : 'Leave basketball', 'exit') : ''}
+    ${hosted && !p.challenge ? row('friends', 'Online campus', 'friends') : ''}
+    ${online && p.challenge ? row('leaveOnline', 'Leave online campus', 'exit') : ''}
+    ${mystery ? '' : row('map', 'Campus map', 'map', 'M')}
     ${row('closet', 'Customize', 'shirt', 'C')}
-    ${row('photo', 'Photo mode', 'camera', 'P')}
+    ${p.challenge ? '' : row('photo', 'Photo mode', 'camera', 'P')}
     ${p.seat || p.mode === 'fly' ? '' : row('view', p.mode === 'first' ? 'Third person' : 'First person', 'eye', 'V')}
-    ${p.plan ? '' : row('fly', p.mode === 'fly' ? 'Land' : 'Fly', 'fly', 'F')}
+    ${p.plan || p.challenge ? '' : row('fly', p.mode === 'fly' ? 'Land' : 'Fly', 'fly', 'F')}
     </div>
     <div>
     ${row('settings', 'Settings', 'settings')}
     ${row('help', 'Controls', 'keys', '?')}
+    ${hosted ? row('feedback', 'Give feedback', 'notes') : ''}
     </div>
     <div>
-    ${row('reset', 'Return to pond', 'undo', 'R')}
+    ${p.challenge ? '' : row('reset', 'Return to pond', 'undo', 'R')}
     ${row('home', 'Title screen', 'home')}
     </div>
     </section>
     <footer><button class="copy-place">${icon('copy')}Copy location</button></footer>`
   panel.querySelector('h2').textContent = name
-  panel.querySelector('small').textContent = area
+  const subtitle = panel.querySelector('small')
+  if (p.challenge && p.challenge !== 'guess') {
+    subtitle.id = 'course-clock'
+    subtitle.textContent = 'Timer runs in menus'
+  } else subtitle.textContent = area
   const copy = panel.querySelector('.copy-place')
+  if (mystery) {
+    copy.closest('footer').remove()
+    return
+  }
   copy.onclick = async () => {
     // Only virtual coordinates. No URL, invite key or player data.
     const text = [

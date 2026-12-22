@@ -1,13 +1,13 @@
-import { PI, box, wall, cyl, sign, slab, seedFor, pick, rand } from './kit.js'
+import { PI, box, wall, cyl, sign, slab, stair, guardrail, seedFor } from './kit.js'
 import { entry } from './mall.js'
-import { parked } from './vehicles.js'
+import { terrain } from './space.js'
 import { wallPart, ramp } from './science-fabric.js'
 import { roofVent } from './north.js'
 import { bench, bin, lamp } from './garden.js'
 
-const floor = -6.433,
+const floor = -6.334,
   roof = -2.696,
-  mid = 144.204
+  mid = 142.27
 const metal = 0x475357,
   silver = 0xbbc2c6,
   grey = 0x9b9e9d
@@ -16,12 +16,15 @@ const chalk = 0xe0ddcc,
   side = 0xb0b8bd
 function shade(x, z, a, w = 2.657) {
   const part = wallPart(x, z, a)
+  // From the sidewalk and the west landing the sill and mullions are at
+  // head height. Keep them within 0.26 m of the cladding, inside the
+  // clearance the wall gives a passing walker.
   part(0, floor + 1.93, 0, w, 1.58, 0.157, metal)
   part(0, floor + 1.944, 0.095, w - 0.127, 1.473, 0.073, 0x3e5158, 'glass')
   part(0, floor + 1.614, 0.143, w, 0.07, 0.084, metal)
   for (let i = -1; i <= 1; i++)
-    part(i * (w / 2 - 0.035), floor + 1.946, 0.122, 0.071, 1.574, 0.171, metal)
-  part(0, floor + 1.14, 0.125, w + 0.059, 0.117, 0.228, silver)
+    part(i * (w / 2 - 0.035), floor + 1.946, 0.108, 0.071, 1.574, 0.171, metal)
+  part(0, floor + 1.14, 0.11, w + 0.059, 0.117, 0.17, silver)
   part(0, floor + 3.047, 0.408, w + 0.31, 0.095, 1.037, silver, 'plain', 0.47)
   part(0, floor + 2.819, 0.839, w + 0.397, 0.162, 0.123, grey)
   for (let s of [-1, 1])
@@ -29,18 +32,19 @@ function shade(x, z, a, w = 2.657) {
 }
 function classrooms() {
   const xa = 308.38,
-    xb = 345.498,
-    za = 129.329,
-    zb = 157.264
+    xb = 344.482,
+    za = 128.27,
+    zb = 156.32
   const x = (xa + xb) * 0.5,
     z = (za + zb) * 0.5,
     w = xb - xa,
     d = zb - za
-  wall(x, (floor + roof) / 2 - 0.083, z, w, roof - floor + 0.135, d, side, 'siding')
-  wall(x, floor - 0.393, z, w + 0.069, 0.927, d + 0.069, 0x808585, 'aggregate')
+  const base = floor - 1.24
+  wall(x, (base + roof) / 2, z, w, roof - base, d, side, 'siding')
+  box(x, floor - 0.583, z, w + 0.069, 1.307, d + 0.069, 0x808585, 'aggregate')
   box(x, roof - 0.097, z, w + 0.439, 0.303, d + 0.394, chalk, 'plain')
   for (let i = 0; i <= 10; i++) {
-    const u = 308.884 + 3.632 * i
+    const u = xa + 0.25 + ((w - 0.5) * i) / 10
     box(u, roof - 0.021, z, 0.065, 0.259, d + 0.319, grey, 'trim')
     if (i >= 9) continue
     box(u, roof - 0.666, za - 0.084, 0.091, 1.093, 0.124, silver, 'trim')
@@ -55,11 +59,11 @@ function classrooms() {
       a = q > 0 ? 0 : PI
     for (let i = 0; i < 3; i++) {
       if (q > 0 && i === 0) continue
-      const u = 317.945 + 10.98 * i
+      const u = 317.29 + 10.54 * i
       for (let k = -1; k <= 1; k++) {
         const offset = u + 3.636 * k
         shade(offset, v + q * 0.052, a)
-        box(offset + 1.717, floor + 2.498, v + q * 0.127, 0.152, 0.15, 0.24, 0xd1d1c7, 'plain', a)
+        box(offset + 1.494, floor + 2.498, v + q * 0.127, 0.152, 0.15, 0.24, 0xd1d1c7, 'plain', a)
       }
       box(u - 5.47, floor + 1.8, v + q * 0.066, 0.172, 3.427, 0.118, silver, 'plain')
     }
@@ -71,54 +75,94 @@ function classrooms() {
     [xb, 1],
   ]) {
     const a = (s * PI) / 2
-    for (let v of [131.71, 135.397, 139.036, 149.545, 153.194]) {
+    for (let v of [130.45, 134.1, 137.75, 147.25, 150.89, 154.53]) {
       shade(u + s * 0.061, v, a)
     }
     const p = wallPart(u, mid, a)
-    p(0, roof - 0.139, 0.833, 5.049, 0.255, 2.094, silver)
-    p(0, roof - 0.285, 1.86, 5.173, 0.128, 0.189, grey)
+    p(0, roof - 0.139, 1.049, 5.049, 0.255, 2.412, silver)
+    p(0, roof - 0.285, 2.22, 5.173, 0.128, 0.189, grey)
     p(0, roof - 0.339, 0.864, 0.842, 0.062, 0.226, 0xffeacc, 'lit')
     for (let q of [-1, 1]) {
-      wall(u + s * 1.477, floor + 1.724, mid + q * 2.341, 0.134, 3.669, 0.143, silver, 'plain')
+      const post = s > 0 ? 346.66 : 306.15
+      wall(post, floor + 1.623, mid + q * 2.027, 0.134, 3.83, 0.143, silver, 'plain')
       p(q * 1.998, floor + 2.08, 0.107, 0.584, 1.083, 0.226, metal)
-      p(q * 1.998, floor + 2.08, 0.259, 0.454, 0.973, 0.11, 0x41545c, 'glass')
+      wall(u + s * 0.259, floor + 2.08, mid - s * q * 1.998, 0.454, 0.973, 0.11, 0x41545c, 'glass', a)
     }
   }
-  slab(306.244, floor, mid, 4.547, 5.166, pave, 'tile', 0.313)
-  slab(347.316, floor, mid, 3.887, 5.126, pave, 'tile', 0.333)
-  ramp(301.776, 144.216, 4.439, 2.314, -6.789, floor, true)
-  box(306.486, roof - 0.187, mid, 0.092, 0.448, 5.141, grey, 'plain')
-  sign('South East Classroom Block', 306.423, roof - 0.183, mid, 4.98, 0.383, -PI / 2, '#3f4a51')
-  entry('SECB-100', 'SECB', 345.916, floor, mid, PI / 2, 1)
+  // The two ends of the teaching corridor are in the plan frame.
+  // Find the street landings from their own surveyed porch edges.
+  const east = entry('SECB-100', 'SECB  /  East', 344.69, floor, mid, PI / 2, 1)
+  east.landing = [344.13, 144.27, PI / 2]
+  east.foyer = { x: 345.29, z: 144.27, label: 'East Lot' }
+  east.guideName = 'SECB east'
+  east.subtitle = 'East Lot · South East Classroom Block'
+  east.onLanding = ({ x, y, z }) => x < 346.74 && z >= 140 && z <= 144.6 && Math.abs(y - floor) < 0.18
+  east.exitYaw = PI
 }
-function lot() {
-  // Accessible bay off the east approach, and the short line of cars
-  // perpendicular to the classrooms along the Upper Bus Loop side.
-  const carColors = [0x303637, 0xe2e0cf, 0xa9b0af, 0x7f3132, 0x283945, 0x213239]
-  slab(352.657, -6.545, 141.865, 14.736, 30.678, 0x75726e, 'aggregate', 0.21)
-  for (let i = 0; i < 11; i++) {
-    const z = 127.836 + i * 2.794
-    box(349.978, -6.533, z, 5.333, 0.013, 0.081, chalk)
-    if (i === 10 || i === 3 || i === 5 || i === 6 || i === 9) continue
-    parked(350.155, -6.537, z + 1.403, PI * 0.5 + rand(-0.025, 0.019), pick(carColors), i % 3)
-  }
-  for (let z of [142.481, 146.131]) {
-    box(350.834, -6.519, z, 7.641, 0.018, 0.115, 0xd9bf56)
-    cyl(347.931, -6.051, z, 0.084, 0.086, 0.849, 0xcbad54)
-  }
-  lamp(347.186, -6.501, 131.37, 4.484)
-  lamp(348.892, -6.543, 155.321, 4.429)
-  // Small concrete retaining walls along the west pavement.
-  for (let z of [134.05, 151.715]) {
-    slab(306.846, -6.531, z, 3.747, 9.655, 0xbfb9af, 'tile', 0.378)
-    wall(305.041, -6.292, z, 0.39, 0.887, 8.725, grey, 'aggregate')
-    box(305.04, -5.809, z, 0.429, 0.088, 8.77, chalk, 'aggregate')
-  }
-  bench(307.411, -6.528, 151.09, -PI / 2, 3.406, true)
-  bin(307.392, -6.526, 153.76)
+
+export function classroomWest() {
+  const west = entry('SECB-100', 'SECB  /  West', 307.992, floor, mid, -PI / 2, 1)
+  west.landing = [311.22, 144.21, -PI / 2]
+  west.foyer = { x: 310.02, z: 144.21, label: 'Science Road' }
+  west.guideName = 'SECB west'
+  west.subtitle = 'Science Road · South East Classroom Block'
+  west.onLanding = ({ x, y, z }) => x > 304.45 && z < 144.09 && Math.abs(y - floor) < 0.18
+  west.exitYaw = 0
 }
+
+function guard(x, z, u, v, y = floor, end = y) {
+  guardrail(
+    [
+      [x, y, z],
+      [u, end, v],
+    ],
+    silver,
+    metal,
+  )
+}
+
+function eastLanding() {
+  // The lot is a metre below the middle of the porch. Approach
+  // parallel to the wall, up the north incline or the south steps.
+  const x = 345.62,
+    width = 2.28,
+    north = -7.205,
+    south = -7.34
+  slab(x, floor, 142.3, width, 4.6, pave, 'tile', 1.17)
+  ramp(x, 137.66, width, 4.68, north, floor)
+  stair(x, 145.46, floor, south, 1.72, width, 'z', 6, pave, 'aggregate')
+  box(346.74, floor - 0.548, 142.3, 0.17, 1.27, 4.6, grey, 'aggregate')
+  guard(346.74, 140, 346.74, 144.6)
+  guard(346.74, 135.32, 346.74, 140, north, floor)
+  guard(346.74, 144.6, 346.74, 146.32, floor, south)
+  guard(344.83, 135.32, 344.83, 140, north, floor)
+  guard(344.83, 144.6, 344.83, 146.32, floor, south)
+  lamp(347.186, terrain(347.186, 131.37), 131.37, 4.484)
+  lamp(348.892, terrain(348.892, 155.321), 155.321, 4.429)
+}
+
+function westLanding() {
+  // The road meets the side of the landing, north of the double doors.
+  slab(306.43, floor, 140.105, 3.96, 7.97, pave, 'tile', 1.04)
+  ramp(302.22, 137.92, 4.46, 3.32, -6.41, floor, true)
+  box(302.22, floor - 0.65, 137.92, 4.44, 0.72, 3.31, grey, 'aggregate')
+  stair(306.9, 135.44, -7.04, floor, 1.36, 1.92, 'z', 5, pave, 'aggregate')
+  guard(304.45, 136.12, 305.94, 136.12)
+  guard(302.1, 136.26, 304.45, 136.26, -6.41, floor)
+  guard(302.1, 139.58, 304.45, 139.58, -6.41, floor)
+  guard(304.45, 139.58, 304.45, 144.09)
+  guard(304.45, 144.09, 308.35, 144.09)
+  for (const x of [305.94, 307.86]) guard(x, 134.76, x, 136.12, -7.04, floor)
+  box(306.095, roof - 0.245, mid, 0.128, 0.54, 5.141, grey, 'plain')
+  sign('South East Classroom Block', 306.02, roof - 0.245, mid, 4.98, 0.383, -PI / 2, '#3f4a51')
+  slab(306.67, -7.111, 150.3, 3.47, 11.91, pave, 'tile')
+  bench(307.411, -7.111, 151.09, -PI / 2, 3.406, true)
+  bin(307.392, -7.111, 153.76)
+}
+
 export function southeast() {
   seedFor('South East Classroom Block')
   classrooms()
-  lot()
+  eastLanding()
+  westLanding()
 }

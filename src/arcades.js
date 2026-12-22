@@ -45,7 +45,8 @@ function elevation(side) {
     part(u, mid, 5.707, 1.12, 8.69, 0.26, 0x989384)
     for (let j of [-1, 1]) {
       const v = mid + j * 3.85
-      if (Math.abs(i) === 2) continue
+      // The Shrum concourse has its own columns flanking the centre doors.
+      if (Math.abs(i) === 2 || (side === 0 && i === 0 && j === 1)) continue
       for (let k of [-1, 1])
         part(u, v + 0.496 * k, 3.743, 1.043, 0.918, 3.41, limestone, 'aggregate', true)
       part(u, v, 3.749, 0.911, 0.128, 3.38, 0x656155)
@@ -124,8 +125,8 @@ function stairTower({ x, z, i, side, lateral, yaw }) {
     part(0, j * 2.532, 3.923, W - 0.31, 0.136, 3.614, 0x354751, 'glass')
     for (let k = -3; k <= 3; k++) part(1.095 * k, j * 2.63, 3.926, 0.079, 0.061, 3.557, dark, 'plain')
     part(0, j * 2.632, 4.454, W - 0.53, 0.098, 0.074, dark, 'plain')
-    part(j * 3.729, 0, 3.923, 0.389, 5.518, 3.786, stone)
-    part(j * 3.446, -2.694, 3.934, 0.208, 0.607, 3.736, 0xd2ccbc)
+    part(j * 3.729, 0, 3.923, 0.389, 5.518, 3.786, stone, 'aggregate', true)
+    part(j * 3.446, -2.694, 3.934, 0.208, 0.607, 3.736, 0xd2ccbc, 'aggregate', true)
     if (lateral && side === -1 && j === i) {
       // Both original Venetian tile panels are in the west arcade.
       const v = 3.943 * j
@@ -136,8 +137,8 @@ function stairTower({ x, z, i, side, lateral, yaw }) {
   part(0, 2.702, 5.584, 6.877, 0.731, 0.371, 0xaba597)
   part(0, -2.644, 5.674, W, 0.699, 0.251, lightStone)
   for (let k of [-1, 1]) {
-    part(k * 3.287, 2.553, 3.943, 0.33, 0.813, 3.79, 0xdad6cb)
-    part(k * 2.724, 2.708, 3.938, 0.192, 0.438, 3.723, 0xcac7ba)
+    part(k * 3.287, 2.553, 3.943, 0.33, 0.813, 3.79, 0xdad6cb, 'aggregate', true)
+    part(k * 2.724, 2.708, 3.938, 0.192, 0.438, 3.723, 0xcac7ba, 'aggregate', true)
     part(k * 3.016, 2.484, 2.21, 0.91, 0.67, 0.25, 0x8d8277)
   }
   sign(
@@ -176,12 +177,12 @@ function classroomBay(x) {
     w = 10.942
   wall(x, H + 1.823, 58.277, 11.376, 3.655, 7.021, 0xafa998, 'aggregate')
   box(x, H + 1.621, z, w, 2.568, 0.085, 0x32464e, 'glass')
-  box(x, H + 0.195, z, w + 0.205, 0.388, 0.474, limestone, 'aggregate')
+  wall(x, H + 0.195, z, w + 0.205, 0.388, 0.474, limestone, 'aggregate')
   box(x, H + 2.905, z, w + 0.158, 0.219, 0.511, 0x9b998e, 'aggregate')
   box(x, H + 3.278, z, w + 0.173, 0.537, 0.149, dark)
   for (let i = 0; i < 8; i++) box(x, H + 3.05 + i * 0.068, z - 0.101, w + 0.131, 0.039, 0.161, aluminium)
   for (let u of [x - 5.443, x - 0.02, x + 5.461]) {
-    box(u, H + 1.835, z + 0.082, 0.376, 3.682, 0.753, limestone, 'aggregate')
+    wall(u, H + 1.835, z + 0.082, 0.376, 3.682, 0.753, limestone, 'aggregate')
     box(u, H + 1.835, z - 0.297, 0.319, 3.682, 0.019, 0xd9d2bd, 'aggregate')
   }
   for (let j of [0, 1]) {

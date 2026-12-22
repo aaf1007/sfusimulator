@@ -3,6 +3,7 @@ import earcut from 'earcut'
 import {
   group,
   box,
+  facadeTrim,
   wall,
   beam,
   slab,
@@ -24,8 +25,13 @@ import {
   spot,
 } from './kit.js'
 import { terrain, block, inPolygon } from './space.js'
+import { dressElevation, exteriorProfile, waterTower } from './mountain.js'
+import { streetscapes, streetside } from './high-street.js'
 import { bench, lamp, deciduous } from './garden.js'
+import { exchangeShelters } from './bus-bays.js'
+
 const handmade = new Set([
+  ...exchangeShelters,
   '87234462',
   '87234465',
   '104324',
@@ -77,7 +83,7 @@ function edges(path, fn) {
     let [x, z] = path[i],
       [u, v] = path[(i + 1) % path.length],
       len = Math.hypot(u - x, v - z)
-    if (len > 0.014) fn(x, z, u, v, len, Math.atan2(z - v, u - x))
+    if (len > 0.014) fn(x, z, u, v, len, Math.atan2(z - v, u - x), i)
   }
 }
 export function buildings(data, heights) {
@@ -102,21 +108,41 @@ export function buildings(data, heights) {
     const g = outer.map(([a, b]) => terrain(a, b))
     const over = type === 'bridge' || type === 'roof',
       house = type === 'house' || (name.includes('Residence') && levels === 3)
-    const style =
+    const defaultStyle =
       type === 'apartments' || type === 'residential' || house
         ? 0
         : /Blusson|Gathering|TASC|Technology|Applied|Greenhouse|Hall|Tower|Discovery/.test(name) ||
             type === 'greenhouse'
           ? 2
           : 1
-    let col = C(house ? 0x966b52 : style === 2 ? 0xb5b5af : pick(palette))
+    // Pick the default finish before applying any building-specific colours.
+    const paint = house ? 0x966b52 : defaultStyle === 2 ? 0xb5b5af : pick(palette)
+    const street = streetscapes[id]
+    const profile = street ?? exteriorProfile(id, name, levels)
+    const style = profile?.style ?? defaultStyle
+    const col = C(profile?.color ?? paint)
     const height = heights[id]
-    const roof = over
+    const eaves = over
       ? base + 4.32
       : (overrides[id] ?? Math.max(base + 2.91, height ? height[0] : base + (levels || 2) * 3.43))
+    const roof = profile?.roof ?? eaves
+    const roofTint = rand(0.82, 1.13)
+    // Both Blusson canopies have their own glass, supports and clearances.
+    // Sample the mapped finish first so later buildings keep their colours.
+    if (id === '737404600' || id === '738689798') continue
+    const upper =
+      over || house || !height
+        ? []
+        : height[1]
+            .filter(([y]) => y > eaves + 0.85 && (type === 'apartments' || y < eaves + 23))
+            .map(([y, ring, start = roof]) => ({ y, ring, start, tint: rand(0.82, 1.13) }))
     const big = maxX - minX > 12 && maxZ - minZ > 9
     const bottom = over ? roof - 0.6 : Math.min(base, ...g) - 2.8
-    function build(rings, top, bottom, foundation) {
+    if (id === '963531816') {
+      waterTower(x, z, roof, base, tint(0x85847b, roofTint))
+      continue
+    }
+    function build(rings, top, bottom, foundation, tone) {
       const coords = rings.flat(),
         holes = []
       let n = 0
@@ -126,28 +152,66 @@ export function buildings(data, heights) {
       }
       const faces = earcut(coords.flat(), holes, 2),
         first = chunk.r.length / 3
-      const roofColor = tint(house ? 0x544b4a : over ? 0xc0c5b7 : 0x948f87, rand(0.82, 1.13))
+      const roofColor = tint(house ? 0x544b4a : over ? 0xc0c5b7 : 0x948f87, tone)
       for (const [a, b] of coords) {
         chunk.r.push(a, top, b)
         chunk.rc.push(...roofColor.toArray())
       }
       for (let i = 0; i < faces.length; i += 3)
         chunk.ri.push(first + faces[i + 2], first + faces[i + 1], first + faces[i])
-      const story = house ? 3.07 : style === 2 ? 3.84 : 3.65
+      const story = profile?.story ?? (house ? 3.07 : style === 2 ? 3.84 : 3.65)
       for (let ring of rings)
-        edges(ring, (x1, z1, x2, z2, len, yaw) => {
+        edges(ring, (x1, z1, x2, z2, len, yaw, index) => {
           const shift = chunk.pos.length / 3,
             midX = (x1 + x2) / 2,
             midZ = (z1 + z2) / 2
-          const count = Math.max(1, Math.round(len / (style === 0 ? 3.15 : 1.87)))
+          const bay = profile?.bay ?? (style === 0 ? 3.15 : 1.87)
+          const count = Math.max(1, Math.round(len / bay))
           chunk.pos.push(x1, bottom, z1, x1, top, z1, x2, bottom, z2, x2, top, z2)
           chunk.idx.push(shift, shift + 1, shift + 2, shift + 2, shift + 1, shift + 3)
           for (let j = 0; j < 4; j++) chunk.colors.push(...col.toArray())
           const v = -(top - bottom) / story
-          chunk.uv.push(0, v, style, 0, 0, style, count, v, style, count, 0, style)
+          // Carry a ground line across the face so basement windows never
+          // continue down through the grass on steeply sloping streets.
+          const a = foundation ? terrain(x1, z1) : bottom
+          const b = foundation ? terrain(x2, z2) : bottom
+          chunk.uv.push(
+            0, v, style, bottom - a,
+            0, 0, style, top - a,
+            count, v, style, bottom - b,
+            count, 0, style, top - b,
+          )
           if (foundation) block(midX, (top + bottom) / 2, midZ, len + 0.12, top - bottom, 0.29, yaw)
+          if (profile) {
+            if (len < 0.4) return
+            const inward = inPolygon(midX + Math.sin(yaw) * 0.04, midZ + Math.cos(yaw) * 0.04, rings)
+            const dress = street ? streetside : dressElevation
+            dress(profile, {
+              id,
+              name,
+              x: midX,
+              z: midZ,
+              yaw: inward ? yaw + PI : yaw,
+              width: len,
+              index: ring === outer ? index : -1,
+              roof: top,
+              base: foundation ? base : bottom,
+              foundation,
+            })
+            return
+          }
           if (len > 2.3) {
-            box(midX, top - 0.13, midZ, len + 0.16, 0.48, 0.38, over ? 0x626464 : 0xd4c9ba, 'stone', yaw)
+            facadeTrim(
+              midX,
+              top - 0.13,
+              midZ,
+              len + 0.16,
+              0.48,
+              0.38,
+              over ? 0x626464 : 0xd4c9ba,
+              'stone',
+              yaw,
+            )
             if (
               big &&
               foundation &&
@@ -156,13 +220,14 @@ export function buildings(data, heights) {
             ) {
               let step = style === 0 ? 2 : 1
               for (let y = top - story; y > bottom + 0.94; y -= story * step) {
-                box(midX, y, midZ, len + 0.05, style === 2 ? 0.21 : 0.47, 0.46, col, 'stone', yaw)
-                if (style === 1) box(midX, y - 0.264, midZ, len, 0.09, 0.51, 0x5d5c58, 'plain', yaw)
+                facadeTrim(midX, y, midZ, len + 0.05, style === 2 ? 0.21 : 0.47, 0.46, col, 'stone', yaw)
+                if (style === 1)
+                  facadeTrim(midX, y - 0.264, midZ, len, 0.09, 0.51, 0x5d5c58, 'plain', yaw)
               }
               let spacing = style === 2 ? 3.7 : style === 0 ? 6.21 : 5.9
               for (let k = 0; k < len - 0.18; k += spacing) {
                 let a = k / len
-                box(
+                facadeTrim(
                   x1 + (x2 - x1) * a,
                   (top + bottom) / 2,
                   z1 + (z2 - z1) * a,
@@ -178,11 +243,10 @@ export function buildings(data, heights) {
           }
         })
     }
-    build(p, roof, bottom, true)
-    if (!over && height && !house)
-      for (let [y, r] of height[1])
-        if (y > roof + 0.85 && y < roof + 23) build([r], y, roof - 0.15, false)
-    if (big && !over && inPolygon(x, z, p)) {
+    build(p, roof, bottom, true, roofTint)
+    if (street || !profile)
+      for (const item of upper) build([item.ring], item.y, item.start - 0.05, false, item.tint)
+    if (big && !over && !profile && inPolygon(x, z, p)) {
       for (let j = -1; j <= 1; j++) {
         let px = x + j * 3.7
         if (!inPolygon(px, z, p)) continue
@@ -192,10 +256,12 @@ export function buildings(data, heights) {
       }
     }
     if (over)
-      for (let [a, b] of outer.slice(0, -1)) {
-        let g = terrain(a, b),
+      for (const [a, b] of outer) {
+        const g = terrain(a, b),
           h = roof - g
-        if (h > 1.5) cyl(a, g + h / 2, b, 0.105, 0.118, h, metal)
+        if (h <= 1.5) continue
+        cyl(a, g + h / 2, b, 0.105, 0.118, h, metal)
+        block(a, g + h / 2, b, 0.225, h, 0.225)
       }
   }
   const roofMaterial = mat('stone').clone()
@@ -205,7 +271,7 @@ export function buildings(data, heights) {
   roofMaterial.customProgramCacheKey = () => 'roof'
   for (const q of chunks.values()) {
     const g = geometry(q.pos, q.idx, q.colors)
-    g.setAttribute('moduleInfo', new T.Float32BufferAttribute(q.uv, 3))
+    g.setAttribute('moduleInfo', new T.Float32BufferAttribute(q.uv, 4))
     addMesh(g, elevationMaterial, group('out'))
     addMesh(geometry(q.r, q.ri, q.rc), roofMaterial, group('out'))
   }

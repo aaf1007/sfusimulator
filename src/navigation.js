@@ -1,6 +1,7 @@
-import { bridgeCells, inPassage } from './underpasses.js'
-import { levelsAt, social } from './flights.js'
-import { solid, floorAt, elevations, insidePlanBounds } from './space.js'
+import { walkingGrid, openCorner } from './walking-grid.mjs'
+import { bridgeCells, entranceTurn, inPassage, passageTurn, balconyAt } from './underpasses.js'
+import { levelsAt, social, socialLanding } from './flights.js'
+import { solid, floorAt, footing, headHeight, elevations, insidePlanBounds, outdoorRadius } from './space.js'
 // Footpaths are solved against the same collision geometry used for walking.
 // Rasterize each storey once, on entry. A clear border makes neighbour tests cheap.
 export function scan(grid, rings, array, value) {
@@ -126,7 +127,8 @@ export function indoorGrid(plan, walls) {
       ],
     ]
     scan(grid, rect(-108, 80.527, -91, 83.38), data, 0)
-    const landing = rect(-100.335, 80.817, -91.67, 83.089)
+    const { west, north, east, south } = socialLanding
+    const landing = rect(west, north, east, south)
     scan(grid, landing, data, 1)
     scan(grid, landing, levels, -social.height * 0.5)
   } else if (plan.key === social.bottom) {
@@ -173,7 +175,7 @@ export function sample(g, x, z) {
 export function position(g, index) {
   return [g.x + (index % g.width) * g.step, g.z + Math.floor(index / g.width) * g.step]
 }
-export function nearest(g, x, z, r = 1, part = 0) {
+export function nearest(g, x, z, r = 1, part = 0, accept) {
   let best = 0,
     score = Infinity
   const n = Math.ceil(r / g.step),
@@ -185,7 +187,7 @@ export function nearest(g, x, z, r = 1, part = 0) {
       const t = i + j * g.width
       if (!g.data[t] || (part && g.parts[t] !== part)) continue
       const d = (i - cx) ** 2 + (j - cz) ** 2
-      if (d < score) {
+      if (d < score && (!accept || accept(t))) {
         best = t
         score = d
       }
@@ -200,8 +202,8 @@ export function component(g, x, z, r = 0.18) {
 export async function readPaths(bytes) {
   const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))
   const data = new Uint8Array(await new Response(stream).arrayBuffer())
-  if (data.length !== 4269 * 2303) throw Error('Walking map size mismatch')
-  const grid = { x: -1200.5, z: -415.5, width: 4269, height: 2303, step: 0.5, data, bridges: new Map() }
+  if (data.length !== walkingGrid.width * walkingGrid.height) throw Error('Walking map size mismatch')
+  const grid = { ...walkingGrid, data, bridges: new Map() }
   const links = bridgeCells((x, z) => sample(grid, x, z))
   for (const [a, b] of links) if (data[a] && data[b]) grid.bridges.set(a, b)
   return grid
@@ -215,25 +217,29 @@ function openDiagonal(data, idx, width, d) {
     j = (i + 1) % 4
   const a = idx + sx[i] + sz[i] * width,
     b = idx + sx[j] + sz[j] * width
-  return (
-    data[a] &&
-    data[b] &&
-    !(data[idx] & ((16 << i) | (16 << j))) &&
-    !(data[a] & (16 << j)) &&
-    !(data[b] & (16 << i))
-  )
+  return openCorner(data[idx], data[a], data[b], 16 << i, 16 << j)
 }
 // A weighted A* search. Use a compact local window before expanding to campus size.
-function search(g, start, goal, margin) {
+function search(g, starts, goal, margin) {
   const { width: w, height: h, data } = g
   const gx = goal % w,
-    gz = (goal / w) | 0,
-    ax = start % w,
-    az = (start / w) | 0
-  const x0 = Math.max(0, Math.min(ax, gx) - margin),
-    z0 = Math.max(0, Math.min(az, gz) - margin)
-  const x1 = Math.min(w - 1, Math.max(ax, gx) + margin),
-    z1 = Math.min(h - 1, Math.max(az, gz) + margin)
+    gz = (goal / w) | 0
+  let left = gx,
+    right = gx,
+    top = gz,
+    bottom = gz
+  for (const { cell } of starts) {
+    const x = cell % w,
+      z = (cell / w) | 0
+    left = Math.min(left, x)
+    right = Math.max(right, x)
+    top = Math.min(top, z)
+    bottom = Math.max(bottom, z)
+  }
+  const x0 = Math.max(0, left - margin),
+    z0 = Math.max(0, top - margin)
+  const x1 = Math.min(w - 1, right + margin),
+    z1 = Math.min(h - 1, bottom + margin)
   const stride = x1 - x0 + 1,
     size = stride * (z1 - z0 + 1)
   const local = (x, z) => x - x0 + (z - z0) * stride
@@ -272,15 +278,25 @@ function search(g, start, goal, margin) {
     scores[at] = score
     return cell
   }
-  add(start, 0)
-  back[local(ax, az)] = 9
+  // The first eight codes are grid moves and the ninth is a bridge.
+  const origin = 10
+  for (const { cell, initial = 0 } of starts) {
+    const x = cell % w,
+      z = (cell / w) | 0
+    const k = local(x, z)
+    if (back[k] && dist[k] <= initial) continue
+    dist[k] = initial
+    back[k] = origin
+    add(cell, initial + Math.hypot(gx - x, gz - z) * 1.235)
+  }
   while (heap.length) {
     let i = pop()
     if (i === goal) {
       const cells = [i]
-      while (i !== start) {
-        const move = Math.abs(back[local(i % w, (i / w) | 0)]) - 1
-        i = move === 8 ? g.bridges.get(i) : i - delta[move]
+      for (;;) {
+        const move = Math.abs(back[local(i % w, (i / w) | 0)])
+        if (move === origin) break
+        i = move === 9 ? g.bridges.get(i) : i - delta[move - 1]
         cells.push(i)
       }
       return cells.reverse()
@@ -294,14 +310,15 @@ function search(g, start, goal, margin) {
       curr = data[i]
     const crossing = g.bridges?.get(i)
     if (crossing) {
-      const v = Math.floor(crossing / w)
-      if (v >= z0 && v <= z1) {
-        const q = local(x, v),
-          t = value + Math.abs(v - z)
+      const u = crossing % w,
+        v = Math.floor(crossing / w)
+      if (u >= x0 && u <= x1 && v >= z0 && v <= z1) {
+        const q = local(u, v),
+          t = value + Math.hypot(u - x, v - z)
         if (back[q] >= 0 && (!back[q] || t < dist[q] - 0.0001)) {
           dist[q] = t
           back[q] = 9
-          add(crossing, t + Math.hypot(gx - x, gz - v) * 1.235)
+          add(crossing, t + Math.hypot(gx - u, gz - v) * 1.235)
         }
       }
     }
@@ -325,7 +342,7 @@ function search(g, start, goal, margin) {
     }
   }
 }
-function clearLine(g, from, to) {
+function clearLine(g, from, to, origin) {
   const w = g.width,
     { data } = g
   const ix = from % w,
@@ -348,17 +365,21 @@ function clearLine(g, from, to) {
     last = j
   }
   if (!elevations) return true
-  const ox = g.x + ix * g.step,
-    oz = g.z + iz * g.step
-  const steps = Math.ceil((Math.hypot(dx, dz) * g.step) / 0.064)
+  // The guide draws its first segment from the walker's actual position.
+  // Rounding that to the grid can put the line on the other side of a post.
+  const ox = origin?.x ?? g.x + ix * g.step,
+    oz = origin?.z ?? g.z + iz * g.step,
+    vx = g.x + (ix + dx) * g.step - ox,
+    vz = g.z + (iz + dz) * g.step - oz
+  const steps = Math.ceil(Math.hypot(vx, vz) / 0.064)
   let y = floorAt(ox, oz)
   for (let i = 1; i < steps; i++) {
-    const x = ox + (dx * g.step * i) / steps,
-      z = oz + (dz * g.step * i) / steps
+    const x = ox + (vx * i) / steps,
+      z = oz + (vz * i) / steps
     const next = floorAt(x, z)
     if (
       Math.abs(next - y) > 0.264 ||
-      solid(x, next, z, g.parts ? 0.289 : 0.281) ||
+      solid(x, Math.max(y, next), z, g.parts ? 0.289 : 0.281) ||
       !insidePlanBounds(x, z)
     )
       return false
@@ -366,65 +387,213 @@ function clearLine(g, from, to) {
   }
   return true
 }
-export function route(g, a, b) {
-  // A path that starts below a deck continues to the best landing,
-  // preserving the walker's height and existing horizontal position.
-  const sides = g.bridges && inPassage(a)
-  if (sides) {
-    let candidate = [],
-      best = Infinity
-    for (const z of [sides.start, sides.end]) {
-      const candidates = [a.x, ...[...sides.xs].sort((l, r) => Math.abs(l - a.x) - Math.abs(r - a.x))]
-      const approach = (x) => {
-        const points = [
-          [a.x, a.z],
-          [a.x, (sides.end + sides.start) * 0.5],
-          [x, (sides.end + sides.start) * 0.5],
-          [x, z],
-        ]
-        if (x === a.x) points.splice(1, 2)
-        let previous = a.y
-        for (let i = 1; i < points.length; i++) {
-          const [u, v] = points[i - 1],
-            [w, h] = points[i]
-          const steps = Math.ceil(Math.hypot(w - u, h - v) / 0.09)
-          for (let j = 1; j <= steps; j++) {
-            const px = u + ((w - u) * j) / steps,
-              pz = v + ((h - v) * j) / steps
-            const y = floorAt(px, pz, sides.ceiling)
-            if (Math.abs(y - previous) > 0.264 || solid(px, y, pz, 0.269)) return
-            previous = y
-          }
-        }
-        return points
-      }
-      let entry
-      for (const x of candidates) {
-        entry = approach(x)
-        if (entry) break
-      }
-      if (!entry) continue
-      const path = route(g, { x: entry.at(-1)[0], z }, b)
-      if (!path.length) continue
-      path.unshift(...entry.slice(0, -1))
-      let length = 0
-      for (let i = 1; i < path.length; i++)
-        length += Math.hypot(path[i][0] - path[i - 1][0], path[i][1] - path[i - 1][1])
-      if (length < best) {
-        best = length
-        candidate = path
-      }
+function shortest(paths) {
+  let best = Infinity,
+    result = []
+  for (const path of paths) {
+    if (!path.length) continue
+    let length = 0
+    for (let i = 1; i < path.length; i++)
+      length += Math.hypot(path[i][0] - path[i - 1][0], path[i][1] - path[i - 1][1])
+    if (length < best) {
+      best = length
+      result = path
     }
-    return candidate
+  }
+  return result
+}
+
+// The lower arcade stays on the grid. When either endpoint is upstairs,
+// follow the clear middle of the balcony to a landing on that grid.
+function viaBalcony(g, a, b, from, to) {
+  const { z, exits } = from || to
+  const start = [[a.x, a.z]],
+    end = [[b.x, b.z]]
+  if (Math.abs(a.z - z) > 0.001) start.push([a.x, z])
+  if (Math.abs(b.z - z) > 0.001) end.unshift([b.x, z])
+  if (from === to) return [...start, ...end]
+  const paths = []
+  for (const [x, v] of exits) {
+    const landing = { x, z: v }
+    const path = from ? route(g, landing, b) : route(g, a, landing)
+    if (!path.length) continue
+    const corner = v === z ? [] : [[x, z]]
+    paths.push(from ? [...start, ...corner, ...path] : [...path, ...corner, ...end])
+  }
+  return shortest(paths)
+}
+// A post can divide the space beside a sidewalk into short bays. Check the
+// entire approach at the lower height, including the turn into the lane.
+function passageClear(points, height, ceiling) {
+  let previous = height
+  for (let i = 1; i < points.length; i++) {
+    const [u, v] = points[i - 1],
+      [w, h] = points[i]
+    const steps = Math.ceil(Math.hypot(w - u, h - v) / 0.09)
+    for (let j = 1; j <= steps; j++) {
+      const px = u + ((w - u) * j) / steps,
+        pz = v + ((h - v) * j) / steps
+      const y = ceiling == null ? footing(px, pz, previous) : floorAt(px, pz, ceiling)
+      if (Math.abs(y - previous) > 0.264 || solid(px, y, pz, outdoorRadius)) return false
+      previous = y
+    }
+  }
+  // A lower path must actually meet the grid before the guide can use it.
+  return ceiling != null || Math.abs(previous - floorAt(...points.at(-1))) < 0.264
+}
+function throughCorner(passage, a, end) {
+  const first = [a.x, a.z]
+  const direct = [first, end]
+  if (passageClear(direct, a.y, passage.ceiling)) return direct
+  // Turn clear of the piers beside the glazing before walking down
+  // the long arm. The other end opens into the parkade at an angle.
+  const [x, z] = passage.turn
+  const line = [first]
+  const enter = Math.max(x, a.x)
+  const leave = Math.max(x, end[0])
+  if (enter !== a.x || a.z !== z) line.push([enter, z])
+  if (leave !== enter && (leave !== end[0] || end[1] !== z)) line.push([leave, z])
+  line.push(end)
+  if (passageClear(line, a.y, passage.ceiling)) return line
+}
+function passageExit(passage, a, z) {
+  const { xs, ceiling, start, end } = passage
+  const first = [a.x, a.z]
+  const straight = [first, [a.x, z]]
+  if (passageClear(straight, a.y, ceiling)) return straight
+  const middle = (start + end) / 2
+  for (const x of [...xs].sort((l, r) => Math.abs(l - a.x) - Math.abs(r - a.x))) {
+    if (x === a.x) continue
+    const exit = [x, z]
+    const across = [first, [x, a.z], exit]
+    if (passageClear(across, a.y, ceiling)) return across
+    const around = [first, [a.x, middle], [x, middle], exit]
+    if (passageClear(around, a.y, ceiling)) return around
+  }
+}
+
+// The outdoor grid represents the surface above a tunnel. Enter or leave
+// that grid at a portal, even for a pin directly under the walkable deck.
+function viaPassage(g, a, b, from, to) {
+  const passage = from || to
+  if (from === to) {
+    if (passage.turn) return throughCorner(passage, a, [b.x, b.z]) || []
+    const direct = [[a.x, a.z], [b.x, b.z]]
+    if (passageClear(direct, a.y, passage.ceiling)) return direct
+    for (const x of passage.xs) {
+      const along = [direct[0], [x, a.z], [x, b.z], direct[1]]
+      if (passageClear(along, a.y, passage.ceiling)) return along
+    }
+  }
+  const paths = []
+  const player = from ? a : b
+  const exits = passage.turn
+    ? passage.exits.map((end) => throughCorner(passage, player, end))
+    : [passage.start, passage.end].map((z) => passageExit(passage, player, z))
+  for (const entry of exits) {
+    if (!entry) continue
+    const [x, z] = entry.at(-1)
+    const portal = { x, z }
+    const path = from ? route(g, portal, b) : route(g, a, portal)
+    if (!path.length) continue
+    // Keep the checked exit all the way past the pillars. Steering
+    // straight to a rounded grid cell can cut through the last post.
+    const [u, v] = from ? path[0] : path.at(-1)
+    if (x === u && z === v) entry.pop()
+    paths.push(from ? [...entry, ...path] : [...path, ...entry.reverse()])
+  }
+  return shortest(paths)
+}
+
+// The outdoor grid follows the top of an overhang. A walker underneath
+// needs a clear way back onto the grid at foot level, even if the pin
+// is directly overhead. Longer tunnels have their own mapped exits.
+function gridApproach(g, p) {
+  const turn = entranceTurn(p)
+  if (turn || !elevations || !Number.isFinite(p.y)) return turn
+  if (floorAt(p.x, p.z) - p.y < headHeight || inPassage(p)) return
+  const start = [p.x, p.z]
+  const onFoot = (i) => {
+    const end = position(g, i)
+    return Math.abs(floorAt(...end) - p.y) < headHeight && passageClear([start, end], p.y)
+  }
+  const cell = nearest(g, p.x, p.z, 2, 0, onFoot) || nearest(g, p.x, p.z, 8, 0, onFoot)
+  if (!cell) return
+  const [x, z] = position(g, cell)
+  return { x, z }
+}
+function withApproaches(a, b, line, { from, to }) {
+  if (from && from === to)
+    return [
+      [a.x, a.z],
+      [b.x, b.z],
+    ]
+  if (line.length && from) line.unshift([a.x, a.z])
+  if (line.length && to) line.push([b.x, b.z])
+  return line
+}
+
+export function route(g, a, b) {
+  if (g.bridges) {
+    const exit = gridApproach(g, a)
+    const approach = gridApproach(g, b)
+    if (exit || approach)
+      return withApproaches(a, b, route(g, exit || a, approach || b), { from: exit, to: approach })
+    const from = balconyAt(a),
+      to = balconyAt(b)
+    if (from || to) return viaBalcony(g, a, b, from, to)
+    const start = inPassage(a),
+      end = inPassage(b)
+    if (start || end) return viaPassage(g, a, b, start, end)
   }
   const start = nearest(g, a.x, a.z, 1.5),
     goal = nearest(g, b.x, b.z, g.parts ? 1.53 : 4, g.parts?.[start])
   if (!start || !goal) return []
-  const cells =
-    search(g, start, goal, g.parts ? g.width + g.height : 155) ||
-    (!g.parts && search(g, start, goal, Math.max(g.width, g.height)))
-  if (!cells) return []
-  const out = [position(g, start)]
+  const cells = findPath(g, [{ cell: start }], goal)
+  return cells ? simplify(g, cells, a) : []
+}
+
+// Search from all eligible entrances back to the walker in one pass.
+// Initial costs account for the estimated distance left inside the building.
+// The grid stores both directions of each outdoor edge. Reverse the result
+// before simplifying it so the first segment starts at the actual player.
+export function routeToDoor(g, player, options) {
+  if (balconyAt(player) || inPassage(player)) return
+  const exit = gridApproach(g, player)
+  const origin = exit || player
+  const goal = nearest(g, origin.x, origin.z, 1.5)
+  if (!goal) return
+  const starts = []
+  for (const { door, inside } of options) {
+    if (balconyAt(door) || inPassage(door)) return
+    const turn = gridApproach(g, door)
+    const approach = turn || door
+    const cell = nearest(g, approach.x, approach.z, 4)
+    const extra = Math.hypot(approach.x - door.x, approach.z - door.z)
+    if (cell) starts.push({ cell, door, turn, initial: (inside + extra) / g.step })
+  }
+  if (!starts.length) return
+  // Co-located doors share a cell. Keep the cheaper starting cost first.
+  starts.sort((a, b) => a.initial - b.initial)
+  const cells = findPath(g, starts, goal)
+  if (!cells) return
+  const entry = starts.find((s) => s.cell === cells[0])
+  const line = simplify(g, cells.reverse(), origin)
+  return {
+    door: entry.door,
+    line: withApproaches(player, entry.door, line, { from: exit, to: entry.turn }),
+  }
+}
+
+function findPath(g, starts, goal) {
+  return (
+    search(g, starts, goal, g.parts ? g.width + g.height : 155) ||
+    (!g.parts && search(g, starts, goal, Math.max(g.width, g.height)))
+  )
+}
+
+function simplify(g, cells, a) {
+  const out = [position(g, cells[0])]
   let i = 0
   while (i < cells.length - 1) {
     let next = Math.min(cells.length - 1, i + (g.parts ? 21 : 28))
@@ -436,8 +605,14 @@ export function route(g, a, b) {
         }
       }
     }
-    while (next > i + 1 && !clearLine(g, cells[i], cells[next])) next--
-    out.push(position(g, cells[next]))
+    const origin = !g.parts && i === 0 ? a : null
+    while (next > i + 1 && !clearLine(g, cells[i], cells[next], origin)) next--
+    const end = position(g, cells[next])
+    if (g.bridges?.get(cells[i]) === cells[next]) {
+      const turn = passageTurn(out.at(-1), end)
+      if (turn) out.push(turn)
+    }
+    out.push(end)
     i = next
   }
   return out

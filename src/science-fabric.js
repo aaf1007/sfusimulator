@@ -22,6 +22,8 @@ function windows(x, z, a, w, base, rise, modern, level) {
   const top = base + rise,
     center = base + rise * 0.5
   const part = wallPart(x, z, a)
+  // One continuous face includes the projecting sill, mullions and lintel.
+  block(x + Math.sin(a) * 0.086, center, z + Math.cos(a) * 0.086, w + 0.201, rise, 0.597, a)
   const sill = base + (modern ? 0.922 : 0.826),
     header = top - (modern ? 0.746 : 0.874)
   const column = modern ? 0.066 : 0.083
@@ -38,8 +40,28 @@ function windows(x, z, a, w, base, rise, modern, level) {
   part(0, header + 0.006, 0.028, w + 0.14, 0.151, 0.435, ink)
   if (modern) {
     part(0, header - 0.528, 0.046, w, 0.062, 0.191, metal)
-    part(0, top - 0.185, 0.529, w + 0.535, 0.145, 1.238, silver)
-    part(0, top - 0.235, 1.165, w + 0.419, 0.197, 0.119, steel)
+    wall(
+      x + Math.sin(a) * 0.529,
+      top - 0.185,
+      z + Math.cos(a) * 0.529,
+      w + 0.535,
+      0.145,
+      1.238,
+      silver,
+      'plain',
+      a,
+    )
+    wall(
+      x + Math.sin(a) * 1.165,
+      top - 0.235,
+      z + Math.cos(a) * 1.165,
+      w + 0.419,
+      0.197,
+      0.119,
+      steel,
+      'plain',
+      a,
+    )
     part(0, sill - 0.188, 0.344, w + 0.194, 0.059, 0.102, silver)
     part(0, base + 0.321, 0.332, w + 0.238, 0.041, 0.14, steel)
   } else {
@@ -56,7 +78,11 @@ function windows(x, z, a, w, base, rise, modern, level) {
     if (k % 5 === 0) {
       const b = level % 3 === 1 ? 0x9c9b94 : color
       part(u, center, 0.035, modern ? 0.176 : 0.286, rise - 0.079, 0.418, b, 'aggregate')
-      if (modern) part(u, top - 0.412, 0.636, 0.098, 0.191, 1.124, steel, 'trim', 0.156)
+      if (modern) {
+        part(u, top - 0.412, 0.636, 0.098, 0.191, 1.124, steel, 'trim', 0.156)
+        const c = Math.cos(a), s = Math.sin(a)
+        block(x + c * u + s * 0.636, top - 0.412, z - s * u + c * 0.636, 0.098, 0.36, 1.124, a)
+      }
     }
     if (k < n && rand(0, 1) < 0.231) {
       const h = rand(0.173, 0.654)
@@ -102,7 +128,17 @@ export function structure(l, r, n, s, roof, stories, facades, options = {}) {
       for (let i = 0; i < stories; i++) windows(a, b, rot, len, base + rise * i, rise, modern, i)
     } else {
       const h = stories * rise
-      p(0, roof - h * 0.5, -0.019, len + 0.138, h, 0.38, finish, 'aggregate')
+      wall(
+        a - Math.sin(rot) * 0.019,
+        roof - h * 0.5,
+        b - Math.cos(rot) * 0.019,
+        len + 0.138,
+        h,
+        0.38,
+        finish,
+        'aggregate',
+        rot,
+      )
       const m = Math.round(len / 3.041)
       for (let i = 0; i < m; i++)
         p((i / m - 0.5) * len, roof - h * 0.5, 0.182, 0.037, h, 0.036, shadow, 'trim')
@@ -170,8 +206,8 @@ export function passage(x, back, front, base, h, w) {
   const z = (back + front) * 0.5,
     d = front - back
   const top = base + h
-  box(x, base + h * 0.5, z, w - 0.21, h - 0.054, d, pane, 'glass')
-  box(x, base - 0.204, z, w + 0.234, 0.414, d + 0.163, sand, 'aggregate')
+  wall(x, base + h * 0.5, z, w - 0.21, h - 0.054, d, pane, 'glass')
+  wall(x, base - 0.204, z, w + 0.234, 0.414, d + 0.163, sand, 'aggregate')
   box(x, top - 0.012, z, w + 0.309, 0.321, d + 0.316, white, 'aggregate')
   for (let s of [-1, 1]) {
     const u = x + s * (w * 0.5 - 0.074)

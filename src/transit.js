@@ -1,5 +1,6 @@
-import { PI, box, wall, cyl, sign, beam, spot, metal, glass, stone, slab, layer } from './kit.js'
-import { block, terrain } from './space.js'
+import { PI, box, wall, cyl, sign, spot, metal, layer, slab, polygon, guardrail, surfaceMesh } from './kit.js'
+import { busBays } from './bus-bays.js'
+import { block, floorAt, terrain, inPolygon, walkSurface } from './space.js'
 import { bench, bin, lamp } from './garden.js'
 
 const ink = 0x19242e,
@@ -85,48 +86,219 @@ function bus(x, z, yaw, rapid = false) {
     part(-1.32, 0.379, v, 0.165, 0.142, 1.36, 0xe9b335)
   }
 }
-function bay(x, z, no, route, yaw, link) {
-  const y = terrain(x, z),
+function bay({ key, pole: [x, z], approach, number, route, stop, link }) {
+  const yaw = Math.atan2(approach[0] - x, approach[1] - z)
+  const y = floorAt(x, z),
     s = Math.sin(yaw),
-    c = Math.cos(yaw)
-  cyl(x, y + 1.59, z, 0.047, 0.072, 3.18, metal)
-  box(x, y + 2.94, z, 0.81, 0.87, 0.064, ink, 'plain', yaw)
+    c = Math.cos(yaw),
+    name = 'BAY  ' + number,
+    width = Math.max(0.81, route.length * 0.143)
+  // The pole stops at the two-sided board so it cannot cover the route number.
+  cyl(x, y + 1.26, z, 0.047, 0.072, 2.52, metal)
+  box(x, y + 2.94, z, width, 0.87, 0.064, ink, 'plain', yaw)
   for (let q of [1, -1]) {
     const a = q === 1 ? yaw : yaw + PI
-    sign('BAY  ' + no, x + q * s * 0.036, y + 3.18, z + q * c * 0.036, 0.795, 0.43, a, '#1e5e97')
-    sign(route, x + q * s * 0.037, y + 2.768, z + q * c * 0.037, 0.797, 0.361, a, '#f5f4f1', '#183045')
+    sign(name, x + q * s * 0.036, y + 3.18, z + q * c * 0.036, width - 0.015, 0.43, a, '#1e5e97')
+    sign(
+      route,
+      x + q * s * 0.037,
+      y + 2.768,
+      z + q * c * 0.037,
+      width - 0.013,
+      0.361,
+      a,
+      '#f5f4f1',
+      '#183045',
+    )
   }
+  // The stop code faces both directions along the platform.
+  box(x, y + 2.305, z, 0.56, 0.227, 0.104, ink, 'plain', yaw)
+  for (const side of [-1, 1])
+    sign(
+      stop,
+      x + s * side * 0.056,
+      y + 2.305,
+      z + c * side * 0.056,
+      0.54,
+      0.213,
+      side > 0 ? yaw : yaw + PI,
+      '#173654',
+    )
   block(x, y + 1, z, 0.19, 2, 0.19)
-  if (link) stops.push({ x, y, z, yaw, link })
+  if (link) stops.push({ x, y, z, yaw, link, key })
+}
+// The 4 m terrain grid carries the road under the wheels. Each island
+// sits one kerb above it and drops to the crossings at both ends.
+function loadingIsland(x, width, y, ramps) {
+  const north = -38.4,
+    south = -16.6,
+    run = 2,
+    concrete = 0xcac5bc
+  const length = south - north
+  const centre = (north + south) / 2
+  slab(x, y, centre, width, length, concrete)
+  kerbRamp(x, width, north - run, north, y, ramps)
+  kerbRamp(x, width, south + run, south, y, ramps)
+  for (const side of [-1, 1])
+    box(x + side * (width / 2 - 0.075), y, centre, 0.15, 0.018, length, 0xaca69b, 'stone')
+  box(x + width / 2 - 0.21, y + 0.004, centre, 0.087, 0.01, length, 0xe2b657, 'plain')
+}
+// The road is cambered across the wider islands, so the foot of each
+// ramp follows the road along its whole width instead of the level
+// under the centre line. Columns fall on every fold of the terrain
+// along the foot, and the surface drawn is the surface walked.
+function kerbRamp(x, width, foot, head, y, { pos, idx }) {
+  const west = x - width / 2,
+    east = x + width / 2,
+    rows = 4,
+    thick = 0.334
+  const b = ((foot + 640) / 4) % 1
+  const xs = [west, east]
+  for (let n = Math.floor((west + 1500) / 4); n <= Math.ceil((east + 1500) / 4); n++)
+    for (const u of [n, n + 1 - b]) {
+      const v = u * 4 - 1500
+      if (v > west + 0.01 && v < east - 0.01) xs.push(v)
+    }
+  for (let i = 1; i < Math.ceil(width / 0.25); i++) xs.push(west + (width * i) / Math.ceil(width / 0.25))
+  xs.sort((a, c) => a - c)
+  const columns = xs.filter((v, i) => i === 0 || v - xs[i - 1] > 0.01)
+  const fold = (u, v) => {
+    const t = Math.min(1, Math.max(0, (v - foot) / (head - foot))),
+      low = terrain(u, foot)
+    return low + (y - low) * t
+  }
+  // Two triangles per cell, so the footing reads the triangle below it.
+  const height = (u, v) => {
+    const k = columns.findIndex((c) => c >= u),
+      i = k < 0 ? columns.length - 1 : Math.max(1, k)
+    const t = Math.min(rows, Math.max(0, ((v - foot) / (head - foot)) * rows)),
+      j = Math.min(rows - 1, Math.floor(t))
+    const x0 = columns[i - 1],
+      x1 = columns[i],
+      s = Math.min(1, Math.max(0, (u - x0) / (x1 - x0))),
+      r = t - j
+    const z0 = foot + ((head - foot) * j) / rows,
+      z1 = foot + ((head - foot) * (j + 1)) / rows
+    const a = fold(x0, z0),
+      c = fold(x1, z1)
+    return s >= r
+      ? a + (fold(x1, z0) - a) * s + (c - fold(x1, z0)) * r
+      : a + (fold(x0, z1) - a) * r + (c - fold(x0, z1)) * s
+  }
+  walkSurface(x, (foot + head) / 2, width, Math.abs(head - foot), height)
+  const base = pos.length / 3
+  for (const u of columns)
+    for (let j = 0; j <= rows; j++) {
+      const v = foot + ((head - foot) * j) / rows
+      pos.push(u, fold(u, v), v)
+    }
+  const up = head > foot
+  for (let i = 0; i + 1 < columns.length; i++)
+    for (let j = 0; j < rows; j++) {
+      const a = base + i * (rows + 1) + j,
+        c = a + rows + 1
+      idx.push(...(up ? [a, a + 1, c + 1, a, c + 1, c] : [a, c + 1, a + 1, a, c, c + 1]))
+    }
+  // Side faces drop below the road under the kerb on each edge.
+  for (const u of [west, east]) {
+    const start = pos.length / 3
+    for (let j = 0; j <= rows; j++) {
+      const v = foot + ((head - foot) * j) / rows,
+        h = fold(u, v)
+      pos.push(u, h, v, u, h - thick, v)
+    }
+    for (let j = 0; j < rows; j++) {
+      const a = start + 2 * j
+      idx.push(a, a + 1, a + 2, a + 2, a + 1, a + 3)
+    }
+  }
+}
+function shelter(x, z) {
+  const y = floorAt(x, z)
+  bench(x, y, z, PI / 2, 3.38, true)
+  bin(x, floorAt(x, z - 3.61), z - 3.61)
+  const glass = 0x8da9b5
+  for (const side of [-1, 1]) {
+    const edge = z + side * 2.55
+    wall(x - 0.63, y + 1.48, edge, 0.115, 2.96, 0.12, metal)
+    wall(x + 0.68, y + 1.49, edge, 0.1, 2.98, 0.12, metal)
+    wall(x + 0.03, y + 1.42, edge, 1.25, 2.42, 0.048, glass, 'clearRail')
+    for (const h of [0.21, 1.21, 2.64]) box(x + 0.03, y + h, edge, 1.36, 0.06, 0.084, metal, 'plain')
+  }
+  const rear = x - 0.63
+  wall(rear, y + 1.45, z, 0.051, 2.4, 5.07, glass, 'clearRail')
+  for (const h of [0.24, 1.22, 2.64]) box(rear, y + h, z, 0.084, 0.056, 5.1, metal, 'plain')
+  for (const d of [-0.85, 0.85]) box(rear, y + 1.49, z + d, 0.083, 2.93, 0.073, metal, 'plain')
+  box(x + 0.09, y + 3.01, z, 2.01, 0.19, 5.78, ink, 'plain')
+  box(x + 0.09, y + 2.9, z, 0.33, 0.062, 4.31, 0xffedc4, 'lit')
+}
+// The walk from Bay 1 turns along the top of the low retaining wall.
+// Leave the crossing to Blusson open immediately west of the bend.
+function exchangeWalk() {
+  const road = [
+    [260.64, -54.9],
+    [285.22, -67.07],
+    [289.92, -68.97],
+  ]
+  const bays = [
+    [267.09, -56.06],
+    [264.24, -54.42],
+    [262.84, -52.83],
+    [262.22, -50.66],
+    [261.9, -48.28],
+    [262.11, -45.97],
+    [262.78, -43.18],
+  ]
+  const walk = [
+    [
+      ...road,
+      [290.52, -67.3],
+      [286.18, -65.22],
+      ...bays,
+      [260.4, -43.18],
+      [259.86, -48.28],
+      [260.38, -53.1],
+    ],
+  ]
+  const top = (x, z) => 4.1 - (x - 264.5) * 0.027 - (z + 56.9) * 0.006
+  polygon(walk, top, 0xd2cabc, 'tile', 0.62)
+  walkSurface(275, -56, 32, 27, (x, z) => (inPolygon(x, z, walk) ? top(x, z) : -Infinity))
+  const post = ([x, z]) => [x, top(x, z), z]
+  guardrail(road.map(post), slate, ink)
+  guardrail(bays.map(post), slate, ink)
+
+  // The opposite rail follows the service lane around the portico.
+  const north = [
+    [263.58, -63.33],
+    [266.91, -63.39],
+    [282.09, -70.81],
+    [283.27, -72.52],
+    [286.45, -73.93],
+    [292.9, -80.59],
+    [293.94, -85.02],
+  ]
+  guardrail(
+    north.map(([x, z]) => [x, floorAt(x, z), z]),
+    slate,
+    ink,
+  )
 }
 export function transit() {
   layer('out')
+  exchangeWalk()
   bus(267, -26.74, 0.005)
   bus(277.55, -31.55, 0.012, true)
-  bay(263.5, -20.5, 1, '145', 0, 'west')
-  bay(274.2, -24.1, 2, 'R5', 0, 'west')
-  bay(282.28, -17.62, 3, '143', 0, 'west')
-  bay(-280, -49.6, 1, 'SFU', PI / 2, 'east')
-  bay(-263.4, -47.9, 2, 'SFU', -PI / 2, 'east')
-  for (const [x, z] of [
-    [273.72, -23.63],
-    [281.6, -22.55],
-    [289.41, -21.83],
-    [262, -28],
-  ]) {
-    const y = terrain(x, z)
-    bench(x, y, z, -PI / 2, 3.38, true)
-    bin(x, y, z + 2.21)
-    for (let j of [-1, 1]) {
-      wall(x + 0.72, y + 1.53, z + 2.52 * j, 0.12, 3.07, 0.12, metal)
-      box(x + 0.69, y + 1.82, z + 2.56 * j, 1.55, 1.62, 0.07, 0x44626e, 'glass')
-    }
-    box(x, y + 3.06, z, 2.34, 0.22, 6.05, 0x353e48, 'plain')
-    box(x, y + 2.94, z, 0.38, 0.065, 4.31, 0xffedc4, 'lit')
-  }
+  const ramps = { pos: [], idx: [] }
+  loadingIsland(262.5, 4.95, 4.15, ramps)
+  loadingIsland(274.38, 2.84, 4.08, ramps)
+  loadingIsland(282.37, 2.88, 4.08, ramps)
+  loadingIsland(290.39, 2.83, 4.07, ramps)
+  surfaceMesh(ramps.pos, ramps.idx, 0xcac5bc, 'tile')
+  for (const platform of busBays) bay(platform)
+  // Leave a continuous path along the kerb from either end of each island.
+  shelter(261.95, -28.03)
+  shelter(273.68, -27.72)
+  shelter(281.65, -22.55)
+  shelter(289.7, -21.83)
   for (let i = 0; i < 4; i++) lamp(296.18, terrain(296.18, -48 + i * 12), -48 + i * 12, 6.32)
-  for (let i = 0; i < 10; i++) {
-    let x = 300 + i * 0.94
-    box(x, terrain(x, -18) + 0.045, -18, 0.58, 0.074, 4.02, 0xe5e3cf, 'plain')
-  }
 }

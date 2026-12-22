@@ -1,27 +1,30 @@
+import { adaptiveResolution, pixelRatio } from './resolution.js'
+import { countEvent } from './online-api.js'
 import { tourController } from './tour.js'
-import { passageGlass } from './passage-doors.js'
+import { campusAssets } from './assets.js'
 import { entryViews } from './thresholds.js'
+import { linkExits } from './passages.js'
 import { showRooms } from './visibility.js'
 import { updateScreens } from './boards.js'
 import { cloudAtlas } from './clouds.js'
 import { ballroomWindow } from './union-exterior.js'
-import { linkCascade } from './cascade.js'
-import { installDaylight } from './daylight.js'
 import { fountain, fountainDistance } from './fountain.js'
 import { roofTerrace, westPlaza } from './plaza.js'
-import { precipitation, transition } from './weather.js'
+import { currentWeather, precipitation, transition } from './weather.js'
 import { koi } from './koi.js'
 import { ovalMirror } from './aq-art.js'
-import { shadeBudget, reflection } from './rendering.js'
+import { shadeBudget, reflection, resetLighting } from './rendering.js'
 import { openDoors } from './doors.js'
 import { districts } from './districts.js'
 import { gardenMirrors } from './garden-water.js'
 import { strandNorth } from './strand.js'
 import { technology } from './tasc.js'
 import { southeast } from './southeast.js'
+import { eastLot } from './east-lot.js'
 import { shrum } from './shrum.js'
 import { applied } from './applied.js'
 import { arts } from './arts.js'
+import { saywellWalk } from './saywell-walk.js'
 import { northCampus } from './north.js'
 import { street } from './street.js'
 import { bakeLamps } from './lamps.js'
@@ -41,7 +44,7 @@ import { buildings } from './buildings.js'
 import { loadFloor, currentFloor, visitRoom } from './inside.js'
 import { makeGrade } from './grade.js'
 import * as T from 'three'
-import { scene, flush, breeze, time, group, night, detailRange } from './kit.js'
+import { scene, flush, breeze, time, group, night, detailRange, followDistance } from './kit.js'
 import { setTerrain } from './space.js'
 import { sky, lighting, shadowFocus } from './sky.js'
 import { quad, water } from './quad.js'
@@ -73,33 +76,34 @@ export async function boot(progress) {
   const camera = new T.PerspectiveCamera(58, 1, 0.055, 2250)
   let ui, game, tour
   const performanceMode = () => settings.quality === 'Performance'
+  const resources = campusAssets(renderer, settings.quality)
+  const resolution = adaptiveResolution()
+  let density = 1
+  let lastQuality = settings.quality
   function resize() {
+    if (lastQuality !== settings.quality) {
+      lastQuality = settings.quality
+      if (!performanceMode())
+        resources
+          .upgrade()
+          ?.catch(() => ui?.toast('Full resolution unavailable. Keeping the smaller textures.'))
+    }
     const w = innerWidth,
       h = innerHeight
     camera.aspect = w / h
     camera.updateProjectionMatrix()
-    const high = settings.quality === 'High',
-      low = performanceMode()
-    const pixels = low ? 920000 : high ? 4200000 : 2140000
-    renderer.setPixelRatio(
-      test ? 1 : Math.min(high ? 2 : low ? 1.25 : 1.5, devicePixelRatio, Math.sqrt(pixels / (w * h))),
-    )
+    resolution.reset()
+    density = test
+      ? 1
+      : pixelRatio({ width: w, height: h, quality: settings.quality, density: devicePixelRatio })
+    renderer.setPixelRatio(density)
     renderer.setSize(w, h)
     ui?.resize()
   }
   resize()
   window.addEventListener('resize', resize)
-  const asset = (name) => window.__CAMPUS__?.[name] || './' + name
-  async function get(name, method = 'json') {
-    const response = await fetch(asset(name))
-    if (!response.ok) throw Error('Missing local file ' + name)
-    return response[method]()
-  }
-  const skipLight = test && params.has('baking')
-  const field = skipLight
-    ? installDaylight(null, renderer)
-    : get('daylight.bin', 'arrayBuffer').then((data) => installDaylight(data, renderer))
-  const texture = (name) => new T.TextureLoader().loadAsync(asset(name))
+  const { get, texture } = resources
+  const field = resources.light(test && params.has('baking'))
   progress(34, 'Reading campus maps…')
   const [
     data,
@@ -109,16 +113,14 @@ export async function boot(progress) {
     trees,
     map,
     roads,
-    indoors,
+    { plans: indoors, buildings: interiors },
     roofs,
     walks,
     objects,
-    boards,
     billows,
     scatter,
     canopy,
-    seating,
-    hallViews,
+    walking,
   ] = await Promise.all([
     get('campus.json'),
     get('height.bin', 'arrayBuffer'),
@@ -127,26 +129,22 @@ export async function boot(progress) {
     get('trees.json'),
     texture('ground.webp'),
     texture('streets.webp'),
-    get('indoors.json'),
+    resources.directory(test && params.has('hallViews')),
     get('roofs.json'),
     get('walkers.json'),
     get('furniture.json'),
-    get('directions.json'),
     texture('sky-ambient.webp'),
     texture('sky-sun.webp'),
     texture('canopy.webp'),
-    get('chairs.json'),
-    test && params.has('hallViews') ? null : texture('passages.webp'),
+    test
+      ? null
+      : get('walking.bin', 'arrayBuffer')
+          .then(readPaths)
+          .catch(() => null),
     field,
   ])
   progress(57, 'Building the quadrangle…')
   await nextFrame()
-  for (let [key, items] of Object.entries(boards)) indoors[key].directions = items
-  for (const [key, plan] of Object.entries(indoors)) {
-    for (const r of plan.rooms) r.seating = seating[key + '/' + r.id]
-  }
-  passageGlass(hallViews)
-  linkCascade(indoors)
   cloudAtlas(billows, scatter)
   setTerrain(heights)
   const rim = sky(region, cover)
@@ -170,7 +168,10 @@ export async function boot(progress) {
   applied()
   shrum()
   southeast()
+  eastLot(trees)
   technology()
+  saywellWalk()
+  linkExits(indoors, entrances)
   for (const mirror of gardenMirrors) reflection(mirror, renderer, () => settings.quality)
   reflection(ballroomWindow, renderer, () => settings.quality)
   roofTerrace(indoors['TC-RF'])
@@ -182,7 +183,7 @@ export async function boot(progress) {
   flush()
   const lampTexture = bakeLamps(group('lamps'), night)
   const showers = precipitation(renderer, camera)
-  const drawEntry = entryViews(renderer, settings, indoors, entrances)
+  const drawEntry = entryViews(renderer, settings, indoors, entrances, interiors)
   const outside = scene.children.filter((x) => !x.isLight && x !== sun.target)
   const enclosed = () => !!currentFloor() && !currentFloor().outdoor
   function setFloor(plan) {
@@ -205,10 +206,13 @@ export async function boot(progress) {
   const grade = makeGrade(renderer, camera, lampTexture, settings)
   function draw() {
     const { x, y, z } = camera.position
+    const player = game?.p
+    followDistance.value =
+      player?.ready && player.mode === 'third' && !player.plan && !tour?.active ? player.distance : 0
     drawEntry(camera, day)
     if (!enclosed()) {
       detailRange(x, y, z, settings.quality)
-      drawForest(x, z, performanceMode() ? 380 : settings.quality === 'High' ? 655 : 535)
+      drawForest(x, y, z, settings.quality)
       shadowFocus(x, y, z)
       shadows(game?.p.speed > 0.025 || game?.p.air > 0.02)
       ballroomWindow.visible = z < 25.84 && (x + 112.2) ** 2 + (z - 25.882) ** 2 < 58 ** 2
@@ -277,12 +281,9 @@ export async function boot(progress) {
     window.ready = true
     return
   }
-  const atlas = createAtlas(indoors),
+  const atlas = createAtlas(indoors, interiors, data.b, data.sport),
     audio = sound(settings)
-  const walking = await get('walking.bin', 'arrayBuffer')
-    .then(readPaths)
-    .catch(() => null)
-  game = explorer({ camera, atlas, data, setFloor, outfit, settings, audio })
+  game = explorer({ camera, atlas, data, walking, setFloor, outfit, settings, audio })
   tour = tourController({ atlas, camera, game, setFloor, settings })
   const party = sharedWalk({ game, atlas, camera, prefs })
   const people = population(walks)
@@ -302,7 +303,7 @@ export async function boot(progress) {
     audio,
     draw,
     resize,
-    release: () => input?.release(),
+    release: (options) => input?.release(options),
   })
   input = controls(canvas, game, settings, ui)
   let frames = 0,
@@ -330,7 +331,7 @@ export async function boot(progress) {
     const previous = priorTour
     priorTour = tour.active
     transition(
-      tour.active ? tour.shot.weather || 'Clear' : settings.weather,
+      tour.active ? tour.shot.weather || 'Clear' : currentWeather(game.p, settings),
       tour.active || previous ? 0 : dt,
     )
     const inside = enclosed()
@@ -341,11 +342,22 @@ export async function boot(progress) {
       leavesFall(clock, settings.motion)
     }
     if (!tour.active) {
-      if (!game.p.ready) game.cameraHome(clock)
-      else if (ui.active()) game.update(dt, clock, input.read(dt))
+      if (ui.active()) game.update(dt, clock, input.read(dt))
+      else {
+        if (!game.p.ready) game.cameraHome(clock)
+        input.readMenu()
+      }
     }
+    ui.tick(dt)
     party?.draw(clock)
-    people(clock, tour.active ? tour.viewer : game.p, camera, settings.people, performanceMode(), party)
+    people(
+      clock,
+      tour.active ? tour.viewer : game.p,
+      camera,
+      settings.people && game.p.challenge !== 'lava',
+      performanceMode(),
+      party,
+    )
     if (clock - lastSound > 0.22) {
       audio.update(
         inside,
@@ -384,18 +396,37 @@ export async function boot(progress) {
       game,
       atlas,
       walking,
+      resolution,
       renderer,
       camera,
       space,
       entrances,
       ui,
+      party,
       settings,
       update,
+      draw,
+      input,
     }
   window.ready = true
+  let lost = false
+  canvas.addEventListener('webglcontextlost', (e) => {
+    e.preventDefault()
+    lost = true
+    input.release()
+    countEvent('webgl')
+    ui.toast('Graphics interrupted. Waiting for the browser to recover…', 30000)
+  })
+  canvas.addEventListener('webglcontextrestored', () => {
+    lost = false
+    input.release()
+    resetLighting(renderer)
+    resize()
+    ui.toast('Graphics restored')
+  })
   function loop(now) {
     requestAnimationFrame(loop)
-    if (document.hidden || (import.meta.env.DEV && window.qa?.manual)) {
+    if (lost || document.hidden || (import.meta.env.DEV && window.qa?.manual)) {
       last = now
       return
     }
@@ -403,7 +434,15 @@ export async function boot(progress) {
     if (frame < Math.max(0, (ui.paused() ? 1000 / 22 : !game.p.ready ? 1000 / 40 : 1000 / 90) - 1))
       return
     last = now
+    if (settings.adaptive && ui.active() && !tour.active && resolution.sample(frame)) {
+      renderer.setPixelRatio(density * resolution.scale)
+    }
+    const level = game.p.level
     update(Math.min(frame * 0.001, 0.1))
+    // A stair crossing builds and draws the next floor synchronously.
+    // Allow one normal frame of motion after it, without racing ahead
+    // to make up the time spent loading the floor.
+    if (level && game.p.level && level !== game.p.level) last = Math.max(now, performance.now() - frame)
   }
   last = performance.now()
   requestAnimationFrame(loop)

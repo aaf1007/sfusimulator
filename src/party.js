@@ -1,8 +1,11 @@
+import { packPose, readFrame, samePose } from './pose-stream.mjs'
+import { hosted, onlineCampus } from './online.js'
 import { Vector3 } from 'three'
 import { scene } from './kit.js'
-import { student, outfits } from './student.js'
-import { clamp, footing, cameraDistance } from './space.js'
-import { cleanPose, names, outfitKeys } from './party-protocol.mjs'
+import { student, outfits, tagHeight } from './student.js'
+import { clamp, footing } from './space.js'
+import { studentInView } from './player-view.js'
+import { cleanPose, names, outfitKeys, gestures } from './party-protocol.mjs'
 import { icon } from './icons.js'
 import './party.css'
 
@@ -12,7 +15,7 @@ const randomID = () =>
   Array.from(crypto.getRandomValues(new Uint8Array(16)), (n) => n.toString(16).padStart(2, '0')).join('')
 
 function pack(p, outfit, wave) {
-  const a = p.seat ? (p.seat.angle ?? p.seat.view) : p.mode === 'third' ? p.body : p.yaw
+  const a = p.seat ? (p.seat.angle ?? p.seat.view) : p.ride || p.mode === 'third' ? p.body : p.yaw
   return {
     x: num(p.x),
     y: num(p.y - (p.seat ? 1.18 : 0)),
@@ -26,7 +29,9 @@ function pack(p, outfit, wave) {
     level: p.level || '',
     room: p.room?.id || '',
     mode: p.seat ? 2 : p.mode === 'fly' ? 1 : 0,
-    wear: outfitKeys.map((k) => outfit[k]),
+    wear: outfitKeys.map((k) => outfit[k] ?? 0),
+    ride: p.ride || 0,
+    emote: p.emote || 0,
     wave,
   }
 }
@@ -35,13 +40,14 @@ function avatar(state, hud) {
   const label = document.createElement('span')
   label.className = 'companion'
   label.hidden = true
-  label.textContent = names[state.slot]
+  label.textContent = state.name || names[state.slot]
   hud.append(label)
   const q = state.pose
   const actor = {
     model: null,
     label,
     serial: state.serial,
+    slot: state.slot,
     pose: q,
     previous: q,
     time: 0,
@@ -70,7 +76,7 @@ function avatar(state, hud) {
         ? next
         : old
     actor.pose = next
-    actor.span = clamp(time - actor.time, 46, 186)
+    actor.span = clamp(time - actor.time, 46, hosted ? 380 : 186)
     actor.time = time
     if (actor.style !== size()) dress()
   }
@@ -101,15 +107,18 @@ async function copyInvite(url, input) {
 export function sharedWalk({ game, atlas, camera, prefs }) {
   // A local file never initiates a network request. Even an invited
   // browser waits for the player to choose the shared walk.
-  if (!document.querySelector('meta[name="campus-walk"][content="1"]')) return null
+  if (!hosted && !document.querySelector('meta[name="campus-walk"][content="1"]')) return null
   const key = /^#walk=([a-f0-9]{48})$/.exec(location.hash)?.[1]
-  if (!key || !/^https?:$/.test(location.protocol)) return null
+  if ((!key && !hosted) || !/^https?:$/.test(location.protocol)) return null
   const id = randomID(),
     invite = location.href
+  const compact = !!document.querySelector('meta[name="campus-walk"][data-compact]')
+  const received = new Map()
+  let ack, lastLocal
   const players = new Map(),
     p = game.p,
     point = new Vector3(),
-    ray = new Vector3()
+    world = new Vector3()
   const hud = document.querySelector('#hud')
   const button = document.createElement('button')
   button.className = 'walk-party'
@@ -131,18 +140,18 @@ export function sharedWalk({ game, atlas, camera, prefs }) {
   const observer = new ResizeObserver(invalidate)
   for (const control of controls) observer.observe(control)
   window.addEventListener('resize', invalidate)
-  function available(others, point, waved) {
+  function available(point, waved = false, others) {
     if (layoutDirty) {
       layoutDirty = false
       reserved = controls.map((el) => el.getBoundingClientRect()).filter((r) => r.width && r.height)
     }
     const x = ((point.x + 1) * innerWidth) / 2
     const y = ((1 - point.y) * innerHeight) / 2
-    const r = waved ? 66 : 44
+    const r = waved ? 90 : 69
     if (x < r || x + r > innerWidth || y < 33) return false
     const clashes = (b) => b.right > x - r && b.left < x + r && b.bottom > y - 32 && b.top < y + 5
-    if (reserved.some(clashes) || others.some(clashes)) return false
-    others.push({ left: x - r, right: x + r, top: y - 28, bottom: y })
+    if (reserved.some(clashes) || others?.some(clashes)) return false
+    others?.push({ left: x - r, right: x + r, top: y - 28, bottom: y })
     return true
   }
   const title = document.querySelector('#home .play b')
@@ -166,9 +175,58 @@ export function sharedWalk({ game, atlas, camera, prefs }) {
     const start = enabled ? 'Join walk' : 'Play'
     if (title.textContent !== start) title.textContent = start
   }
+  function removePlayer(slot) {
+    players.get(slot)?.dispose()
+    players.delete(slot)
+  }
   function remove() {
+    received.clear()
+    ack = lastLocal = undefined
     for (const a of players.values()) a.dispose()
     players.clear()
+  }
+  function placeGuest(pose, slot) {
+    game.meet(pose, slot, Array.from(players.values(), (a) => a.pose), available)
+  }
+  function separate(slot) {
+    if (p.challenge || p.competing || p.ride || p.seat || p.level || p.mode === 'fly' || p.speed > 0.15)
+      return
+    const peer = [...players.values()].find(
+      ({ pose }) =>
+        !pose.level && !pose.mode && Math.hypot(pose.x - p.x, pose.z - p.z, pose.y - p.y) < 0.5,
+    )
+    if (peer) placeGuest(peer.pose, slot)
+  }
+  function sample(peers, fresh = true) {
+    const now = performance.now()
+    const seen = new Set()
+    for (const state of peers) {
+      const { slot, serial } = state,
+        v = cleanPose(state.pose)
+      if (
+        !v ||
+        (v.level && !Object.hasOwn(atlas.indoors, v.level)) ||
+        !Number.isInteger(slot) ||
+        !names[slot] ||
+        slot === self ||
+        !Number.isInteger(serial)
+      )
+        continue
+      seen.add(slot)
+      let actor = players.get(slot)
+      if (!actor || actor.serial !== serial) {
+        actor?.dispose()
+        actor = avatar({ slot, serial, pose: v, name: state.name }, hud)
+        players.set(slot, actor)
+        if (!fresh) toast((state.name || names[slot]) + ' joined your walk')
+      }
+      // A room frame also includes stationary peers. Replaying the same
+      // sample when someone else moves would cut interpolation short.
+      if (state.revision !== undefined && actor.revision === state.revision) continue
+      actor.revision = state.revision
+      actor.sample(v, now)
+    }
+    for (const slot of players.keys()) if (!seen.has(slot)) removePlayer(slot)
   }
   function ping(data, signal) {
     return fetch('/walk', {
@@ -193,7 +251,7 @@ export function sharedWalk({ game, atlas, camera, prefs }) {
     status()
     refresh?.()
   }
-  addEventListener('pagehide', leave)
+  if (!hosted) addEventListener('pagehide', leave)
   const here = (v) =>
     !v.level ? 'Outdoors' : v.room ? v.level.split('-')[0] + ' ' + v.room : v.level.replace('-', ' · ')
   async function send() {
@@ -204,7 +262,8 @@ export function sharedWalk({ game, atlas, camera, prefs }) {
       timeout = setTimeout(() => stop.abort(), 2900)
     pending = true
     try {
-      const response = await ping({ pose }, stop.signal)
+      const request = compact ? { pose: packPose(pose), ack } : { pose }
+      const response = await ping(request, stop.signal)
       if (version !== attempt) return
       if (response.status === 409 || response.status === 403) {
         enabled = false
@@ -220,6 +279,14 @@ export function sharedWalk({ game, atlas, camera, prefs }) {
       if (!response.ok) throw Error('Walk unavailable')
       const data = await response.json()
       if (version !== attempt) return
+      if (compact) {
+        if (typeof data.ack !== 'string') throw Error('Missing shared walk acknowledgement')
+        if (data.frame === null) {
+          // Poll less often only if nobody on either end is moving.
+          if (samePose(lastLocal, pose)) next = performance.now() + (players.size ? 142 : 325)
+          data.peers = [...received.values()]
+        } else data.peers = readFrame(received, data.frame).peers
+      }
       if (
         !Number.isInteger(data.slot) ||
         !names[data.slot] ||
@@ -227,55 +294,21 @@ export function sharedWalk({ game, atlas, camera, prefs }) {
         data.peers.length >= names.length
       )
         throw Error('Unknown host')
-      const now = performance.now()
-      const fresh = self < 0,
-        seen = new Set()
+      const fresh = self < 0
       self = data.slot
       failures = 0
-      for (const state of data.peers) {
-        const { slot, serial } = state,
-          v = cleanPose(state.pose)
-        if (
-          !v ||
-          (v.level && !Object.hasOwn(atlas.indoors, v.level)) ||
-          !Number.isInteger(slot) ||
-          !names[slot] ||
-          slot === self ||
-          !Number.isInteger(serial)
-        )
-          continue
-        seen.add(slot)
-        let actor = players.get(slot)
-        if (!actor || actor.serial !== serial) {
-          actor?.dispose()
-          actor = avatar({ slot, serial, pose: v }, hud)
-          players.set(slot, actor)
-          if (!fresh) toast(names[slot] + ' joined your walk')
-        }
-        actor.sample(v, now)
-      }
-      for (const [slot, actor] of players)
-        if (!seen.has(slot)) {
-          actor.dispose()
-          players.delete(slot)
-        }
+      ack = data.ack
+      lastLocal = pose
+      if (!compact || data.frame !== null) sample(data.peers, fresh)
       if (fresh) {
         toast('You’re ' + names[self] + ' · Shared walk', 2700)
-        const peer = players.values().next().value
-        if (
-          peer &&
-          !p.level &&
-          p.mode !== 'fly' &&
-          !p.seat &&
-          !peer.pose.level &&
-          Math.hypot(peer.pose.x - p.x, peer.pose.z - p.z) < 0.5
-        )
-          game.meet(peer.pose, self)
+        separate(self)
       }
       mode = players.size + 1 + ' / ' + names.length
       status()
       refresh?.()
     } catch {
+      if (version === attempt) ack = undefined
       if (version === attempt && ++failures >= 2) {
         if (failures === 2) {
           remove()
@@ -291,7 +324,9 @@ export function sharedWalk({ game, atlas, camera, prefs }) {
       if (version === attempt) pending = false
     }
   }
-  const waveNow = () => {
+  const waveNow = (emote = 0) => {
+    p.emote = emote
+    p.wave = 1.72
     if (!joined || self < 0) return
     wave = (wave + 1) % 65536
     p.wave = 1.72
@@ -314,7 +349,11 @@ export function sharedWalk({ game, atlas, camera, prefs }) {
       next = time + 83
       send()
     }
+    drawPlayers(t)
+  }
+  function drawPlayers(t, hiddenLabel) {
     if (!players.size) return
+    const time = performance.now()
     camera.updateMatrixWorld()
     const tags = []
     for (const actor of players.values()) {
@@ -332,26 +371,41 @@ export function sharedWalk({ game, atlas, camera, prefs }) {
         z = b.z + (v.z - b.z) * alpha
       model.root.position.set(x, y, z)
       model.root.rotation.y = b.a + delta(v.a, b.a) * alpha
-      const phase = b.stride + ((v.stride - b.stride + 1) % 1) * alpha
+      // Preserve the direction of the wheels through the phase wrap
+      // without another field on the wire.
+      const backing =
+        v.ride && v.ride === b.ride && (v.x - b.x) * Math.sin(v.a) + (v.z - b.z) * Math.cos(v.a) > 0.001
+      const cycle = v.stride - b.stride
+      const phase = b.stride + ((cycle + (backing ? -1 : 1)) % 1) * alpha
       const running = clamp((v.speed - 2.95) / 2.74)
       const waving = actor.waving ? Math.max(0, 1.72 - (time - actor.waving) * 0.001) : 0
-      model.pose(t, phase, v.speed, running, v.air, v.tilt, v.look, v.mode === 2, footing, waving)
-      if (range > 31) continue
-      point.set(x, y + (v.mode === 2 ? 1.63 : 2.034), z)
-      ray.subVectors(point, camera.position)
-      const distance = ray.length()
-      point.project(camera)
-      if (point.z < 0 || point.z > 1 || Math.abs(point.x) > 0.94 || Math.abs(point.y) > 0.94) continue
-      if (cameraDistance(camera.position, ray.normalize(), distance) < distance - 0.266) continue
-      if (!available(tags, point, waving > 0)) continue
+      model.pose(
+        t,
+        phase,
+        v.speed,
+        running,
+        v.air,
+        v.tilt,
+        v.look,
+        v.mode === 2,
+        footing,
+        waving,
+        v.ride,
+        v.emote,
+      )
+      if (range > 31 || actor.slot === hiddenLabel) continue
+      world.set(x, tagHeight(v, x, y, z), z)
+      if (!studentInView(camera, world, point)) continue
+      if (!available(point, waving > 0, tags)) continue
       label.hidden = false
       label.style.left = (point.x + 1) * 50 + '%'
       label.style.top = (1 - point.y) * 50 + '%'
       label.classList.toggle('waved', waving > 0)
+      if (waving > 0) label.dataset.gesture = gestures[v.emote]
     }
   }
   function panel(node, actions) {
-    const { close, travel } = actions
+    const { close, meet } = actions
     node.className = 'menu shared'
     node.innerHTML =
       '<header><h2 id="panel-title">Shared walk</h2><button data-act="close" class="dismiss" aria-label="Close">' +
@@ -420,9 +474,8 @@ export function sharedWalk({ game, atlas, camera, prefs }) {
         row.style.setProperty('--outfit', outfits.hoodie[a.pose.wear[0]])
         row.innerHTML = '<span></span><b>' + names[slot] + '</b><small></small><button>Meet</button>'
         row.querySelector('small').textContent = here(a.pose)
-        row.querySelector('button').onclick = () => {
-          if (players.get(slot) === a) travel(() => game.meet(a.pose, slot))
-        }
+        row.querySelector('button').onclick = () =>
+          meet(self, () => (players.get(slot) === a ? a.pose : null), placeGuest)
         roster.append(row)
       }
     }
@@ -433,6 +486,35 @@ export function sharedWalk({ game, atlas, camera, prefs }) {
       },
     }
   }
+  function near(x, z) {
+    for (const { model } of players.values())
+      if (
+        model.root.visible &&
+        (model.root.position.x - x) ** 2 + (model.root.position.z - z) ** 2 < 0.69
+      )
+        return true
+    return false
+  }
+  if (hosted)
+    return onlineCampus({
+      game,
+      prefs,
+      button,
+      sample,
+      separate,
+      placeGuest,
+      drawPlayers,
+      remove,
+      removePlayer,
+      near,
+      players,
+      here,
+      copyInvite,
+      pose: () => pack(p, prefs.outfit, wave),
+      wave: () => {
+        wave = (wave + 1) % 65536
+      },
+    })
   status()
   return {
     panel,
@@ -442,14 +524,6 @@ export function sharedWalk({ game, atlas, camera, prefs }) {
     bind(fn) {
       toast = fn
     },
-    near: (x, z) => {
-      for (const { model } of players.values())
-        if (
-          model.root.visible &&
-          (model.root.position.x - x) ** 2 + (model.root.position.z - z) ** 2 < 0.69
-        )
-          return true
-      return false
-    },
+    near,
   }
 }
